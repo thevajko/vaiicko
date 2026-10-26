@@ -111,9 +111,11 @@ class Router
     /**
      * Checks whether the method can be run as an action of the controller.
      *
-     * An action is a public non-static method declared in the controller (or in its ancestor from the application),
-     * not in the framework's BaseController (e.g. setApp() or authorize() are not actions). The name must match
-     * exactly, including the letter case, because the view of the action is searched by the same name.
+     * An action is a public non-static method declared in the controller (or in its ancestor from the application).
+     * Methods of the framework's BaseController are never actions, even if the controller overrides them (e.g.
+     * setApp() or authorize()); the only exception are its abstract methods (index()), which the controller must
+     * implement. The name must match exactly, including the letter case, because the view of the action is searched
+     * by the same name.
      *
      * @param object $controller The controller instance.
      * @param string $action The name of the action from the URL.
@@ -130,7 +132,8 @@ class Router
             && !$method->isStatic()
             && !$method->isConstructor()
             && !str_starts_with($action, '__')
-            && $method->getDeclaringClass()->getName() !== BaseController::class;
+            && (!method_exists(BaseController::class, $action)
+                || (new \ReflectionMethod(BaseController::class, $action))->isAbstract());
     }
 
     /**
