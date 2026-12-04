@@ -206,6 +206,7 @@ Nastavenia frameworku (parametre `Config` v metóde `framework()`):
 | `controllerNamespace` | `'App\\Controllers'` | Menný priestor, v ktorom framework hľadá kontroléry. |
 | `viewsPath` | `App/Views` | Adresár s pohľadmi. |
 | `appUrl` | `null` | Verejná adresa aplikácie pre absolútne URL adresy (napr. `https://www.example.com`). Šablóna ju berie z premennej `APP_URL` v `.env`. Ak je `null`, použije sa adresa zo žiadosti (hlavička `Host`). Pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md). |
+| `sessionIdleTimeout` | `3600` | Po koľkých sekundách nečinnosti session vyprší a používateľ je odhlásený. Hodnota `0` limit vypne. Pozri [Session a cookies](22-Session-a-cookies.md#vypršanie-session). |
 
 Prihlasovacie údaje k databáze v konfigurácii nie sú – sú v súbore `.env` (pozri
 [Heslá a súbor `.env`](02-Práca-s-Dockerom-a-databázou.md#heslá-a-súbor-env)). Verziu frameworku obsahuje konštanta

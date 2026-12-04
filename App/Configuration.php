@@ -95,6 +95,8 @@ class Configuration
             // Public URL of the application for absolute links (e.g. in e-mails), from APP_URL in .env. If it is not
             // set, the host from the request is used, which the client can change (Host header).
             appUrl: Env::get('APP_URL') ?: null,
+            // Log the user out after this number of seconds of inactivity (0 = no limit)
+            sessionIdleTimeout: 3600,
         );
     }
 }

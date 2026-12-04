@@ -3,6 +3,7 @@
 /** @var string $contentHTML */
 /** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Flash $flash */
 ?>
 
 <!DOCTYPE html>
@@ -25,6 +26,9 @@
 </head>
 <body>
 <div class="container-fluid mt-3">
+    <?php foreach ($flash->pull() as [$type, $message]) : ?>
+        <div class="alert alert-<?= e($type) ?> mt-3" role="alert"><?= e($message) ?></div>
+    <?php endforeach ?>
     <div class="web-content">
         <?= $contentHTML ?>
     </div>

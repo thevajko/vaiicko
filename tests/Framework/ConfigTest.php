@@ -43,6 +43,14 @@ class ConfigTest extends TestCase
         new Config(appUrl: 'www.example.com');
     }
 
+    public function testSessionIdleTimeout(): void
+    {
+        $this->assertSame(3600, (new Config())->sessionIdleTimeout);
+        $this->assertSame(0, (new Config(sessionIdleTimeout: 0))->sessionIdleTimeout);
+        $this->expectException(\InvalidArgumentException::class);
+        new Config(sessionIdleTimeout: -1);
+    }
+
     public function testClassMustExist(): void
     {
         $this->expectException(\InvalidArgumentException::class);

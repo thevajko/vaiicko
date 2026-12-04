@@ -132,10 +132,18 @@ aj bez kliknutia (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-ge
 
 > __Pozor!__ Pri odhlásení používateľa sa celá _session_ zruší, takže sa stratia všetky údaje v nej uložené (napr. aj obsah košíka).
 
+### Vypršanie session
+
+Údaje session sú uložené na serveri, kým ich PHP nezmaže. Framework navyše sleduje čas poslednej žiadosti: ak používateľ dlhšie ako hodinu
+nič neurobí, framework pri jeho ďalšej žiadosti všetky údaje session zahodí (používateľ bude odhlásený a napr. jeho košík bude prázdny)
+a vygeneruje nový identifikátor session. Prihlásenému používateľovi zároveň zobrazí správu, že bol odhlásený pre nečinnosť. Čas v sekundách
+nastavíte parametrom `sessionIdleTimeout` v `App\Configuration::framework()`, hodnota `0` limit vypne.
+
 ### Čo si v session ukladá framework
 
 Session nepoužíva len vaša aplikácia, ale aj framework. Ukladá do nej najmä:
 
+- __čas poslednej žiadosti__ – pod kľúčom `Session::LAST_ACTIVITY_KEY`, kvôli vypršaniu session pri nečinnosti,
 - __identifikátor prihláseného používateľa__ (nie celý objekt) – pod kľúčom z konštanty
   `Framework\Auth\SessionAuthenticator::IDENTITY_SESSION_KEY` (pozri [Autentifikácia](25-Autentifikácia.md#prečo-je-v-session-len-identifikátor)),
 - __CSRF token__ – náhodný reťazec, ktorý framework vkladá do formulárov (`<?= $csrf->field() ?>`) a pri každej žiadosti POST ho porovnáva

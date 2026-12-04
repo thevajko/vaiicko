@@ -386,6 +386,11 @@ použije PHP funkciu `session_regenerate_id(true)`) a až potom uloží identitu
 automaticky. Ak by ste písali úplne vlastnú implementáciu rozhrania `IAuthenticator`, nezabudnite po prihlásení zavolať
 `$app->getSession()->regenerateId()` sami.
 
+Session prihláseného používateľa by tiež nemala platiť donekonečna. Ak si niekto zabudne odhlásiť počítač v učebni, ďalší človek by inak mohol
+pokračovať v jeho mene. Framework preto session po hodine nečinnosti (parameter `sessionIdleTimeout` v `Configuration::framework()`, v sekundách)
+zahodí, vygeneruje nový identifikátor a používateľovi pri ďalšej návšteve oznámi, že bol odhlásený. Pri aplikáciách s citlivými údajmi
+nastavte kratší čas, napr. `sessionIdleTimeout: 900` (15 minút). Hodnota `0` limit vypne.
+
 ## Nahrávanie súborov
 
 Nahraný súbor môže byť napr. PHP skript, ktorý by sa po otvorení jeho URL adresy na serveri spustil. Typ súboru preto zisťujte z jeho obsahu, ukladajte

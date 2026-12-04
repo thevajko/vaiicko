@@ -3,6 +3,7 @@
 namespace Framework\Core;
 
 use Framework\Auth\AppUser;
+use Framework\Auth\SessionAuthenticator;
 use Framework\DB\Connection;
 use Framework\Http\Csrf;
 use Framework\Http\Flash;
@@ -286,7 +287,13 @@ class App
     {
         if (!isset($this->session)) {
             // Create a new session if not already created (on HTTPS with the Secure cookie)
-            return $this->session = new Session($this->request->isHttps());
+            $this->session = new Session($this->request->isHttps(), $this->config->sessionIdleTimeout);
+            // A logged-in user whose session expired because of inactivity gets a message on the next page
+            if (isset($this->session->getExpiredData()[SessionAuthenticator::IDENTITY_SESSION_KEY])) {
+                $this->getFlash()->add('warning', 'You have been logged out after '
+                    . intdiv($this->config->sessionIdleTimeout, 60) . ' minutes of inactivity. Please log in again.');
+            }
+            return $this->session;
         } else {
             return $this->session; // Return the existing session.
         }
