@@ -1,0 +1,50 @@
+name: Tests
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+
+    # Database for the tests of models (tests/Framework/ModelDatabaseTest.php)
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: vaiicko_test
+          MARIADB_USER: vaiicko_test
+          MARIADB_PASSWORD: vaiicko_test
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, fileinfo
+          tools: phpunit:11
+          coverage: none
+
+      - name: Framework tests (PHPUnit)
+        run: phpunit
+        env:
+          DB_HOST: 127.0.0.1
+          MARIADB_DATABASE: vaiicko_test
+          MARIADB_USER: vaiicko_test
+          MARIADB_PASSWORD: vaiicko_test
+
+      - name: Escaping of values in the views (XSS)
+        run: php tools/check-views.php

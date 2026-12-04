@@ -31,7 +31,7 @@
                 <a href="mailto:Patrik.Hrkut@fri.uniza.sk">doc. Ing. Patrik Hrkút, PhD.</a><br>
                 <a href="mailto:Michal.Duracik@fri.uniza.sk">Ing. Michal Ďuračík, PhD.</a><br>
                 <a href="mailto:Matej.Mesko@fri.uniza.sk">Ing. Matej Meško, PhD.</a><br><br>
-                &copy; 2020-<?= date('Y') ?> University of Žilina, Faculty of Management Science and Informatics,
+                &copy; 2020-<?= e(date('Y')) ?> University of Žilina, Faculty of Management Science and Informatics,
                 Department of Software Technologies
             </div>
         </div>

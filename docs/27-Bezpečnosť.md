@@ -68,6 +68,27 @@ Funkcia `e()` nestačí v týchto situáciách:
 > __Pozor!__ Funkciu `e()` nepoužívajte na HTML kód, ktorý zámerne vytvorila aplikácia, napr. na premennú `$contentHTML` v rozložení. Zobrazil by sa
 > ako text so značkami.
 
+### Kontrola pohľadov nástrojom
+
+Zabudnuté `e()` v jednom z desiatok pohľadov sa ľahko prehliadne. Skript `tools/check-views.php` prejde všetky pohľady v adresári `App/Views`
+a vypíše každý výpis `<?= ... ?>`, ktorý nie je ošetrený funkciou `e()`:
+
+```bash
+docker compose exec web php tools/check-views.php
+```
+
+```text
+/var/www/html/App/Views/Post/detail.view.php:12: <?= $post->getText() ?>
+
+1 unescaped value(s) found. Print values with e(), e.g. <?= e($post->getText()) ?>.
+```
+
+Za bezpečné považuje len hodnoty, ktoré vytvára framework (`$link->url()`, `$link->asset()`, `$csrf->field()`, `$contentHTML`), konštanty
+tried, pretypovanie na celé číslo `(int)` a výber medzi dvoma textovými konštantami (`$x ? 'Áno' : 'Nie'`). Ak je výpis bezpečný z iného
+dôvodu (napr. HTML, ktoré zostavil váš kód z ošetrených hodnôt), označte ho komentárom `/* safe */`: `<?= $html /* safe */ ?>`. Robte to len
+vtedy, ak ste si naozaj istí, že hodnota neobsahuje dáta od používateľa. Skript kontroluje aj automatický test frameworku na GitHube
+(_GitHub Actions_) pri každom odoslaní zmien.
+
 ## Content Security Policy
 
 Ako ďalšiu, voliteľnú vrstvu ochrany proti XSS môže framework s HTML stránkami posielať HTTP hlavičku _Content-Security-Policy_ (CSP). Ňou
@@ -92,19 +113,6 @@ Ak vo svojej aplikácii použijete ďalší server (iné CDN, fonty, vložené v
 úplne vypne.
 
 Hlavička sa posiela len s odpoveďami, ktoré zobrazujú pohľad (metóda `html()`). Odpovede vo formáte JSON a presmerovania ju neobsahujú.
-
-## Ďalšie bezpečnostné hlavičky
-
-Framework pri každej odpovedi posiela aj ďalšie hlavičky, ktoré zapínajú ochrany zabudované v prehliadači. Nemusíte ich nastavovať:
-
-| Hlavička | Čo zabezpečí |
-|---|---|
-| `X-Content-Type-Options: nosniff` | Prehliadač nehádá typ súboru podľa jeho obsahu. Napríklad nahraný textový súbor so skriptom nespustí ako JavaScript. |
-| `X-Frame-Options: SAMEORIGIN` | Cudzí web nemôže zobraziť vaše stránky v rámci (`<iframe>`). Bráni útoku _clickjacking_, pri ktorom útočník prekryje vašu stránku neviditeľnou vrstvou a používateľ nevedomky klikne na tlačidlo vo vašej aplikácii. |
-| `Referrer-Policy: strict-origin-when-cross-origin` | Pri prechode odkazom na cudzí web sa mu pošle len doména vašej stránky, nie celá adresa s parametrami (tie môžu obsahovať napr. identifikátory alebo hľadané výrazy). |
-
-Ak aplikácia beží cez HTTPS, framework navyše nastaví cookie session príznak `Secure`, takže ju prehliadač nikdy nepošle nešifrovaným
-spojením.
 
 ### Režim „len hlásenie“ a vynútenie pravidiel
 
@@ -156,6 +164,19 @@ contentSecurityPolicy: "default-src 'self'; "
 
 > __Poznámka:__ Povolenie hodnoty `'unsafe-inline'` v direktíve `script-src` (aby fungoval JavaScript priamo v HTML) má rovnaký účinok, ako keby ste
 > ochranu proti XSS vôbec nezapli.
+
+## Ďalšie bezpečnostné hlavičky
+
+Framework pri každej odpovedi posiela aj ďalšie hlavičky, ktoré zapínajú ochrany zabudované v prehliadači. Nemusíte ich nastavovať:
+
+| Hlavička | Čo zabezpečí |
+|---|---|
+| `X-Content-Type-Options: nosniff` | Prehliadač nehádá typ súboru podľa jeho obsahu. Napríklad nahraný textový súbor so skriptom nespustí ako JavaScript. |
+| `X-Frame-Options: SAMEORIGIN` | Cudzí web nemôže zobraziť vaše stránky v rámci (`<iframe>`). Bráni útoku _clickjacking_, pri ktorom útočník prekryje vašu stránku neviditeľnou vrstvou a používateľ nevedomky klikne na tlačidlo vo vašej aplikácii. |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Pri prechode odkazom na cudzí web sa mu pošle len doména vašej stránky, nie celá adresa s parametrami (tie môžu obsahovať napr. identifikátory alebo hľadané výrazy). |
+
+Ak aplikácia beží cez HTTPS, framework navyše nastaví cookie session príznak `Secure`, takže ju prehliadač nikdy nepošle nešifrovaným
+spojením.
 
 ## SQL Injection
 
@@ -371,7 +392,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 
 ## Kontrolný zoznam
 
-- [ ] Všetky výpisy textov od používateľa sú ošetrené funkciou `e()`.
+- [ ] Všetky výpisy textov od používateľa sú ošetrené funkciou `e()` a skript `php tools/check-views.php` nič nenahlási.
 - [ ] Stránka neobsahuje JavaScript ani štýly priamo v HTML. Ak používate CSP, v konzole prehliadača nie sú hlásenia o jej porušení
       a `contentSecurityPolicyReportOnly` je `false`.
 - [ ] Všetky SQL dopyty používajú parametre, `orderBy` obsahuje len povolené hodnoty.
