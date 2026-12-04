@@ -5,7 +5,7 @@ namespace App\Controllers;
 use App\Configuration;
 use Exception;
 use Framework\Core\BaseController;
-use Framework\Http\HttpException;
+use Framework\Http\AllowedMethods;
 use Framework\Http\Request;
 use Framework\Http\Responses\Response;
 use Framework\Http\Responses\ViewResponse;
@@ -85,14 +85,13 @@ class AuthController extends BaseController
      * Logout changes the state of the application, so it is allowed only using the POST method (a form with
      * the CSRF token). Otherwise, any foreign website could log the user out, e.g. using <img src="...logout">.
      *
+     * The attribute #[AllowedMethods('POST')] makes the framework reject other methods with the error 405.
+     *
      * @return ViewResponse The response object that renders the logout view.
-     * @throws HttpException 405 if the request does not use the POST method.
      */
+    #[AllowedMethods('POST')]
     public function logout(Request $request): Response
     {
-        if (!$request->isPost()) {
-            throw new HttpException(405, 'Logout is allowed only using the POST method (a form with the CSRF token).');
-        }
         $this->app->getAuthenticator()->logout();
         return $this->html();
     }

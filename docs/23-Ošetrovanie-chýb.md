@@ -214,8 +214,9 @@ Niektoré chybové stavy framework rozpozná a ohlási sám, ešte predtým, ako
 Neprihláseného používateľa, ktorému `authorize()` akciu nepovolí, framework pri bežnej žiadosti z prehliadača nepresmeruje na chybovú stránku,
 ale na prihlasovaciu stránku (parameter `loginUrl`). Pozri [Autorizácia](26-Autorizácia.md).
 
-Chybu _405 - Method Not Allowed_ vráti napr. akcia `logout` kontroléra `AuthController` z aplikácie, ak ju zavoláte metódou GET (odhlásiť sa dá
-len formulárom odoslaným metódou POST).
+Chybu _405 - Method Not Allowed_ vráti framework, ak akciu s atribútom `#[AllowedMethods(...)]` zavoláte inou HTTP metódou. Napríklad akcia
+`logout` kontroléra `AuthController` má `#[AllowedMethods('POST')]`, takže odkaz (GET) na odhlásenie skončí chybou 405 (pozri
+[Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)).
 
 ### Kedy výnimku zachytiť sami
 

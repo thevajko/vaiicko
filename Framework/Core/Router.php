@@ -132,6 +132,18 @@ class Router
      * @param string $action The name of the action from the URL.
      * @return bool True if the method is an action.
      */
+    /**
+     * Returns the HTTP methods allowed for the current action by the #[AllowedMethods(...)] attribute.
+     *
+     * @return string[]|null Allowed methods (e.g. ['POST']), or null if the action has no attribute (any method).
+     */
+    public function getAllowedMethods(): ?array
+    {
+        $attributes = (new \ReflectionMethod($this->controller, $this->action))
+            ->getAttributes(\Framework\Http\AllowedMethods::class);
+        return $attributes === [] ? null : $attributes[0]->newInstance()->methods;
+    }
+
     private static function isAction(object $controller, string $action): bool
     {
         if (!method_exists($controller, $action)) {

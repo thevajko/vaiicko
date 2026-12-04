@@ -109,12 +109,9 @@ používateľ nevykoná odkazom (GET), ale tlačidlom vo formulári s metódou P
 ```
 
 ```php
+    #[AllowedMethods('POST')] // akcia mení stav, preto prijíma len POST (pri GET by CSRF ochrana nefungovala)
     public function addToCart(Request $request): Response
     {
-        // Akcia mení stav, preto prijíma len POST (pri GET by CSRF ochrana nefungovala)
-        if (!$request->isPost()) {
-            throw new HttpException(405);
-        }
         $productId = (int)$request->post('id');
         $session = $this->app->getSession();
 

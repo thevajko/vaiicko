@@ -101,6 +101,7 @@ namespace App\Controllers;
 
 use App\Models\Post;
 use Framework\Core\BaseController;
+use Framework\Http\AllowedMethods;
 use Framework\Http\HttpException;
 use Framework\Http\Request;
 use Framework\Http\Responses\Response;
@@ -123,12 +124,9 @@ class PostController extends BaseController
         return $this->html(['post' => $post, 'errors' => []], 'form');
     }
 
+    #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
-        if (!$request->isPost()) {
-            throw new HttpException(405); // Method Not Allowed
-        }
-
         // nový príspevok, alebo úprava existujúceho?
         $id = (int)$request->post('id');
         $post = $id > 0 ? $this->getPostOr404($id) : new Post();
@@ -144,11 +142,9 @@ class PostController extends BaseController
         return $this->redirect($this->url('post.index'));
     }
 
+    #[AllowedMethods('POST')]
     public function delete(Request $request): Response
     {
-        if (!$request->isPost()) {
-            throw new HttpException(405);
-        }
         $post = $this->getPostOr404((int)$request->post('id'));
         $post->delete();
         return $this->redirect($this->url('post.index'));
@@ -181,7 +177,28 @@ Všimnite si niekoľko vecí:
 * Akcie `add`, `edit` a `save` používajú __jeden spoločný pohľad__ `form.view.php` (druhý parameter metódy `html()`). Či ide o nový alebo existujúci
   príspevok, sa rozlišuje podľa skrytého poľa `id`.
 * Pomocné metódy `getPostOr404()` a `validate()` sú `private`, aby ich nebolo možné zavolať ako akciu.
-* Akcie `save` a `delete` menia dáta, preto ich je možné vykonať len metódou _POST_.
+* Akcie `save` a `delete` menia dáta, preto ich je možné vykonať len metódou _POST_ (atribút `#[AllowedMethods('POST')]`, pozri nižšie).
+
+### Obmedzenie HTTP metódy akcie
+
+Zápis `#[AllowedMethods('POST')]` nad metódou je _atribút_ (angl. _attribute_). Atribúty pridalo PHP vo verzii 8.0 a slúžia na doplnenie
+informácií o triede alebo metóde, ktoré si potom prečíta niekto iný – v tomto prípade framework. Pred spustením akcie framework zistí, či má
+atribút `AllowedMethods`, a ak áno, porovná ho s metódou žiadosti. Ak sa nezhoduje, akciu nespustí a vráti chybu
+__405 Method Not Allowed__ (s hlavičkou `Allow`, ktorá uvádza povolené metódy).
+
+```php
+#[AllowedMethods('POST')]            // len POST
+#[AllowedMethods('GET', 'POST')]     // GET aj POST (GET automaticky povoľuje aj HEAD)
+```
+
+Prečo je to dôležité? Akciu, ktorá prijíma _GET_, spustí aj obyčajný odkaz `<a href="?c=post&a=delete&id=5">` alebo obrázok
+`<img src="...">` na cudzej stránke, ktorú navštívi prihlásený používateľ. CSRF token sa pri _GET_ nekontroluje (pozri nižšie), takže
+jedinou ochranou je, že akcia _GET_ vôbec neprijme. Akcia bez atribútu prijme ľubovoľnú metódu, preto ho uvádzajte pri každej akcii, ktorá
+mení dáta (uloženie, zmazanie, odhlásenie a pod.).
+
+> __Poznámka:__ Rovnaký výsledok dosiahnete aj ručnou kontrolou na začiatku akcie
+> (`if (!$request->isPost()) { throw new HttpException(405); }`). Atribút je však kratší a hneď pri pohľade na metódu je jasné,
+> ako sa dá zavolať.
 
 ## Pohľad s formulárom
 
@@ -236,8 +253,8 @@ Pre vás z toho vyplývajú dve pravidlá:
   podobne ako `$link`. Ak token chýba alebo je neplatný, framework akciu vôbec nezavolá a vráti chybu __403 Forbidden__ s hlásením
   „Invalid or missing CSRF token…“. Rovnakú chybu dostanete, ak bola stránka s formulárom otvorená príliš dlho a session medzitým vypršala –
   stačí stránku obnoviť a formulár odoslať znova.
-- __Žiadosti _GET_ sa nekontrolujú.__ Akcia, ktorá mení dáta, preto musí prijímať len _POST_ (overenie `$request->isPost()`), inak ju ochrana
-  nepokryje.
+- __Žiadosti _GET_ sa nekontrolujú.__ Akcia, ktorá mení dáta, preto musí prijímať len _POST_ (atribút `#[AllowedMethods('POST')]`), inak ju
+  ochrana nepokryje.
 
 Ak posielate údaje z JavaScriptu funkciou `fetch()`, token sa posiela v hlavičke `X-CSRF-Token` (pozri [JavaScript a AJAX](29-JavaScript-a-AJAX.md#csrf-token)).
 
@@ -337,8 +354,8 @@ _session_. Postup je popísaný v článku [Session a cookies](22-Session-a-cook
 - __Zobrazenie stránky priamo po uložení.__ Bez presmerovania sa po stlačení F5 záznam uloží znova. Po úspešnom uložení vždy presmerujte.
 - __Presmerovanie pri chybe.__ Naopak, ak validácia zlyhá, nepresmerúvajte, ale zobrazte formulár znova aj so zadanými údajmi. Inak používateľ
   príde o všetko, čo napísal.
-- __Zmazanie odkazom.__ Akcia, ktorá maže alebo ukladá, musí overiť `$request->isPost()`. Inak ju môže spustiť ktorýkoľvek odkaz, aj z cudzej
-  stránky.
+- __Zmazanie odkazom.__ Akcia, ktorá maže alebo ukladá, musí mať atribút `#[AllowedMethods('POST')]`. Inak ju môže spustiť ktorýkoľvek odkaz,
+  aj z cudzej stránky.
 - __Dôvera v skryté pole `id`.__ Skryté pole môže používateľ zmeniť rovnako ako ktorékoľvek iné. Pri úprave záznamu preto overte, či záznam
   existuje (metóda `getPostOr404()`) a ak má aplikácia používateľov, aj to, či ho daný používateľ smie meniť (pozri [Autorizácia](26-Autorizácia.md)).
 - __Neočakávaný typ hodnoty.__ Útočník môže namiesto `text=...` poslať `text[]=...` a `$request->post('text')` potom vráti pole. Pretypovanie poľa
@@ -351,7 +368,7 @@ _session_. Postup je popísaný v článku [Session a cookies](22-Session-a-cook
 ## Zhrnutie
 
 - Prehliadač odošle len prvky formulára s atribútom `name`. V akcii ich prečítate metódami `$request->post()`, `get()` alebo `value()`.
-- Formuláre, ktoré menia dáta, odosielajte metódou POST a v akcii to overte metódou `$request->isPost()`.
+- Formuláre, ktoré menia dáta, odosielajte metódou POST a akciu označte atribútom `#[AllowedMethods('POST')]` (inak chyba 405).
 - Každý formulár odosielaný metódou POST musí obsahovať CSRF token `<?= $csrf->field() ?>`, inak framework vráti chybu 403.
 - Údaje vždy kontrolujte na serveri. Ak nie sú v poriadku, zobrazte formulár znova s chybami a so zadanými hodnotami.
 - Po úspešnom uložení presmerujte používateľa (vzor Post/Redirect/Get).

@@ -118,6 +118,7 @@ Trieda `Framework\Core\BaseController`, z ktorej dedia všetky kontroléry, posk
 | `url($cieľ, $parametre = [], $absolútna = false, $pripojiťParametre = false)` | Vytvorí URL adresu akcie (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)). |
 | `authorize($request, $akcia)` | Rozhoduje, či sa akcia môže vykonať (pozri [Autorizácia](26-Autorizácia.md)). Štandardne povolí akcie len prihláseným (`$this->user->isLoggedIn()`). |
 | `requiresCsrfToken($akcia)` | Rozhoduje, či akcia vyžaduje CSRF token (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)). Štandardne vráti `true`. |
+| atribút `#[AllowedMethods('POST')]` | Nad akciou obmedzí povolené HTTP metódy, pri inej metóde framework vráti _405_ (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)). |
 | `$this->user` | Aktuálny používateľ (`AppUser`): `isLoggedIn()`, `getName()`, `getIdentity()` a metódy identity. |
 | `$this->app` | Inštancia aplikácie: `getSession()`, `getAuthenticator()`, `getRequest()`, `getLinkGenerator()`, `getCsrf()` a `getConfig()` (konfigurácia frameworku, napr. `$this->app->getConfig()->showSqlQuery`). |
 

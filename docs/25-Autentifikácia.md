@@ -418,7 +418,7 @@ Zapamätaná adresa sa použije __len raz__ (po použití sa zo session zmaže),
 
 Odhlásenie mení stav aplikácie, preto je akcia `logout` dostupná len cez požiadavku _POST_ s CSRF tokenom – v rozložení stránky je to formulár
 s tlačidlom (pozri [Použitie autentifikácie v pohľadoch](#použitie-autentifikácie-v-pohľadoch)). Požiadavka _GET_ na `auth.logout` (napr. obyčajný
-odkaz) skončí chybou _405 - Method Not Allowed_. Keby odhlásenie fungovalo cez odkaz, ktorákoľvek cudzia stránka by mohla používateľa odhlásiť,
+odkaz) skončí chybou _405 - Method Not Allowed_, lebo akcia má atribút `#[AllowedMethods('POST')]`. Keby odhlásenie fungovalo cez odkaz, ktorákoľvek cudzia stránka by mohla používateľa odhlásiť,
 napr. obrázkom `<img src="https://vasa-aplikacia/?c=auth&a=logout">`.
 
 Metóda `logout()` triedy `SessionAuthenticator` nezmaže len identitu používateľa, ale zruší __celú session__ (metóda `destroy()` triedy

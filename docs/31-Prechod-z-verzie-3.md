@@ -23,6 +23,7 @@ V tejto kapitole nájdete:
 | Prístup ku kontroléru | predvolene povolený všetkým | predvolene __len prihláseným__, verejný kontrolér musí prepísať `authorize()` | [Autorizácia](26-Autorizácia.md) |
 | CSRF ochrana | nebola | __zapnutá__, každý POST formulár potrebuje `<?= $csrf->field() ?>`, `fetch()` hlavičku `X-CSRF-Token` | [Bezpečnosť](27-Bezpečnosť.md) |
 | Odhlásenie | odkaz (GET) | formulár (POST) s CSRF tokenom, GET vráti _405_ | [Autentifikácia](25-Autentifikácia.md) |
+| Povolené HTTP metódy akcie | ručná kontrola `isPost()` | atribút `#[AllowedMethods('POST')]`, inak _405_ | [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie) |
 | Neprihlásený používateľ pri AJAX/fetch | presmerovanie na prihlásenie | chyba _401_ | [JavaScript a AJAX](29-JavaScript-a-AJAX.md) |
 | Po prihlásení | vždy na pevne zadanú stránku | návrat na stránku, ktorú chcel používateľ otvoriť (`redirectToIntended()`) | [Autentifikácia](25-Autentifikácia.md) |
 | Presmerovanie | kód _301_ | kód _302_ | [Presmerovanie akcie](10-Presmerovanie-akcie.md) |
@@ -153,7 +154,8 @@ Kontroléry, ktoré `authorize()` už prepisujú, ostávajú bez zmeny.
    Posielajte vo `fetch()` aj hlavičku `Accept: application/json`, aby framework žiadosť rozpoznal aj mimo HTTPS a `localhost` (pozri
    [JavaScript a AJAX](29-JavaScript-a-AJAX.md)).
 
-Odkazy (`<a href="...">`), ktoré niečo mažú alebo menia, zmeňte na formuláre s metódou POST. GET požiadavky CSRF token nekontrolujú,
+Odkazy (`<a href="...">`), ktoré niečo mažú alebo menia, zmeňte na formuláre s metódou POST a príslušné akcie označte atribútom
+`#[AllowedMethods('POST')]` (alebo ponechajte ručnú kontrolu `$request->isPost()`). GET požiadavky CSRF token nekontrolujú,
 takže takýto odkaz by mohol zneužiť ktorýkoľvek cudzí web.
 
 ### 7. Prihlásenie

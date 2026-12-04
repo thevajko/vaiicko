@@ -234,7 +234,8 @@ nezaraďujte a nastavujte ich v kontroléri sami.
 
 ## Zmena dát metódou GET a CSRF
 
-Akcie, ktoré menia dáta (uloženie, zmazanie a pod.), vykonávajte len metódou _POST_ a kontrolujte to v akcii (`$request->isPost()`). Odkaz
+Akcie, ktoré menia dáta (uloženie, zmazanie a pod.), vykonávajte len metódou _POST_. Označte ich atribútom `#[AllowedMethods('POST')]`, pri inej
+metóde framework vráti chybu _405_ (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)). Odkaz
 (metóda _GET_) môže otvoriť aj iná stránka, napr. pomocou obrázka `<img src="http://localhost/?c=post&a=delete&id=5">`.
 
 Iná stránka však môže prehliadač prinútiť odoslať aj formulár metódou _POST_. Prehliadač k žiadosti pripojí cookie so _session_ a aplikácia ju vykoná

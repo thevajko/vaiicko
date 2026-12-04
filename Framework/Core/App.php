@@ -129,6 +129,9 @@ class App
 
             // Attempt to authorize the requested action.
             if ($this->router->getController()->authorize($this->request, $this->router->getAction())) {
+                // The action may restrict the HTTP methods by the #[AllowedMethods(...)] attribute
+                $this->verifyHttpMethod();
+
                 // Requests that can change data must contain a valid CSRF token (checked after the authorization,
                 // so an anonymous user with an expired session is redirected to the login page instead)
                 $this->verifyCsrfToken();
@@ -405,6 +408,25 @@ class App
         throw new HttpException(403, "Invalid or missing CSRF token. Insert <?= \$csrf->field() ?> into the form, "
             . "or send the token in the " . Csrf::HEADER_NAME . " header. The page may also have been open too long "
             . "(the session expired) - reload it and try again.");
+    }
+
+    /**
+     * Checks that the action accepts the HTTP method of the request (attribute #[AllowedMethods(...)] of the action).
+     *
+     * @return void
+     * @throws HttpException 405 if the method is not allowed (the Allow header lists the allowed methods).
+     */
+    private function verifyHttpMethod(): void
+    {
+        $allowed = $this->router->getAllowedMethods();
+        $method = strtoupper((string)($this->request->server('REQUEST_METHOD') ?? 'GET'));
+        if ($allowed === null || in_array($method, $allowed, true)) {
+            return;
+        }
+        header('Allow: ' . implode(', ', $allowed));
+        throw new HttpException(405, "Action {$this->router->getAction()} accepts only the "
+            . implode(', ', $allowed) . " method, not $method. Actions that change data must be called by a form "
+            . "with method=\"post\" (or by fetch() with the method POST), not by a link.");
     }
 
     /**

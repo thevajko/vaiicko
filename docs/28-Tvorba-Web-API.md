@@ -214,6 +214,7 @@ namespace App\Controllers;
 
 use App\Models\Post;
 use Framework\Core\BaseController;
+use Framework\Http\AllowedMethods;
 use Framework\Http\HttpException;
 use Framework\Http\Request;
 use Framework\Http\Responses\EmptyResponse;
@@ -228,23 +229,23 @@ class PostApiController extends BaseController
     }
 
     // GET ?c=postApi – zoznam príspevkov
+    #[AllowedMethods('GET')]
     public function index(Request $request): Response
     {
-        $this->requireMethod($request, 'GET');
         return $this->json(Post::getAll());
     }
 
     // GET ?c=postApi&a=detail&id=5 – jeden príspevok
+    #[AllowedMethods('GET')]
     public function detail(Request $request): Response
     {
-        $this->requireMethod($request, 'GET');
         return $this->json($this->getPostOr404($request));
     }
 
     // POST ?c=postApi&a=create, telo: {"text": "..."}
+    #[AllowedMethods('POST')]
     public function create(Request $request): Response
     {
-        $this->requireMethod($request, 'POST');
         $post = new Post();
         $this->fillFromJson($post, $request);
         $post->setUserId($this->user->getId()); // vlastník je prihlásený používateľ
@@ -253,9 +254,9 @@ class PostApiController extends BaseController
     }
 
     // PUT ?c=postApi&a=update&id=5, telo: {"text": "..."}
+    #[AllowedMethods('PUT')]
     public function update(Request $request): Response
     {
-        $this->requireMethod($request, 'PUT');
         $post = $this->getPostOr404($request);
         $this->requireOwner($post);
         $this->fillFromJson($post, $request);
@@ -264,20 +265,13 @@ class PostApiController extends BaseController
     }
 
     // DELETE ?c=postApi&a=delete&id=5
+    #[AllowedMethods('DELETE')]
     public function delete(Request $request): Response
     {
-        $this->requireMethod($request, 'DELETE');
         $post = $this->getPostOr404($request);
         $this->requireOwner($post);
         $post->delete();
         return new EmptyResponse();
-    }
-
-    private function requireMethod(Request $request, string $method): void
-    {
-        if ($request->server('REQUEST_METHOD') !== $method) {
-            throw new HttpException(405);
-        }
     }
 
     private function requireOwner(Post $post): void
@@ -315,8 +309,9 @@ class PostApiController extends BaseController
 
 Všimnite si, ako je kód štruktúrovaný:
 
-- Každá akcia je krátka a čitateľná, opakujúce sa kontroly sú v privátnych metódach (`requireMethod()`, `requireOwner()`, `getPostOr404()`).
-  Privátne metódy nie je možné zavolať ako akciu z URL adresy.
+- Každá akcia je krátka a čitateľná. Povolenú HTTP metódu určuje atribút `#[AllowedMethods(...)]` nad akciou (pri inej metóde framework vráti
+  _405_, pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)), opakujúce sa kontroly sú v privátnych
+  metódach (`requireOwner()`, `getPostOr404()`). Privátne metódy nie je možné zavolať ako akciu z URL adresy.
 - Chyby sa neriešia vracaním odpovede, ale __vyhodením výnimky__ `HttpException`. Vykonávanie akcie sa okamžite preruší a framework z výnimky
   vytvorí JSON odpoveď so správnym stavovým kódom. Kód akcie sa tak nemusí zaoberať chybovými vetvami.
 - Pri vytvorení záznamu sa vráti nový objekt aj s pridelením `id` a kódom _201_, takže klient hneď vie, pod akým identifikátorom bol záznam uložený.

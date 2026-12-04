@@ -80,16 +80,14 @@ Akcia `delete` v kontroléri `PostController` overí metódu žiadosti, načíta
 
 ```php
 use App\Models\Post;
+use Framework\Http\AllowedMethods;
 use Framework\Http\HttpException;
 
 // ...
 
+    #[AllowedMethods('POST')] // pri inej metóde (napr. odkaz) vráti framework chybu 405
     public function delete(Request $request): Response
     {
-        if (!$request->isPost()) {
-            throw new HttpException(405); // Method Not Allowed
-        }
-
         $post = Post::getOne((int)$request->post('id'));
         if ($post === null) {
             throw new HttpException(404); // Not Found
@@ -170,8 +168,9 @@ nastavenie aktuálneho času a uloženie modelu metódou `save()`. Pri čítaní
 
 ## Časté chyby
 
-- __Mazanie odkazom (metódou _GET_).__ Akcia na zmazanie musí kontrolovať `$request->isPost()`. CSRF token sa pri _GET_ nekontroluje, takže
-  akcia dostupná metódou _GET_ by ochranu proti CSRF obišla.
+- __Mazanie odkazom (metódou _GET_).__ Akcia na zmazanie musí mať atribút `#[AllowedMethods('POST')]` (pozri
+  [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)). CSRF token sa pri _GET_ nekontroluje, takže akcia
+  dostupná metódou _GET_ by ochranu proti CSRF obišla.
 - __Formulár bez CSRF tokenu.__ Ak vo formulári chýba `<?= $csrf->field() ?>`, odoslanie skončí chybou 403 _Invalid or missing CSRF token_.
 - __Chýbajúca kontrola existencie.__ Volanie `delete()` na výsledku `getOne()` bez kontroly na `null` skončí chybou.
 - __Chýbajúca kontrola oprávnenia.__ Stačí zmeniť hodnotu skrytého poľa `id` vo vývojárskych nástrojoch a používateľ by zmazal cudzí záznam.
