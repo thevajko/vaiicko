@@ -18,10 +18,12 @@ Kapitolu môžete čítať priebežne a vracať sa k nej ako k príručke vždy,
 ```
 <root>
 ├── App/                      ← kód vašej aplikácie
-│   ├── Controllers/          ← kontroléry (HomeController.php, ...)
-│   ├── Models/               ← modely (Post.php, ...)
+│   ├── Auth/                 ← autentifikácia (DbAuthenticator.php – prihlasovanie používateľov z DB)
+│   ├── Controllers/          ← kontroléry (HomeController.php, PostController.php – vzorový príklad, ...)
+│   ├── Models/               ← modely (User.php, Post.php, ...)
 │   ├── Views/                ← pohľady
 │   │   ├── Home/             ← pohľady kontroléra Home (index.view.php, ...)
+│   │   ├── Post/             ← pohľady vzorového príkladu (index.view.php, form.view.php)
 │   │   ├── Layouts/          ← rozloženia stránok (root.layout.view.php, ...)
 │   │   └── _Error/           ← pohľad na zobrazenie chýb
 │   └── Configuration.php     ← konfigurácia aplikácie a frameworku
@@ -35,7 +37,7 @@ Kapitolu môžete čítať priebežne a vracať sa k nej ako k príručke vždy,
 │   └── uploads/              ← nahrané súbory (obsahuje .htaccess, ktorý zakazuje spúšťanie skriptov)
 ├── docker/                   ← konfigurácia Docker
 │   ├── docker-compose.yml
-│   └── sql/                  ← SQL skripty na inicializáciu DB
+│   └── sql/                  ← SQL skripty na inicializáciu DB (01-schema.sql, 02-data.sql)
 ├── .env.example              ← šablóna súboru .env (je v gite)
 └── .env                      ← prihlasovacie údaje k DB (vytvoríte ho z .env.example, nie je v gite)
 ```
@@ -161,7 +163,7 @@ public static function framework(): Config
     $debug = Env::getBool('APP_DEBUG');   // vývojový režim zo súboru .env
 
     return new Config(
-        authClass: DummyAuthenticator::class,
+        authClass: DbAuthenticator::class,
         loginUrl: self::LOGIN_URL,
         rootLayout: 'root',
         showSqlQuery: false,

@@ -40,6 +40,7 @@ V tejto kapitole nájdete:
 | Model v JSON | všetky atribúty | bez atribútov s `password`, `token`, `secret` v názve, nastaviteľné cez `$hidden` | [Tvorba Web API](28-Tvorba-Web-API.md) |
 | Content Security Policy | vypnutá | zapnutá v režime „len hlásenie“ (porušenia v konzole prehliadača) | [Bezpečnosť](27-Bezpečnosť.md) |
 | Bezpečnostné hlavičky | žiadne | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, na HTTPS cookie session `Secure` | [Bezpečnosť](27-Bezpečnosť.md) |
+| Vzorový príklad | nebol | správa príspevkov (`PostController`, `Post`, `User`, skripty v `docker/sql`) | [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky) |
 | Verzia frameworku | `App\Configuration::FW_VERSION` | `Framework\Core\App::VERSION` | – |
 
 ## Postup prechodu

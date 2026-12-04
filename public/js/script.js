@@ -15,3 +15,17 @@
 function csrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 }
+
+/**
+ * Asks for a confirmation before a form with the attribute data-confirm is submitted, e.g.
+ * <form method="post" action="..." data-confirm="Delete this post?">.
+ *
+ * The handler is attached here, not by onclick="..." in HTML: inline JavaScript is forbidden by the
+ * Content-Security-Policy of the application (see App\Configuration::framework()).
+ */
+document.addEventListener('submit', (event) => {
+    const message = event.target.dataset?.confirm;
+    if (message && !window.confirm(message)) {
+        event.preventDefault();
+    }
+});

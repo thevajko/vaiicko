@@ -216,13 +216,15 @@ class UploadedFile
         if ($directory === '') {
             $directory = '.';
         }
-        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+        // @ suppresses the PHP warning, the failure is reported by the exception below with a clear message
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
             throw new \RuntimeException("Upload directory '$directory' cannot be created.");
         }
 
         $fileName = bin2hex(random_bytes(16)) . '.' . $allowedTypes[$this->getMimeType()];
         if (!$this->store($directory . DIRECTORY_SEPARATOR . $fileName)) {
-            throw new \RuntimeException("The uploaded file cannot be stored in directory '$directory'.");
+            throw new \RuntimeException("The uploaded file cannot be stored in directory '$directory'. Check that the web "
+                . "server can write to it (e.g. chmod 777 public/uploads in Docker).");
         }
         return $fileName;
     }
@@ -237,12 +239,13 @@ class UploadedFile
      * from getName() (the client filename) - it can contain ".php" or "../". Prefer storeSafely().
      *
      * @param string $fileName The full path where the file should be saved on the server.
-     * @return bool Returns true on success; false on failure.
+     * @return bool Returns true on success; false on failure (e.g. the directory is not writable).
      * @see move_uploaded_file()
      * @see UploadedFile::storeSafely()
      */
     public function store(string $fileName): bool
     {
-        return move_uploaded_file($this->getFileTempPath(), $fileName);
+        // @ suppresses the PHP warning (e.g. "Permission denied"), the failure is reported by the return value
+        return @move_uploaded_file($this->getFileTempPath(), $fileName);
     }
 }

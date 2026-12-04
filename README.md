@@ -19,6 +19,9 @@ visit the [WIKI stránky](https://github.com/thevajko/vaiicko/wiki/00-%C3%9Avodn
    and adjust the values if needed.
 2. Start the Docker services: `cd docker` and `docker compose up -d`.
 3. Open [http://localhost/](http://localhost/).
+4. Log in as `admin` / `admin` or `user` / `user` and open the page *Posts*: a complete example (CRUD with owner check, validation,
+   CSRF tokens, flash messages and image upload) in `App/Controllers/PostController.php`, `App/Models/Post.php` and
+   `App/Views/Post`. The tables and users are created by the scripts in `docker/sql` when the database starts for the first time.
 
 # Environment configuration (passwords)
 

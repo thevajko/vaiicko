@@ -130,6 +130,28 @@ z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedos
 > __Pozor!__ Ako akciu je možné cez parameter `a` zavolať __ľubovoľnú verejnú metódu__ vášho kontroléra. Pomocné metódy, ktoré nie sú akciami,
 > preto v kontroléri označte ako `private` alebo `protected`.
 
+## Vzorový príklad: príspevky
+
+Šablóna aplikácie obsahuje okrem úvodnej stránky aj kompletný vzorový príklad – správu príspevkov (stránka _Posts_ v menu). Príspevky vidí
+každý, pridávať ich môže prihlásený používateľ a upravovať či mazať len ich autor alebo administrátor. Príklad ukazuje odporúčaný spôsob
+práce s frameworkom na jednom mieste a môžete ho použiť ako vzor pre vlastné časti aplikácie:
+
+| Súbor | Čo v ňom nájdete |
+|---|---|
+| `App/Controllers/PostController.php` | autorizáciu (`authorize()`), kontrolu vlastníka záznamu, akcie len pre POST (`#[AllowedMethods('POST')]`), validáciu, presmerovanie s flash správou, nahrávanie obrázka cez `storeSafely()` |
+| `App/Models/Post.php` | model so zoznamom `$fillable` a vzťahom k autorovi (`getAuthor()`) |
+| `App/Views/Post/index.view.php` | výpis s funkciou `e()`, tlačidlá podľa oprávnení, mazanie formulárom s CSRF tokenom |
+| `App/Views/Post/form.view.php` | formulár pre pridanie aj úpravu, zobrazenie chýb a zadaných hodnôt, nahrávanie súboru |
+| `App/Models/User.php`, `App/Auth/DbAuthenticator.php` | prihlasovanie používateľov z databázy (pozri [Autentifikácia](25-Autentifikácia.md)) |
+| `docker/sql/01-schema.sql`, `02-data.sql` | tabuľky `users` a `posts` a vzorové údaje |
+
+Prihláste sa ako _admin_ (heslo _admin_) alebo _user_ (heslo _user_) a vyskúšajte, čo kto môže. Jednotlivé techniky sú podrobne vysvetlené
+v ďalších kapitolách. Keď príklad nebudete potrebovať, zmažte jeho súbory, odkaz _Posts_ v rozložení `root.layout.view.php` a tabuľku
+`posts` v skripte `docker/sql/01-schema.sql`.
+
+> __Poznámka:__ Na nahrávanie obrázkov musí mať web server právo zapisovať do adresára `public/uploads`. Ak ho nemá, formulár zobrazí chybu
+> _The image cannot be saved_. V _Dockeri_ to vyriešite príkazom `chmod 777 public/uploads` (pozri [Nahrávanie súborov](21-Nahrávanie-súborov.md)).
+
 ## Časté chyby
 
 - __Nesprávne veľké a malé písmená v parametri `a`.__ Adresa `?a=Contact` skončí chybou 404, hoci metóda `contact()` existuje. Framework

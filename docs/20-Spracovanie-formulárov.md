@@ -200,6 +200,9 @@ mení dáta (uloženie, zmazanie, odhlásenie a pod.).
 > (`if (!$request->isPost()) { throw new HttpException(405); }`). Atribút je však kratší a hneď pri pohľade na metódu je jasné,
 > ako sa dá zavolať.
 
+> __Tip:__ Úplný a funkčný príklad správy príspevkov (vrátane kontroly vlastníka, nahrávania obrázka a flash správ) nájdete v šablóne
+> aplikácie v súbore `App/Controllers/PostController.php` (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+
 ## Pohľad s formulárom
 
 Pohľad `App/Views/Post/form.view.php`:
