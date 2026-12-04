@@ -68,6 +68,16 @@ Web API. Protokol (`http` alebo `https`) zistí framework z aktuálnej žiadosti
 adresa začínajúca `https://`, napr. `$link->url('post.index', [], true)` vráti `https://server.sk/index.php?c=post`. To isté platí pre
 absolútne adresy z metódy `asset()`.
 
+> __Pozor!__ Názov servera v absolútnej adrese framework predvolene berie z hlavičky `Host`, ktorú posiela prehliadač – a útočník ju môže
+> podvrhnúť. Ak by si napr. vyžiadal obnovenie hesla obete s podvrhnutou hlavičkou `Host: utocnik.sk`, e-mail by obeť poslal na útočníkov
+> server aj s tajným kódom. Na verejnom serveri preto nastavte v súbore `.env` adresu aplikácie, framework ju potom použije namiesto hlavičky:
+>
+> ```dotenv
+> APP_URL=https://server.sk/~student/projekt
+> ```
+>
+> Adresa je URL adresára, v ktorom je `index.php` (bez lomky na konci).
+
 ### Čo presne metóda vráti
 
 Pre lepšiu predstavu je tu niekoľko volaní a ich výsledkov (predpokladajme, že práve beží akcia `index` kontroléra `Post`):

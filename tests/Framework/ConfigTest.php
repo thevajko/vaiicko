@@ -35,6 +35,14 @@ class ConfigTest extends TestCase
         new Config(authClass: Router::class);
     }
 
+    public function testAppUrlMustBeUrl(): void
+    {
+        $this->assertSame('https://www.example.com', (new Config(appUrl: 'https://www.example.com'))->appUrl);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('appUrl');
+        new Config(appUrl: 'www.example.com');
+    }
+
     public function testClassMustExist(): void
     {
         $this->expectException(\InvalidArgumentException::class);

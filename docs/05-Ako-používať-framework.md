@@ -149,6 +149,10 @@ Prihláste sa ako _admin_ (heslo _admin_) alebo _user_ (heslo _user_) a vyskúš
 v ďalších kapitolách. Keď príklad nebudete potrebovať, zmažte jeho súbory, odkaz _Posts_ v rozložení `root.layout.view.php` a tabuľku
 `posts` v skripte `docker/sql/01-schema.sql`.
 
+> __Pozor!__ Vzoroví používatelia _admin_/_admin_ a _user_/_user_ slúžia len na vývoj. Ich heslá pozná každý, kto videl šablónu frameworku.
+> Pred nasadením aplikácie na verejný server ich zo skriptu `docker/sql/02-data.sql` odstráňte (alebo im zmeňte heslá na silné). Aplikácia na to
+> upozorní: po prihlásení s heslom rovnakým ako login zobrazí varovanie.
+
 > __Poznámka:__ Na nahrávanie obrázkov musí mať web server právo zapisovať do adresára `public/uploads`. Ak ho nemá, formulár zobrazí chybu
 > _The image cannot be saved_. V _Dockeri_ to vyriešite príkazom `chmod 777 public/uploads` (pozri [Nahrávanie súborov](21-Nahrávanie-súborov.md)).
 

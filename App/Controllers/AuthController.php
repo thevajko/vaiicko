@@ -65,8 +65,16 @@ class AuthController extends BaseController
         $logged = null;
         // Only a POST request (form submission) can log in, the credentials must not be sent in the URL (GET)
         if ($request->isPost() && $request->hasValue('submit')) {
-            $logged = $this->app->getAuthenticator()->login($request->value('username'), $request->value('password'));
+            $username = (string)$request->post('username');
+            $password = (string)$request->post('password');
+            $logged = $this->app->getAuthenticator()->login($username, $password);
             if ($logged) {
+                // The example users (docker/sql/02-data.sql) have the password equal to the login, e.g. admin / admin.
+                // Such an account must not stay on a public server, anybody could guess the password.
+                if (strcasecmp($username, $password) === 0) {
+                    $this->flash('warning', 'Your password is the same as your login. Change it (or delete the example '
+                        . 'users from docker/sql/02-data.sql) before you deploy the application to a public server.');
+                }
                 // Return to the page that required the login, or go to the admin dashboard
                 return $this->redirectToIntended($this->url("admin.index"));
             }

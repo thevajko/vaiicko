@@ -102,7 +102,7 @@ class App
 
         $this->router = new Router($config->controllerNamespace);
         $this->request = new Request();
-        $this->linkGenerator = new LinkGenerator($this->request, $this->router);
+        $this->linkGenerator = new LinkGenerator($this->request, $this->router, $config->appUrl);
 
         // Register error and shutdown handlers for unified error processing
         $this->registerErrorHandler();

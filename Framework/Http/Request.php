@@ -278,14 +278,18 @@ class Request
     /**
      * Constructs and returns the base URL of the current request.
      *
-     * The base URL is derived from the PHP_SELF and HTTP_HOST server variables, determining the appropriate protocol
-     * (HTTP or HTTPS) using isHttps().
+     * The base URL is derived from the SCRIPT_NAME and HTTP_HOST server variables, determining the appropriate protocol
+     * (HTTP or HTTPS) using isHttps(). SCRIPT_NAME is used instead of PHP_SELF, because PHP_SELF contains also the path
+     * after the script name (e.g. /index.php/anything), which is chosen by the client.
+     *
+     * Warning: the host comes from the Host header sent by the client. For URLs sent outside the application (e.g. a link
+     * in an e-mail), set APP_URL in .env, LinkGenerator then uses it instead (see Config::$appUrl).
      *
      * @return string The full base URL, including the scheme, host, and script path.
      */
     public function getBaseUrl(): string
     {
-        $path = $this->server('PHP_SELF');
+        $path = $this->server('SCRIPT_NAME');
         $hostName = $this->server('HTTP_HOST');
 
         // Determine the request protocol (HTTP or HTTPS)

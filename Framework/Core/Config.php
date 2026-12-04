@@ -41,6 +41,9 @@ final class Config
      *                                              block anything, it only reports violations in the console.
      * @param string $controllerNamespace Namespace of the controller classes.
      * @param string $viewsPath Directory with the views (and the Layouts subdirectory).
+     * @param string|null $appUrl Public URL of the application (the directory with index.php), e.g.
+     *                            "https://www.example.com", used for absolute URLs ($link->url(..., absolute: true)).
+     *                            If null, the host from the request (the Host header from the client) is used.
      */
     public function __construct(
         public readonly ?string $authClass = null,
@@ -56,7 +59,13 @@ final class Config
         public readonly bool $contentSecurityPolicyReportOnly = true,
         public readonly string $controllerNamespace = 'App\\Controllers',
         public readonly string $viewsPath = __DIR__ . '/../../App/Views',
+        public readonly ?string $appUrl = null,
     ) {
+        if ($appUrl !== null && !preg_match('~^https?://[^/\s]+(/\S*)?$~i', $appUrl)) {
+            throw new \InvalidArgumentException(
+                "Configuration appUrl: \"$appUrl\" is not a URL, use e.g. https://www.example.com (APP_URL in .env)."
+            );
+        }
         if ($authClass !== null) {
             self::checkClass('authClass', $authClass, IAuthenticator::class);
         }

@@ -22,6 +22,7 @@ class LinkGenerator
 {
     private Request $request;
     private Router $router;
+    private ?string $appUrl;
 
     /**
      * LinkGenerator constructor.
@@ -31,10 +32,11 @@ class LinkGenerator
      * @param Request $request The current HTTP request object, used to retrieve base URL and query parameters.
      * @param Router $router The router instance, used to resolve controller and action names.
      */
-    public function __construct(Request $request, Router $router)
+    public function __construct(Request $request, Router $router, ?string $appUrl = null)
     {
         $this->request = $request;
         $this->router = $router;
+        $this->appUrl = $appUrl === null ? null : rtrim($appUrl, '/');
     }
 
     /**
@@ -93,8 +95,13 @@ class LinkGenerator
         $args = $appendParameters ? $this->request->get() : [];
         $args = ["c" => lcfirst($controller), "a" => $action != "index" ? $action : null] + $parameters + $args;
 
-        // Determine the base URL
-        $basePath = $absolute ? $this->request->getBaseUrl() : "";
+        // Determine the base URL (APP_URL if it is configured, the Host header from the client is not trusted)
+        $basePath = "";
+        if ($absolute) {
+            $basePath = $this->appUrl !== null
+                ? $this->appUrl . '/' . basename($this->scriptPath())
+                : $this->request->getBaseUrl();
+        }
 
         // Construct and return the final URL
         return $basePath . "?" . http_build_query($args);
@@ -111,10 +118,12 @@ class LinkGenerator
      */
     public function asset(string $path, bool $absolute = false): string
     {
-        $scriptPath = $this->request->server('PHP_SELF') ?? '/';
-        $dir = rtrim(str_replace('\\', '/', dirname($scriptPath)), '/');
+        $dir = rtrim(str_replace('\\', '/', dirname($this->scriptPath())), '/');
         $assetPath = '/' . ltrim($path, '/');
 
+        if ($absolute && $this->appUrl !== null) {
+            return $this->appUrl . $assetPath;
+        }
         if ($absolute) {
             $protocol = $this->request->isHttps() ? 'https' : 'http';
             $host = $this->request->server('HTTP_HOST') ?? '';
@@ -122,5 +131,19 @@ class LinkGenerator
         }
 
         return ($dir ?: '') . $assetPath;
+    }
+
+    /**
+     * Returns the URL path of the entry script (e.g. /index.php or /~student/project/public/index.php).
+     *
+     * SCRIPT_NAME is used, not PHP_SELF: PHP_SELF contains also the path after the script name chosen by the client
+     * (/index.php/"><img onerror=...>), which would be printed into every link of the page (cross-site scripting).
+     *
+     * @return string The path of the entry script.
+     */
+    private function scriptPath(): string
+    {
+        $path = $this->request->server('SCRIPT_NAME');
+        return is_string($path) && $path !== '' ? $path : '/index.php';
     }
 }

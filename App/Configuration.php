@@ -92,6 +92,9 @@ class Configuration
             // Report-only mode: the browser does not block anything, it only reports violations in the developer
             // console (F12). Check the console, fix the violations and then set it to false to enforce the policy.
             contentSecurityPolicyReportOnly: true,
+            // Public URL of the application for absolute links (e.g. in e-mails), from APP_URL in .env. If it is not
+            // set, the host from the request is used, which the client can change (Host header).
+            appUrl: Env::get('APP_URL') ?: null,
         );
     }
 }

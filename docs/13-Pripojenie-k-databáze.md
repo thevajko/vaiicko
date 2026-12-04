@@ -72,6 +72,7 @@ MARIADB_ROOT_PASSWORD=dtb456
 | Premenná | Význam |
 |---|---|
 | `APP_DEBUG` | Vývojový režim: `true` zobrazí pri chybe jej detaily, na serveri musí byť `false` (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)). |
+| `APP_URL` | Nepovinná verejná adresa aplikácie pre absolútne odkazy (napr. v e-mailoch). Na verejnom serveri ju nastavte, pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md). |
 | `DB_HOST` | Hostiteľ databázového servera. V Dockeri `db` (názov služby, pozri nižšie), bez Dockera zvyčajne `localhost`. Ak chýba, použije sa `localhost`. |
 | `MARIADB_DATABASE` | Názov databázy. |
 | `MARIADB_USER` | Meno používateľa, ktorým sa aplikácia prihlasuje. |

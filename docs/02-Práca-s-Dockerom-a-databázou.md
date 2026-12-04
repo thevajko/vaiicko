@@ -158,6 +158,10 @@ VALUES (1, 'Welcome to the example application. ...'),
        (2, 'This post belongs to the user "user". ...');
 ```
 
+> __Pozor!__ Vzoroví používatelia _admin_/_admin_ a _user_/_user_ slúžia len na vývoj. Ich heslá pozná každý, kto videl šablónu frameworku.
+> Pred nasadením aplikácie na verejný server ich zo skriptu `02-data.sql` odstráňte (alebo im zmeňte heslá na silné). Aplikácia na to
+> upozorní: po prihlásení s heslom rovnakým ako login zobrazí varovanie.
+
 Prečo je v databáze uložený _hash_, a nie samotné heslo? Heslá sa nikdy neukladajú v čitateľnej podobe. Ak by útočník získal obsah databázy, mal
 by k dispozícii heslá všetkých používateľov. _Hash_ je výsledok jednosmernej funkcie, z ktorého pôvodné heslo nie je možné spätne vypočítať. Hash
 pre vlastné heslo vytvoríte PHP funkciou `password_hash()`, napr. príkazom

@@ -178,6 +178,16 @@ Framework pri každej odpovedi posiela aj ďalšie hlavičky, ktoré zapínajú 
 Ak aplikácia beží cez HTTPS, framework navyše nastaví cookie session príznak `Secure`, takže ju prehliadač nikdy nepošle nešifrovaným
 spojením.
 
+## Údaje o adrese od klienta (`Host`, `PHP_SELF`)
+
+Niektoré hodnoty v poli `$_SERVER` vyzerajú ako údaje servera, no v skutočnosti ich posiela prehliadač a útočník ich môže zmeniť:
+
+- __`$_SERVER['PHP_SELF']`__ obsahuje aj časť adresy za názvom skriptu. Adresa `http://localhost/index.php/"><img src=x onerror=alert(1)>/x`
+  vráti stránku aplikácie a `PHP_SELF` obsahuje útočníkov kód. Známa chyba `<form action="<?= $_SERVER['PHP_SELF'] ?>">` je preto XSS.
+  Na adresu skriptu používajte `$_SERVER['SCRIPT_NAME']`, vo Vaííčku však adresy vytvárajte len cez `$link->url()` a `$link->asset()`.
+- __Hlavička `Host`__ určuje názov servera v absolútnych adresách. Odkazy, ktoré opúšťajú aplikáciu (e-maily), preto vytvárajte s nastavenou
+  premennou `APP_URL` v `.env` (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
+
 ## SQL Injection
 
 Ak hodnotu od používateľa vložíte priamo do textu SQL príkazu, útočník môže zmeniť význam príkazu a napr. získať alebo zmazať dáta.
@@ -222,6 +232,9 @@ $posts = Post::getAll(orderBy: $orderBy);
 * Heslá nikdy neukladajte v čitateľnej podobe. Ukladajte len ich _hash_ vytvorený funkciou `password_hash()` a overujte ich funkciou `password_verify()`.
 * Nepoužívajte funkcie `md5()` ani `sha1()`, na hashovanie hesiel nie sú vhodné.
 * Pri neúspešnom prihlásení neprezrádzajte, či bol zlý login alebo heslo.
+* Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorových používateľov _admin_/_admin_ a _user_/_user_
+  (skript `docker/sql/02-data.sql`). Pred nasadením ich odstráňte alebo im nastavte silné heslá. Po prihlásení s heslom rovnakým ako login
+  aplikácia zobrazí varovanie.
 * Heslá k databáze a iné tajné údaje (API kľúče) nepíšte do kódu a necommitujte ich do gitu. Patria do súboru `.env` v koreni projektu, ktorý
   je v `.gitignore` (v gite je len šablóna `.env.example`). Na serveri vždy použite iné heslá, ako sú v `.env.example`. Podrobnosti sú v článku
   [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
@@ -397,6 +410,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
       a `contentSecurityPolicyReportOnly` je `false`.
 - [ ] Všetky SQL dopyty používajú parametre, `orderBy` obsahuje len povolené hodnoty.
 - [ ] Heslá sú uložené ako hash z `password_hash()`.
+- [ ] Na serveri nie sú vzoroví používatelia _admin_/_admin_ a _user_/_user_ ani iné účty so známym heslom.
 - [ ] Verejné sú len kontroléry a akcie, ktoré verejné byť majú. Metóda `authorize()` kontroluje aj vlastníka záznamu a rolu.
 - [ ] Všetky vstupy sú validované na serveri, nie len v HTML formulári.
 - [ ] `setFromRequest()` nastavuje len atribúty uvedené v `$fillable`, citlivé atribúty v zozname nie sú.
@@ -405,6 +419,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 - [ ] Heslá k databáze sú v súbore `.env`, nie v kóde ani v gite.
 - [ ] Nahrané súbory majú overený typ a náhodný názov (`storeSafely()`).
 - [ ] Na serveri je v `.env` nastavené `APP_DEBUG=false` a `showSqlQuery` je `false`.
+- [ ] Ak aplikácia posiela odkazy mimo seba (e-maily), je v `.env` nastavená adresa `APP_URL`.
 - [ ] API nevracia citlivé atribúty modelov (hash hesla, tokeny), pozri `$hidden` v článku [Tvorba Web API](28-Tvorba-Web-API.md).
 
 ## Čo robí framework a čo vy

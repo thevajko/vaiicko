@@ -56,7 +56,7 @@ Inštanciu triedy `Framework\Http\Request` dostane každá akcia kontroléra ako
 | `cookie($kľúč)` | Hodnota cookie, alebo `null`. Pozri [Session a cookies](22-Session-a-cookies.md). |
 | `json()` | Telo žiadosti dekódované z JSON (objekty ako `stdClass`). Pri neplatnom JSON vyhodí `JsonException`. |
 | `server($kľúč)` | Hodnota z poľa `$_SERVER`, napr. `server('REQUEST_METHOD')`, `server('REQUEST_URI')`, `server('HTTP_USER_AGENT')`. |
-| `getBaseUrl()` | Absolútna URL adresa vstupného skriptu, napr. `http://localhost/index.php` (pri HTTPS začína `https://`). |
+| `getBaseUrl()` | Absolútna URL adresa vstupného skriptu, napr. `http://localhost/index.php` (pri HTTPS začína `https://`). Názov servera je z hlavičky `Host` od klienta; pre odkazy mimo aplikácie použite `$link->url(..., absolute: true)` s nastaveným `APP_URL`. |
 
 ### Informácie o žiadosti
 
