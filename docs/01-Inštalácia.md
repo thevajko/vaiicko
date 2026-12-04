@@ -97,9 +97,9 @@ docker compose up -d
    spustia za pár sekúnd.
 5. Otvorte v prehliadači adresu [http://localhost/](http://localhost/). Ak sa zobrazí úvodná stránka frameworku s jeho logom a verziou, inštalácia
    je úspešná.
-6. Pri prvom spustení databáza vykoná skripty z adresára `docker/sql`, ktoré vytvoria tabuľky vzorovej aplikácie a dvoch používateľov:
-   _admin_ s heslom _admin_ (rola administrátora) a _user_ s heslom _user_. Prihláste sa a otvorte v menu stránku _Posts_ – je to
-   kompletný vzorový príklad (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+6. Pri prvom spustení databáza vykoná skripty z adresára `docker/sql`, ktoré vytvoria tabuľku používateľov a používateľa _admin_
+   s heslom _admin_. Kompletný vzorový príklad aplikácie nájdete v samostatnom repozitári [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example)
+   (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
 
 Ak používate vývojové prostredie _PhpStorm_ alebo _Visual Studio Code_, kontajnery môžete spúšťať aj priamo z neho (po otvorení súboru
 `docker-compose.yml`). Ďalšie príkazy na zastavenie a správu kontajnerov nájdete v kapitole

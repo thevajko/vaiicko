@@ -236,8 +236,8 @@ $posts = Post::getAll(orderBy: $orderBy);
   (pozri [Autentifikácia](25-Autentifikácia.md#overovanie-používateľov-z-databázy)).
 * Obmedzte počet pokusov o prihlásenie, inak útočník môže heslá skúšať automaticky. Framework po 5 neúspešných pokusoch prihlásenie na 5 minút
   zablokuje (pozri [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla)).
-* Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorových používateľov _admin_/_admin_ a _user_/_user_
-  (skript `docker/sql/02-data.sql`). Pred nasadením ich odstráňte alebo im nastavte silné heslá. Po prihlásení s heslom rovnakým ako login
+* Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorového používateľa _admin_/_admin_
+  (skript `docker/sql/02-data.sql`). Pred nasadením ho odstráňte alebo mu nastavte silné heslo. Po prihlásení s heslom rovnakým ako login
   aplikácia zobrazí varovanie.
 * Heslá k databáze a iné tajné údaje (API kľúče) nepíšte do kódu a necommitujte ich do gitu. Patria do súboru `.env` v koreni projektu, ktorý
   je v `.gitignore` (v gite je len šablóna `.env.example`). Na serveri vždy použite iné heslá, ako sú v `.env.example`. Podrobnosti sú v článku
@@ -427,7 +427,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
       a `contentSecurityPolicyReportOnly` je `false`.
 - [ ] Všetky SQL dopyty používajú parametre, `orderBy` obsahuje len povolené hodnoty.
 - [ ] Heslá sú uložené ako hash z `password_hash()`.
-- [ ] Na serveri nie sú vzoroví používatelia _admin_/_admin_ a _user_/_user_ ani iné účty so známym heslom.
+- [ ] Na serveri nie je vzorový používateľ _admin_/_admin_ ani iné účty so známym heslom.
 - [ ] Verejné sú len kontroléry a akcie, ktoré verejné byť majú. Metóda `authorize()` kontroluje aj vlastníka záznamu a rolu.
 - [ ] Všetky vstupy sú validované na serveri, nie len v HTML formulári.
 - [ ] `setFromRequest()` nastavuje len atribúty uvedené v `$fillable`, citlivé atribúty v zozname nie sú.

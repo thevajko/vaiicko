@@ -19,11 +19,10 @@ Kapitolu môžete čítať priebežne a vracať sa k nej ako k príručke vždy,
 <root>
 ├── App/                      ← kód vašej aplikácie
 │   ├── Auth/                 ← autentifikácia (DbAuthenticator.php – prihlasovanie používateľov z DB)
-│   ├── Controllers/          ← kontroléry (HomeController.php, PostController.php – vzorový príklad, ...)
-│   ├── Models/               ← modely (User.php, Post.php, ...)
+│   ├── Controllers/          ← kontroléry (HomeController.php, AuthController.php, ...)
+│   ├── Models/               ← modely (User.php, ...)
 │   ├── Views/                ← pohľady
 │   │   ├── Home/             ← pohľady kontroléra Home (index.view.php, ...)
-│   │   ├── Post/             ← pohľady vzorového príkladu (index.view.php, form.view.php)
 │   │   ├── Layouts/          ← rozloženia stránok (root.layout.view.php, ...)
 │   │   └── _Error/           ← pohľad na zobrazenie chýb
 │   └── Configuration.php     ← konfigurácia aplikácie a frameworku

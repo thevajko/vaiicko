@@ -94,9 +94,9 @@ sequenceDiagram
 
 ## Kontrolér
 
-> __Poznámka:__ Nasledujúci kontrolér je zjednodušená verzia kontroléra `PostController` zo šablóny aplikácie (bez kontroly vlastníka a bez
-> obrázkov). Ak máte v projekte vzorový príklad, neprepisujte ním súbor `App/Controllers/PostController.php`, ale porovnajte ich – úplná
-> verzia ukazuje, čo všetko reálna aplikácia ešte potrebuje.
+> __Poznámka:__ Nasledujúci kontrolér je zjednodušená verzia kontroléra `PostController` zo vzorového príkladu
+> [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example) (bez kontroly vlastníka, obrázkov a stránkovania). Porovnajte ich – úplná verzia ukazuje, čo všetko
+> reálna aplikácia ešte potrebuje.
 
 ```php
 <?php
@@ -204,8 +204,8 @@ mení dáta (uloženie, zmazanie, odhlásenie a pod.).
 > (`if (!$request->isPost()) { throw new HttpException(405); }`). Atribút je však kratší a hneď pri pohľade na metódu je jasné,
 > ako sa dá zavolať.
 
-> __Tip:__ Úplný a funkčný príklad správy príspevkov (vrátane kontroly vlastníka, nahrávania obrázka a flash správ) nájdete v šablóne
-> aplikácie v súbore `App/Controllers/PostController.php` (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+> __Tip:__ Úplný a funkčný príklad správy príspevkov (vrátane kontroly vlastníka, nahrávania obrázka, flash správ a formulára s Bootstrapom)
+> nájdete v repozitári [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
 
 ## Pohľad s formulárom
 

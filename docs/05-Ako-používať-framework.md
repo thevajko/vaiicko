@@ -132,29 +132,21 @@ z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedos
 
 ## Vzorový príklad: príspevky
 
-Šablóna aplikácie obsahuje okrem úvodnej stránky aj kompletný vzorový príklad – správu príspevkov (stránka _Posts_ v menu). Príspevky vidí
-každý, pridávať ich môže prihlásený používateľ a upravovať či mazať len ich autor alebo administrátor. Príklad ukazuje odporúčaný spôsob
-práce s frameworkom na jednom mieste a môžete ho použiť ako vzor pre vlastné časti aplikácie:
+Šablóna frameworku je zámerne prázdna, aby ste na nej mohli priamo stavať svoju semestrálnu prácu. Kompletnú vzorovú aplikáciu postavenú
+na frameworku nájdete v samostatnom repozitári [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example). Je to správa príspevkov: príspevky vidí každý,
+pridávať ich môže prihlásený používateľ a upravovať či mazať len ich autor alebo administrátor. Príklad ukazuje odporúčaný spôsob práce
+s frameworkom na jednom mieste a používa komponenty frameworku Bootstrap, ktorý je v šablóne pripojený:
 
-| Súbor | Čo v ňom nájdete |
+| Súbor v repozitári príkladu | Čo v ňom nájdete |
 |---|---|
-| `App/Controllers/PostController.php` | autorizáciu (`authorize()`), kontrolu vlastníka záznamu, akcie len pre POST (`#[AllowedMethods('POST')]`), validáciu, presmerovanie s flash správou, nahrávanie obrázka cez `storeSafely()` |
+| `App/Controllers/PostController.php` | autorizáciu (`authorize()`), kontrolu vlastníka záznamu, akcie len pre POST (`#[AllowedMethods('POST')]`), validáciu, presmerovanie s flash správou, nahrávanie obrázka cez `storeSafely()`, stránkovanie |
 | `App/Models/Post.php` | model so zoznamom `$fillable` a vzťahom k autorovi (`getAuthor()`) |
-| `App/Views/Post/index.view.php` | výpis s funkciou `e()`, tlačidlá podľa oprávnení, mazanie formulárom s CSRF tokenom |
-| `App/Views/Post/form.view.php` | formulár pre pridanie aj úpravu, zobrazenie chýb a zadaných hodnôt, nahrávanie súboru |
-| `App/Models/User.php`, `App/Auth/DbAuthenticator.php` | prihlasovanie používateľov z databázy (pozri [Autentifikácia](25-Autentifikácia.md)) |
+| `App/Views/Post/index.view.php` | výpis s funkciou `e()` v kartách Bootstrapu, tlačidlá podľa oprávnení, stránkovanie, potvrdenie zmazania v modálnom okne |
+| `App/Views/Post/form.view.php` | formulár pre pridanie aj úpravu so zobrazením chýb pri jednotlivých poliach, zadaných hodnôt a nahrávaním súboru |
 | `docker/sql/01-schema.sql`, `02-data.sql` | tabuľky `users` a `posts` a vzorové údaje |
 
-Prihláste sa ako _admin_ (heslo _admin_) alebo _user_ (heslo _user_) a vyskúšajte, čo kto môže. Jednotlivé techniky sú podrobne vysvetlené
-v ďalších kapitolách. Keď príklad nebudete potrebovať, zmažte jeho súbory, odkaz _Posts_ v rozložení `root.layout.view.php` a tabuľku
-`posts` v skripte `docker/sql/01-schema.sql`.
-
-> __Pozor!__ Vzoroví používatelia _admin_/_admin_ a _user_/_user_ slúžia len na vývoj. Ich heslá pozná každý, kto videl šablónu frameworku.
-> Pred nasadením aplikácie na verejný server ich zo skriptu `docker/sql/02-data.sql` odstráňte (alebo im zmeňte heslá na silné). Aplikácia na to
-> upozorní: po prihlásení s heslom rovnakým ako login zobrazí varovanie.
-
-> __Poznámka:__ Na nahrávanie obrázkov musí mať web server právo zapisovať do adresára `public/uploads`. Ak ho nemá, formulár zobrazí chybu
-> _The image cannot be saved_. V _Dockeri_ to vyriešite príkazom `chmod 777 public/uploads` (pozri [Nahrávanie súborov](21-Nahrávanie-súborov.md)).
+Príklad si naklonujte do samostatného adresára a spustite rovnako ako framework (pozri [Inštalácia](01-Inštalácia.md)). Jednotlivé techniky
+sú podrobne vysvetlené v ďalších kapitolách. Do svojho projektu z neho preberajte postupy, nie celé súbory.
 
 ## Časté chyby
 

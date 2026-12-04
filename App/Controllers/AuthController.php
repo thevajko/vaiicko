@@ -75,11 +75,11 @@ class AuthController extends BaseController
                 return $this->html(['message' => $e->getMessage()])->setStatusCode(429);
             }
             if ($logged) {
-                // The example users (docker/sql/02-data.sql) have the password equal to the login, e.g. admin / admin.
+                // The initial user (docker/sql/02-data.sql) has the password equal to the login: admin / admin.
                 // Such an account must not stay on a public server, anybody could guess the password.
                 if (strcasecmp($username, $password) === 0) {
-                    $this->flash('warning', 'Your password is the same as your login. Change it (or delete the example '
-                        . 'users from docker/sql/02-data.sql) before you deploy the application to a public server.');
+                    $this->flash('warning', 'Your password is the same as your login. Change it (or delete the initial '
+                        . 'user from docker/sql/02-data.sql) before you deploy the application to a public server.');
                 }
                 // Return to the page that required the login, or go to the admin dashboard
                 return $this->redirectToIntended($this->url("admin.index"));

@@ -122,8 +122,8 @@ Keďže kontrolér `AuthController` musí byť prístupný aj neprihláseným po
 
 V metóde `framework()` triedy konfigurácie aplikácie `App\Configuration` sa nachádza parameter `authClass`, ktorý určuje, ktorá trieda sa použije
 pri autentifikácii (ak je `null`, aplikácia autentifikáciu nepoužíva). Šablóna aplikácie používa triedu `App\Auth\DbAuthenticator`, ktorá
-overuje používateľov uložených v databázovej tabuľke `users`. Tabuľku aj dvoch vzorových používateľov (`admin` s heslom `admin` a `user`
-s heslom `user`) vytvoria pri prvom spustení skripty v adresári `docker/sql` (pozri [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
+overuje používateľov uložených v databázovej tabuľke `users`. Tabuľku aj vzorového používateľa (`admin` s heslom `admin`) vytvoria pri prvom
+spustení skripty v adresári `docker/sql` (pozri [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
 
 Rozdelenie zodpovedností medzi triedami je takéto:
 
