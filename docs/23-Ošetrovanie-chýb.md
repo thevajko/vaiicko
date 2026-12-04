@@ -197,6 +197,7 @@ Najčastejšie stavové kódy, ktoré budete v akciách používať:
 | `403` | _Forbidden_ | Používateľ je prihlásený, ale na danú operáciu nemá právo (napr. úprava cudzieho príspevku). |
 | `404` | _Not Found_ | Požadovaný záznam neexistuje. |
 | `405` | _Method Not Allowed_ | Akcia bola zavolaná nesprávnou HTTP metódou (napr. GET namiesto POST). |
+| `429` | _Too Many Requests_ | Príliš veľa žiadostí, napr. veľa neúspešných pokusov o prihlásenie. |
 | `500` | _Internal Server Error_ | Chyba na strane servera. Tento kód framework použije automaticky pre všetky nezachytené výnimky. |
 
 #### Chyby, ktoré vracia framework sám

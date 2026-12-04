@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Configuration;
 use Exception;
 use Framework\Core\BaseController;
+use Framework\Auth\TooManyLoginAttemptsException;
 use Framework\Http\AllowedMethods;
 use Framework\Http\Request;
 use Framework\Http\Responses\Response;
@@ -67,7 +68,12 @@ class AuthController extends BaseController
         if ($request->isPost() && $request->hasValue('submit')) {
             $username = (string)$request->post('username');
             $password = (string)$request->post('password');
-            $logged = $this->app->getAuthenticator()->login($username, $password);
+            try {
+                $logged = $this->app->getAuthenticator()->login($username, $password);
+            } catch (TooManyLoginAttemptsException $e) {
+                // Too many failed attempts: show the message in the form (status 429 Too Many Requests)
+                return $this->html(['message' => $e->getMessage()])->setStatusCode(429);
+            }
             if ($logged) {
                 // The example users (docker/sql/02-data.sql) have the password equal to the login, e.g. admin / admin.
                 // Such an account must not stay on a public server, anybody could guess the password.

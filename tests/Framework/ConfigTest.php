@@ -51,6 +51,15 @@ class ConfigTest extends TestCase
         new Config(sessionIdleTimeout: -1);
     }
 
+    public function testLoginThrottleSettings(): void
+    {
+        $config = new Config();
+        $this->assertSame(5, $config->loginMaxAttempts);
+        $this->assertSame(300, $config->loginLockoutSeconds);
+        $this->expectException(\InvalidArgumentException::class);
+        new Config(loginLockoutSeconds: 0);
+    }
+
     public function testClassMustExist(): void
     {
         $this->expectException(\InvalidArgumentException::class);

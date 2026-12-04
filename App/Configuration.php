@@ -97,6 +97,10 @@ class Configuration
             appUrl: Env::get('APP_URL') ?: null,
             // Log the user out after this number of seconds of inactivity (0 = no limit)
             sessionIdleTimeout: 3600,
+            // Protection against guessing passwords: after 5 failed attempts (per login and IP address) the login is
+            // blocked for 300 seconds (loginMaxAttempts: 0 = no limit)
+            loginMaxAttempts: 5,
+            loginLockoutSeconds: 300,
         );
     }
 }

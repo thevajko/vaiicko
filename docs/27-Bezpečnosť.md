@@ -232,6 +232,8 @@ $posts = Post::getAll(orderBy: $orderBy);
 * Heslá nikdy neukladajte v čitateľnej podobe. Ukladajte len ich _hash_ vytvorený funkciou `password_hash()` a overujte ich funkciou `password_verify()`.
 * Nepoužívajte funkcie `md5()` ani `sha1()`, na hashovanie hesiel nie sú vhodné.
 * Pri neúspešnom prihlásení neprezrádzajte, či bol zlý login alebo heslo.
+* Obmedzte počet pokusov o prihlásenie, inak útočník môže heslá skúšať automaticky. Framework po 5 neúspešných pokusoch prihlásenie na 5 minút
+  zablokuje (pozri [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla)).
 * Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorových používateľov _admin_/_admin_ a _user_/_user_
   (skript `docker/sql/02-data.sql`). Pred nasadením ich odstráňte alebo im nastavte silné heslá. Po prihlásení s heslom rovnakým ako login
   aplikácia zobrazí varovanie.
@@ -443,7 +445,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 | SQL injection | Metódy modelu podporujú parametre `?`, `orderBy` povolí len stĺpce tabuľky. | Hodnoty posielať ako parametre, zoradenie od používateľa prekladať podľa zoznamu povolených hodnôt. |
 | Únik údajov cez API | Do JSON nezaradí atribúty s `password`, `token` alebo `secret` v názve (`$hidden`). | Skryť ďalšie citlivé atribúty v `$hidden`. |
 | Clickjacking, MIME sniffing | Posiela hlavičky `X-Frame-Options`, `X-Content-Type-Options` a `Referrer-Policy`. | – |
-| Heslá | Vzorový autentifikátor overuje heslo cez `password_verify()`. | Pri registrácii ukladať len `password_hash()`. |
+| Heslá | Vzorový autentifikátor overuje heslo cez `password_verify()`, po 5 zlých pokusoch prihlásenie na 5 minút zablokuje. | Pri registrácii ukladať len `password_hash()`. |
 | Autorizácia | Volá `authorize()` pred každou akciou, predvolene povolí len prihlásených. | Povoliť verejné akcie, kontrolovať vlastníka záznamu a roly. |
 | Mass assignment | `setFromRequest()` vyžaduje zoznam povolených atribútov. | Do `$fillable` nezaradiť citlivé atribúty. |
 | CSRF | Kontroluje token pri každej žiadosti _POST_/_PUT_/_PATCH_/_DELETE_, poskytuje `$csrf->field()` a `csrfToken()`. | Meniť dáta len metódou _POST_, vložiť token do každého formulára a `fetch()`. |

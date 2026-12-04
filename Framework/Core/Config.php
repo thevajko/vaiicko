@@ -43,6 +43,9 @@ final class Config
      * @param string $viewsPath Directory with the views (and the Layouts subdirectory).
      * @param int $sessionIdleTimeout Seconds of inactivity after which the session expires and the user is logged out
      *                                (0 = no limit, PHP then deletes old sessions by its own rules).
+     * @param int $loginMaxAttempts Number of failed login attempts (per login and IP address) after which the login is
+     *                              blocked for $loginLockoutSeconds (0 = no limit). Protection against guessing passwords.
+     * @param int $loginLockoutSeconds Time window of the failed attempts and length of the lockout in seconds.
      * @param string|null $appUrl Public URL of the application (the directory with index.php), e.g.
      *                            "https://www.example.com", used for absolute URLs ($link->url(..., absolute: true)).
      *                            If null, the host from the request (the Host header from the client) is used.
@@ -63,7 +66,12 @@ final class Config
         public readonly string $viewsPath = __DIR__ . '/../../App/Views',
         public readonly ?string $appUrl = null,
         public readonly int $sessionIdleTimeout = 3600,
+        public readonly int $loginMaxAttempts = 5,
+        public readonly int $loginLockoutSeconds = 300,
     ) {
+        if ($loginMaxAttempts < 0 || $loginLockoutSeconds < 1) {
+            throw new \InvalidArgumentException('Configuration loginMaxAttempts must be 0 or more, loginLockoutSeconds at least 1.');
+        }
         if ($sessionIdleTimeout < 0) {
             throw new \InvalidArgumentException('Configuration sessionIdleTimeout must be 0 (no limit) or a number of seconds.');
         }

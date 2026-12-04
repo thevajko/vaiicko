@@ -40,6 +40,9 @@ V tejto kapitole nájdete:
 | Model v JSON | všetky atribúty | bez atribútov s `password`, `token`, `secret` v názve, nastaviteľné cez `$hidden` | [Tvorba Web API](28-Tvorba-Web-API.md) |
 | Content Security Policy | vypnutá | zapnutá v režime „len hlásenie“ (porušenia v konzole prehliadača) | [Bezpečnosť](27-Bezpečnosť.md) |
 | Bezpečnostné hlavičky | žiadne | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, na HTTPS cookie session `Secure` | [Bezpečnosť](27-Bezpečnosť.md) |
+| Presmerovanie na adresu od používateľa | len `redirect()` | `redirectLocal()` a `redirectBack()` (ochrana pred _open redirect_) | [Presmerovanie akcie](10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa) |
+| Vypršanie session | podľa nastavení PHP | po hodine nečinnosti (`sessionIdleTimeout`) | [Session a cookies](22-Session-a-cookies.md#vypršanie-session) |
+| Hádanie hesla | bez obmedzenia | po 5 zlých pokusoch blokovanie na 5 minút (`loginMaxAttempts`) | [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla) |
 | Vzorový príklad | nebol | správa príspevkov (`PostController`, `Post`, `User`, skripty v `docker/sql`) | [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky) |
 | Verzia frameworku | `App\Configuration::FW_VERSION` | `Framework\Core\App::VERSION` | – |
 

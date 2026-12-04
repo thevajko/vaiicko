@@ -72,8 +72,16 @@ abstract class SessionAuthenticator implements IAuthenticator
      */
     public function login(string $username, string $password): bool
     {
+        // Protection against guessing passwords: too many failed attempts block further attempts for a while
+        $throttle = $this->loginThrottle();
+        $key = LoginThrottle::key($username, $this->app->getRequest()->server('REMOTE_ADDR'));
+        if ($throttle !== null && ($wait = $throttle->availableIn($key)) > 0) {
+            throw new TooManyLoginAttemptsException($wait);
+        }
+
         $identity = $this->authenticate($username, $password);
         if ($identity instanceof IIdentity) {
+            $throttle?->clear($key);
             // A new session ID after login prevents the session fixation attack
             $this->session->regenerateId();
             // A new CSRF token for the logged-in user (a token known before the login cannot be used)
@@ -90,7 +98,21 @@ abstract class SessionAuthenticator implements IAuthenticator
         elseif ($identity !== null) {
             throw new \RuntimeException('Authenticated identity must implement IIdentity interface.');
         }
+        $throttle?->hit($key);
         return false;
+    }
+
+    /**
+     * Returns the limiter of failed login attempts, or null if it is disabled (Config::$loginMaxAttempts = 0).
+     *
+     * @return LoginThrottle|null The limiter.
+     */
+    protected function loginThrottle(): ?LoginThrottle
+    {
+        $config = $this->app->getConfig();
+        return $config->loginMaxAttempts > 0
+            ? new LoginThrottle($config->loginMaxAttempts, $config->loginLockoutSeconds)
+            : null;
     }
 
     /**

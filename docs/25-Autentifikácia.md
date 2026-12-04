@@ -411,6 +411,21 @@ Zapamätaná adresa sa použije __len raz__ (po použití sa zo session zmaže),
 > formulárom „zadajte heslo znova“). Preto si adresu na návrat ani vo vlastnom kóde nikdy neberte z parametra v URL adrese (napr. `?return=...`)
 > bez kontroly.
 
+## Ochrana proti hádaniu hesla
+
+Útočník môže skúšať heslá automaticky – tisíce pokusov za minútu, napr. zo zoznamu najčastejších hesiel. Framework preto počíta neúspešné
+pokusy o prihlásenie. Po __5 neúspešných pokusoch__ na rovnaký login z rovnakej IP adresy ďalšie pokusy na __5 minút__ odmietne, a to aj so
+správnym heslom. Prihlasovací formulár vtedy zobrazí správu _Too many failed login attempts. Try again in … seconds._ (stavový kód
+_429 Too Many Requests_). Úspešné prihlásenie počítadlo vynuluje.
+
+Počítadlo je pre dvojicu login + IP adresa. Študenti v jednej učebni, ktorí majú navonok spoločnú IP adresu, si tak navzájom neblokujú účty, a útočník
+z inej IP adresy nemôže zablokovať účet obete. Počet pokusov a čas nastavíte v `App\Configuration::framework()` parametrami `loginMaxAttempts`
+(hodnota `0` ochranu vypne) a `loginLockoutSeconds`. Ochranu zabezpečuje trieda `SessionAuthenticator` (pomocou triedy
+`Framework\Auth\LoginThrottle`), takže ju má každý autentifikátor odvodený od nej, aj váš vlastný.
+
+> __Poznámka:__ Ak si pri vývoji účet zablokujete, počkajte 5 minút, alebo zmažte počítadlá v dočasnom adresári servera:
+> `docker compose exec web rm -rf /tmp/vaiicko-login-throttle`.
+
 ## Odhlásenie
 
 Odhlásenie mení stav aplikácie, preto je akcia `logout` dostupná len cez požiadavku _POST_ s CSRF tokenom – v rozložení stránky je to formulár
@@ -430,6 +445,8 @@ ktoré ste do session uložili (napr. obsah košíka). Ak to vo vašej aplikáci
   nikdy neprejde. Použite `VARCHAR(255)`.
 - __Zabudnuté nastavenie `authClass`.__ Vytvoríte vlastný autentifikátor, no v konfigurácii ostane pôvodný – vaše zmeny sa vôbec
   neprejavia.
+- __Zablokované prihlásenie pri vývoji.__ Po piatich zlých heslách sa na päť minút nedá prihlásiť ani správnym heslom. Je to ochrana proti
+  hádaniu hesiel, nie chyba (pozri [Ochrana proti hádaniu hesla](#ochrana-proti-hádaniu-hesla)).
 - __Chýbajúca metóda `loadIdentity()`.__ Potomok `SessionAuthenticator` musí implementovať `authenticate()` aj `loadIdentity()`, inak PHP
   ohlási, že trieda je abstraktná. Metóda `loadIdentity()` musí vrátiť rovnaký druh objektu ako `authenticate()`.
 - __Volanie metódy identity bez kontroly prihlásenia.__ Napr. `$user->getRole()` v pohľade, ktorý vidí aj neprihlásený používateľ, skončí
