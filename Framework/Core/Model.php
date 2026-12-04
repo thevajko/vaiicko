@@ -23,7 +23,8 @@ use PDOException;
  * - To set a custom primary key: define `protected static ?string $primaryKey = 'my_pk';`
  * - To map DB columns to properties: define `protected static array $columnsMap = ['db_column' => 'propertyName'];`
  * - To allow only some properties to be set from a request: define `protected static ?array $fillable = ['title'];`
- * - To leave properties out of JSON (json_encode, $this->json()): define `protected static ?array $hidden = ['password'];`
+ * - To choose the properties in JSON (json_encode, $this->json()): define `protected static ?array $visible = ['id', 'title'];`
+ * - To leave more properties out of JSON: define `protected static ?array $hidden = ['email'];`
  *
  * @package App\Core\Storage
  */
@@ -35,13 +36,16 @@ abstract class Model implements \JsonSerializable
      * - $primaryKey: custom primary key column
      * - $columnsMap: map of DB column => property name
      * - $fillable: names of properties that can be set by setFromRequest() (null = all properties)
-     * - $hidden: names of properties left out of JSON (null = properties named like password, token or secret)
+     * - $visible: names of the only properties put into JSON (null = all except the hidden ones)
+     * - $hidden: names of properties left out of JSON, in addition to the properties named like password, token or secret
      */
     protected static ?string $tableName = null;
     protected static ?string $primaryKey = null;
     protected static array $columnsMap = [];
     /** @var string[]|null */
     protected static ?array $fillable = null;
+    /** @var string[]|null */
+    protected static ?array $visible = null;
     /** @var string[]|null */
     protected static ?array $hidden = null;
 
@@ -422,11 +426,15 @@ abstract class Model implements \JsonSerializable
 
     /**
      * Default implementation of the JSON serialize method. Converts the model's properties to an array for JSON
-     * serialization (e.g. `$this->json($post)` in a controller), excluding the internal properties and the hidden ones.
+     * serialization (e.g. `$this->json($post)` in a controller).
      *
-     * Hidden properties are listed in `static::$hidden`. If the model does not define it, properties whose name contains
-     * "password", "token" or "secret" are hidden, so e.g. a password hash never leaks to an API response by mistake.
-     * Define `protected static ?array $hidden = [];` to hide nothing.
+     * - If the model defines `static::$visible`, only these properties are put into JSON (an allowlist, the safest
+     *   choice: a new property, e.g. an e-mail, does not get into the API by mistake).
+     * - Otherwise all properties are put into JSON except the hidden ones: properties whose name contains "password",
+     *   "token" or "secret" (always, so e.g. a password hash never leaks to an API response by mistake) and the
+     *   properties listed in `static::$hidden`.
+     *
+     * In an API it is usually better to build the array for the client explicitly (see the documentation).
      *
      * @return array An associative array of the model's properties for JSON output.
      */
@@ -435,11 +443,11 @@ abstract class Model implements \JsonSerializable
         $properties = get_object_vars($this);
         unset($properties["_dbId"]); // Remove internal object ID
         unset($properties["_resultSet"]); //Remove resultset
+        if (static::$visible !== null) {
+            return array_intersect_key($properties, array_flip(static::$visible));
+        }
         foreach (array_keys($properties) as $name) {
-            $hidden = static::$hidden === null
-                ? preg_match('/password|token|secret/i', $name) === 1
-                : in_array($name, static::$hidden, true);
-            if ($hidden) {
+            if (preg_match('/password|token|secret/i', $name) === 1 || in_array($name, static::$hidden ?? [], true)) {
                 unset($properties[$name]);
             }
         }

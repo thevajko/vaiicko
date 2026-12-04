@@ -265,8 +265,9 @@ Ak trieda neexistuje alebo neimplementuje rozhranie `IAuthenticator`, framework 
 `InvalidArgumentException` so zrozumiteľnou správou.
 
 > __Pozor!__ Model `User` obsahuje aj hash hesla. Ak ho posielate klientovi vo formáte JSON (napr. `$this->json($user)`), framework atribút
-> `password` do odpovede nezaradí, lebo atribúty s `password`, `token` alebo `secret` v názve predvolene skrýva. Ak v modeli nastavíte
-> vlastný zoznam `$hidden`, heslo doň nezabudnite uviesť (pozri [Tvorba Web API](28-Tvorba-Web-API.md)).
+> `password` do odpovede nezaradí, lebo atribúty s `password`, `token` alebo `secret` v názve skrýva vždy. Iné osobné údaje (napr. e-mail)
+> však takto chránené nie sú. Klientovi preto posielajte pole s vybranými údajmi, alebo v modeli uveďte zoznam `$visible`
+> (pozri [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)).
 
 ## Použitie autentifikácie v pohľadoch
 

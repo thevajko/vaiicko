@@ -473,7 +473,8 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 - [ ] Nahrané súbory majú overený typ a náhodný názov (`storeSafely()`).
 - [ ] Na serveri je v `.env` nastavené `APP_DEBUG=false` a `showSqlQuery` je `false`.
 - [ ] Ak aplikácia posiela odkazy mimo seba (e-maily), je v `.env` nastavená adresa `APP_URL`.
-- [ ] API nevracia citlivé atribúty modelov (hash hesla, tokeny), pozri `$hidden` v článku [Tvorba Web API](28-Tvorba-Web-API.md).
+- [ ] API vracia len údaje, ktoré klient potrebuje (pole zostavené v kontroléri alebo `$visible` v modeli), nie celé modely s osobnými
+      údajmi, pozri [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi).
 
 ## Čo robí framework a čo vy
 
@@ -481,7 +482,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 |---|---|---|
 | XSS | Poskytuje funkciu `e()`, posiela hlavičku CSP (v šablóne v režime „len hlásenie“). | Ošetriť každý výpis v pohľadoch, nepoužívať `innerHTML` s dátami od používateľa, opraviť hlásenia CSP a zapnúť jej vynucovanie. |
 | SQL injection | Metódy modelu podporujú parametre `?`, `orderBy` povolí len stĺpce tabuľky. | Hodnoty posielať ako parametre, zoradenie od používateľa prekladať podľa zoznamu povolených hodnôt. |
-| Únik údajov cez API | Do JSON nezaradí atribúty s `password`, `token` alebo `secret` v názve (`$hidden`). | Skryť ďalšie citlivé atribúty v `$hidden`. |
+| Únik údajov cez API | Do JSON nikdy nezaradí atribúty s `password`, `token` alebo `secret` v názve. | Posielať klientovi len vybrané údaje (pole v kontroléri alebo `$visible`). |
 | Clickjacking, MIME sniffing | Posiela hlavičky `X-Frame-Options`, `X-Content-Type-Options` a `Referrer-Policy`. | – |
 | Heslá | Vzorový autentifikátor overuje heslo cez `password_verify()`, po 5 zlých pokusoch prihlásenie na 5 minút zablokuje. | Pri registrácii ukladať len `password_hash()`. |
 | Autorizácia | Volá `authorize()` pred každou akciou, predvolene povolí len prihlásených. | Povoliť verejné akcie, kontrolovať vlastníka záznamu a roly. |

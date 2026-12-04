@@ -14,9 +14,9 @@ class ModelUser extends Model
     public ?string $clientSecret = 'secret';
 }
 
-class ModelUserShowAll extends ModelUser
+class ModelUserVisible extends ModelUser
 {
-    protected static ?array $hidden = [];
+    protected static ?array $visible = ['login', 'id', 'apiToken'];
 }
 
 class ModelUserHideLogin extends ModelUser
@@ -34,15 +34,14 @@ class ModelTest extends TestCase
         $this->assertSame(['id' => 1, 'login' => 'admin'], (new ModelUser())->jsonSerialize());
     }
 
-    public function testEmptyHiddenShowsAll(): void
+    public function testVisibleIsAnAllowlist(): void
     {
-        $this->assertSame(['id' => 1, 'login' => 'admin', 'password' => 'hash', 'apiToken' => 'token', 'clientSecret' => 'secret'],
-            (new ModelUserShowAll())->jsonSerialize());
+        // only the listed properties, in the order of the model; a listed sensitive property is shown on purpose
+        $this->assertSame(['id' => 1, 'login' => 'admin', 'apiToken' => 'token'], (new ModelUserVisible())->jsonSerialize());
     }
 
-    public function testCustomHiddenReplacesDefault(): void
+    public function testCustomHiddenIsAddedToDefault(): void
     {
-        $this->assertSame(['id' => 1, 'password' => 'hash', 'apiToken' => 'token', 'clientSecret' => 'secret'],
-            (new ModelUserHideLogin())->jsonSerialize());
+        $this->assertSame(['id' => 1], (new ModelUserHideLogin())->jsonSerialize());
     }
 }

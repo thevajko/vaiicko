@@ -62,57 +62,62 @@ return $this->json(['foo' => 'bar', 'count' => 3]); // {"foo":"bar","count":3}
 return $this->json(['a', 'b', 'c']);                // ["a","b","c"]
 ```
 
-## Vytvorenie JSON reprezentácie modelu
+## Ktoré údaje poslať klientovi
+
+Všetko, čo pošlete v JSON odpovedi, si môže ktokoľvek prečítať v záložke _Network_ vývojárskych nástrojov, aj keď to JavaScript na stránke
+nezobrazí. Preto __rozhodnite sami, ktoré údaje klient potrebuje__, a pošlite len tie. Najjednoduchšie je zostaviť pole priamo v kontroléri:
+
+```php
+$post = Post::getOne(5);
+
+return $this->json([
+    'id' => $post->getId(),
+    'text' => $post->getText(),
+    'userId' => $post->getUserId(),
+]); // {"id":5,"text":"Ahoj","userId":2}
+```
+
+Takýto zápis je bezpečný aj do budúcnosti: keď do modelu neskôr pridáte nový atribút (napr. e-mail, dátum narodenia alebo internú poznámku),
+do API sa nedostane, kým ho do poľa sami nedoplníte. Ak rovnaké pole potrebujete vo viacerých akciách, zostavte ho v súkromnej metóde
+kontroléra (pozri `postData()` v príklade nižšie).
+
+### Automatický prevod modelu do JSON
 
 Každá trieda modelu, ktorá dedí z framework triedy `Model`, implementuje rozhranie `JsonSerializable` (jeho jedinú metódu `jsonSerialize()`). Ak PHP
-funkcii `json_encode()` pošlete ako parameter inštanciu modelu (alebo pole inštancií modelu), táto metóda sa zavolá. Metóda z modelu na základe jeho atribútov (
-okrem interných atribútov frameworku `$_dbId` a `$_resultSet`) vytvorí JSON reprezentáciu. Do JSON sa dostanú len atribúty označené `protected`
-alebo `public`.
+funkcii `json_encode()` pošlete ako parameter inštanciu modelu (alebo pole inštancií modelu), táto metóda sa zavolá. Model tak môžete poslať
+aj priamo, napr. `return $this->json($post);`. Do JSON sa vtedy dostanú __všetky__ atribúty označené `protected` alebo `public` (okrem
+interných atribútov frameworku `$_dbId` a `$_resultSet`) s dvomi výnimkami:
 
-```php
-  $post = Post::getOne(5);   // príspevok s atribútmi id, text a userId
-
-  return $this->json($post); // {"id":5,"text":"Ahoj","userId":2}
-```
-
-Niektoré atribúty nesmú nikdy opustiť server, napríklad hash hesla používateľa. Framework preto do JSON predvolene __nezaradí atribúty, ktorých
-názov obsahuje `password`, `token` alebo `secret`__ (bez ohľadu na veľkosť písmen). Ak chcete vynechať iné atribúty, vymenujte ich v statickom
-atribúte `$hidden`:
+- atribúty, ktorých názov obsahuje `password`, `token` alebo `secret` (bez ohľadu na veľkosť písmen), framework vynechá vždy,
+- ďalšie atribúty môžete vynechať ich vymenovaním v statickom atribúte `$hidden`.
 
 ```php
 class User extends Model implements IIdentity
 {
-    protected static ?array $hidden = ['password', 'email'];   // do JSON sa nedostanú
+    protected static ?array $hidden = ['email', 'note'];   // do JSON sa nedostanú (ani password, ten sa skrýva vždy)
 
     // ... atribúty a metódy z kapitoly Autentifikácia ...
 }
 ```
 
-> __Pozor!__ Ak `$hidden` uvediete, platí __len váš zoznam__ a predvolené skrývanie podľa názvu sa nepoužije. Do zoznamu preto vždy zaraďte aj
-> heslo a ďalšie citlivé atribúty. Zápis `protected static ?array $hidden = [];` znamená, že sa neskryje nič.
+> __Pozor!__ Skrývanie podľa názvu je len poistka. Atribút s citlivými údajmi, ktorého názov nič nenaznačuje (`email`, `birthDate`, `note`),
+> sa do JSON dostane, ak ho do `$hidden` nedoplníte. Na to sa ľahko zabudne práve vtedy, keď atribút pridávate do modelu neskôr.
 
-Ak potrebujete JSON upraviť ešte viac (napr. niektoré atribúty doplniť alebo premenovať), implementujte vo svojom modeli vlastnú metódu
-`jsonSerialize()`:
+Bezpečnejšie je preto opačné riešenie – vymenovať atribúty, ktoré sa do JSON __dostať smú__, v statickom atribúte `$visible`. Ostatné, aj
+neskôr pridané, sa do JSON nedostanú:
 
 ```php
 class User extends Model implements IIdentity
 {
-    // ... atribúty a metódy z kapitoly Autentifikácia ...
+    protected static ?array $visible = ['id', 'login', 'role'];   // do JSON len tieto atribúty
 
-    public function jsonSerialize(): array
-    {
-        return [
-            'id' => $this->id,
-            'login' => $this->login,
-            'role' => $this->role,
-            // atribút password zámerne vynechávame
-        ];
-    }
+    // ... atribúty a metódy z kapitoly Autentifikácia ...
 }
 ```
 
-> __Pozor!__ Všetko, čo pošlete v JSON odpovedi, si môže ktokoľvek prečítať v záložke _Network_ vývojárskych nástrojov, aj keď to JavaScript na
-> stránke nezobrazí. Do odpovede preto nepatria heslá, ich hashe ani iné citlivé údaje.
+Atribúty z `$visible` sa do JSON dostanú vždy, aj keby ich názov obsahoval napr. `token` – uvádzate ich vedome. Ak JSON potrebujete upraviť
+ešte viac (napr. atribúty premenovať alebo doplniť vypočítané hodnoty), implementujte v modeli vlastnú metódu `jsonSerialize()`, ktorá
+vráti pole zostavené rovnako ako v príklade na začiatku tejto časti.
 
 ## Prijatie JSON dát z klienta
 
@@ -232,14 +237,14 @@ class PostApiController extends BaseController
     #[AllowedMethods('GET')]
     public function index(Request $request): Response
     {
-        return $this->json(Post::getAll());
+        return $this->json(array_map(fn(Post $post) => $this->postData($post), Post::getAll()));
     }
 
     // GET ?c=postApi&a=detail&id=5 – jeden príspevok
     #[AllowedMethods('GET')]
     public function detail(Request $request): Response
     {
-        return $this->json($this->getPostOr404($request));
+        return $this->json($this->postData($this->getPostOr404($request)));
     }
 
     // POST ?c=postApi&a=create, telo: {"text": "..."}
@@ -250,7 +255,7 @@ class PostApiController extends BaseController
         $this->fillFromJson($post, $request);
         $post->setUserId($this->user->getId()); // vlastník je prihlásený používateľ
         $post->save();
-        return $this->json($post)->setStatusCode(201);
+        return $this->json($this->postData($post))->setStatusCode(201);
     }
 
     // PUT ?c=postApi&a=update&id=5, telo: {"text": "..."}
@@ -261,7 +266,7 @@ class PostApiController extends BaseController
         $this->requireOwner($post);
         $this->fillFromJson($post, $request);
         $post->save();
-        return $this->json($post);
+        return $this->json($this->postData($post));
     }
 
     // DELETE ?c=postApi&a=delete&id=5
@@ -272,6 +277,16 @@ class PostApiController extends BaseController
         $this->requireOwner($post);
         $post->delete();
         return new EmptyResponse();
+    }
+
+    // údaje príspevku, ktoré dostane klient – nový atribút modelu sa do API nedostane, kým ho sem nedoplníte
+    private function postData(Post $post): array
+    {
+        return [
+            'id' => $post->getId(),
+            'text' => $post->getText(),
+            'userId' => $post->getUserId(),
+        ];
     }
 
     private function requireOwner(Post $post): void
@@ -402,14 +417,16 @@ Ako takéto API volať z JavaScriptu, je popísané v článku [JavaScript a AJA
   _„Invalid or missing CSRF token...“_.
 - __Zabudnutá metóda `authorize()`__ vo verejnom API. Bez nej sú všetky akcie len pre prihlásených a neprihlásený klient dostane _401_.
 - __Čítanie JSON dát metódou `post()`.__ Pri tele vo formáte JSON vráti `null`. Použite `$request->json()`.
-- __Únik citlivých údajov.__ Model poslaný metódou `json()` obsahuje všetky `protected` atribúty vrátane napr. hashu hesla.
+- __Únik citlivých údajov.__ Model poslaný priamo metódou `json($model)` obsahuje všetky `protected` atribúty okrem tých, ktorých názov
+  obsahuje `password`, `token` alebo `secret`. E-mail, dátum narodenia či interná poznámka sa do odpovede dostanú. Pole pre klienta
+  zostavte sami, alebo v modeli uveďte `$visible`.
 - __Stále kód 200.__ Ak API pri chybe vráti kód 200 s textom chyby v tele, klient (napr. kontrola `response.ok` v JavaScripte) chybu
   nespozná. Chyby signalizujte stavovým kódom.
 
 ## Zhrnutie
 
 - Web API poskytuje dáta (najčastejšie vo formáte JSON) iným programom, nie hotové stránky ľuďom.
-- Odpoveď vo formáte JSON vytvoríte metódou `$this->json($data)`, modely sa do JSON prevedú automaticky.
+- Odpoveď vo formáte JSON vytvoríte metódou `$this->json($data)`. Údaje pre klienta vyberte sami – zostavte pole len s tým, čo klient potrebuje.
 - Dáta vo formáte JSON od klienta prečítate metódou `$request->json()` a vždy ich overte.
 - Druh operácie vyjadruje HTTP metóda (`GET`, `POST`, `PUT`, `DELETE`), výsledok stavový kód (`200`, `201`, `204`, `4xx`).
 - Chyby vyhadzujte ako `HttpException` – klient s hlavičkou `Accept: application/json` ich dostane vo formáte JSON.
@@ -425,5 +442,6 @@ Ako takéto API volať z JavaScriptu, je popísané v článku [JavaScript a AJA
 4. Upravte metódu `requireOwner()` tak, aby príspevok mohol upraviť alebo zmazať aj používateľ s rolou `admin` (pozri
    [Autorizácia](26-Autorizácia.md)). Overte, že bežný používateľ pri cudzom príspevku stále dostane chybu _403_.
 5. Pošlite na akciu `create` neplatný JSON (napr. `{text: "bez úvodzoviek"}`) a prázdny text. Aké stavové kódy dostanete?
-6. Vráťte cez API model `User` a overte, že sa hash hesla do JSON nedostal. Potom do modelu pridajte `$hidden` so zoznamom, v ktorom heslo
-   chýba, a pozrite sa, čo sa zmení. Prečo je predvolené správanie bezpečnejšie?
+6. Vráťte cez API model `User` priamo (`$this->json($user)`) a overte, že sa hash hesla do JSON nedostal. Potom do tabuľky aj modelu
+   pridajte atribút `email` a pozrite sa, či sa v odpovedi objaví. Ako mu zabránite pomocou `$hidden`, `$visible` a pomocou poľa
+   zostaveného v kontroléri? Ktorý spôsob ochráni aj atribúty pridané v budúcnosti?
