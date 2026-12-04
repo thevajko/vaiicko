@@ -57,6 +57,7 @@ Inštanciu triedy `Framework\Http\Request` dostane každá akcia kontroléra ako
 | `json()` | Telo žiadosti dekódované z JSON (objekty ako `stdClass`). Pri neplatnom JSON vyhodí `JsonException`. |
 | `server($kľúč)` | Hodnota z poľa `$_SERVER`, napr. `server('REQUEST_METHOD')`, `server('REQUEST_URI')`, `server('HTTP_USER_AGENT')`. |
 | `getBaseUrl()` | Absolútna URL adresa vstupného skriptu, napr. `http://localhost/index.php` (pri HTTPS začína `https://`). Názov servera je z hlavičky `Host` od klienta; pre odkazy mimo aplikácie použite `$link->url(..., absolute: true)` s nastaveným `APP_URL`. |
+| `refererPath()` | Adresa predchádzajúcej stránky (hlavička `Referer`) bez domény, napr. `/?c=post`, ak je z tejto aplikácie, inak `null`. |
 
 ### Informácie o žiadosti
 
@@ -88,7 +89,7 @@ Každá akcia musí vrátiť inštanciu niektorého potomka triedy `Framework\Ht
 |---|---|---|
 | `ViewResponse` | `$this->html($dáta, $pohľad)` | HTML stránka vytvorená z pohľadu a rozloženia. |
 | `JsonResponse` | `$this->json($dáta)` | Dáta vo formáte JSON (slovenské znaky sa neescapujú). Ak sa dáta nedajú zakódovať, napr. kvôli neplatnému UTF-8, vznikne chyba _500_. Modely vynechajú atribúty z `$hidden`. |
-| `RedirectResponse` | `$this->redirect($url)`, `$this->redirectToIntended($url)` | Presmerovanie na inú URL adresu (stavový kód _302_). Cieľovú adresu vráti metóda `getRedirectUrl()`. |
+| `RedirectResponse` | `$this->redirect($url)`, `$this->redirectBack($url)`, `$this->redirectLocal($adresa, $url)`, `$this->redirectToIntended($url)` | Presmerovanie na inú URL adresu (stavový kód _302_). Cieľovú adresu vráti metóda `getRedirectUrl()`. |
 | `EmptyResponse` | `new EmptyResponse()` | Prázdna odpoveď so stavovým kódom _204 No Content_. |
 
 Metódy spoločné pre všetky odpovede:
@@ -115,6 +116,8 @@ Trieda `Framework\Core\BaseController`, z ktorej dedia všetky kontroléry, posk
 | `json($dáta)` | Vytvorí `JsonResponse`. |
 | `redirect($url)` | Vytvorí `RedirectResponse`. |
 | `redirectToIntended($url)` | Vytvorí `RedirectResponse` na stránku, ktorú chcel používateľ otvoriť pred presmerovaním na prihlásenie, inak na `$url`. Používa sa po prihlásení (pozri [Autentifikácia](25-Autentifikácia.md#návrat-na-pôvodnú-stránku-po-prihlásení)). |
+| `redirectBack($url)` | Vytvorí `RedirectResponse` na predchádzajúcu stránku aplikácie (hlavička `Referer`), inak na `$url` (pozri [Presmerovanie akcie](10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa)). |
+| `redirectLocal($adresa, $url)` | Vytvorí `RedirectResponse` na `$adresa` od používateľa, ale len ak vedie do tejto aplikácie, inak na `$url` (ochrana pred _open redirect_). |
 | `flash($typ, $text)` | Uloží jednorazovú správu pre používateľa, ktorú rozloženie zobrazí na ďalšej stránke, napr. `$this->flash('success', 'Uložené.')` pred presmerovaním (pozri [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy)). |
 | `url($cieľ, $parametre = [], $absolútna = false, $pripojiťParametre = false)` | Vytvorí URL adresu akcie (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)). |
 | `authorize($request, $akcia)` | Rozhoduje, či sa akcia môže vykonať (pozri [Autorizácia](26-Autorizácia.md)). Štandardne povolí akcie len prihláseným (`$this->user->isLoggedIn()`). |

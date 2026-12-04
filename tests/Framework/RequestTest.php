@@ -57,6 +57,20 @@ class RequestTest extends TestCase
         $this->assertFalse((new Request())->isHttps());
     }
 
+    public function testRefererPath(): void
+    {
+        $_SERVER['HTTP_HOST'] = 'localhost:8000';
+        $_SERVER['HTTP_REFERER'] = 'http://localhost:8000/sub/index.php?c=post&a=edit&id=5';
+        $this->assertSame('/sub/index.php?c=post&a=edit&id=5', (new Request())->refererPath());
+
+        foreach (['https://evil.example/?c=post', 'http://localhost/?c=post', 'javascript:alert(1)', ''] as $referer) {
+            $_SERVER['HTTP_REFERER'] = $referer;
+            $this->assertNull((new Request())->refererPath(), $referer);
+        }
+        unset($_SERVER['HTTP_REFERER']);
+        $this->assertNull((new Request())->refererPath());
+    }
+
     public function testMultipleFiles(): void
     {
         $_FILES = ['photos' => [

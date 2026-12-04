@@ -128,7 +128,8 @@ class PostController extends BaseController
         $post->delete();
         $this->deleteImage($post->getImage());
         $this->flash('success', 'The post was deleted.');
-        return $this->redirect($this->url('post.index'));
+        // Back to the page with the delete button (only a page of this application), otherwise to the list
+        return $this->redirectBack($this->url('post.index'));
     }
 
     /**

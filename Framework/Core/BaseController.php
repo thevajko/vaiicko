@@ -9,6 +9,7 @@ use Framework\Http\Responses\JsonResponse;
 use Framework\Http\Responses\RedirectResponse;
 use Framework\Http\Responses\Response;
 use Framework\Http\Responses\ViewResponse;
+use Framework\Support\Url;
 
 /**
  * Class ControllerBase
@@ -220,6 +221,35 @@ abstract class BaseController
     protected function flash(string $type, string $message): void
     {
         $this->app->getFlash()->add($type, $message);
+    }
+
+    /**
+     * Redirects back to the previous page of the application (HTTP Referer), e.g. after deleting a post from the list
+     * or from its detail. If the previous page is unknown or belongs to another website, it redirects to the default URL.
+     *
+     * @param string $defaultUrl The URL used if the previous page is unknown.
+     * @return RedirectResponse The constructed RedirectResponse object.
+     */
+    protected function redirectBack(string $defaultUrl): RedirectResponse
+    {
+        $referer = $this->app->getRequest()->refererPath();
+        return $this->redirect($referer !== null && Url::isLocal($referer) ? $referer : $defaultUrl);
+    }
+
+    /**
+     * Redirects to a URL from the user (e.g. a hidden form field "back" or a URL parameter), but only if it leads to
+     * this application. Otherwise it redirects to the default URL.
+     *
+     * Never use redirect($request->get('back')): an attacker could send a link to your application which redirects
+     * the user to a fake login page on another website (open redirect).
+     *
+     * @param mixed $url The URL from the user (e.g. $request->get('back')).
+     * @param string $defaultUrl The URL used if $url is missing or leads to another website.
+     * @return RedirectResponse The constructed RedirectResponse object.
+     */
+    protected function redirectLocal(mixed $url, string $defaultUrl): RedirectResponse
+    {
+        return $this->redirect(is_string($url) && Url::isLocal($url) ? $url : $defaultUrl);
     }
 
     /**

@@ -365,6 +365,14 @@ public function requiresCsrfToken(string $action): bool
 > __Pozor!__ Ochranu je možné vypnúť pre celú aplikáciu nastavením `csrfProtection: false`. Nerobte to len preto, aby „fungoval“ formulár
 > bez tokenu – správnym riešením je doplniť do formulára `<?= $csrf->field() ?>`.
 
+## Presmerovanie na adresu od používateľa (open redirect)
+
+Ak aplikácia presmeruje na adresu z URL parametra alebo z formulára (`?back=...`), útočník môže rozposlať odkaz, ktorý vedie na vašu aplikáciu,
+ale používateľa presmeruje na jeho stránku, napr. na kópiu prihlasovacieho formulára. Na adresy od používateľa preto používajte metódu
+`redirectLocal()`, ktorá presmeruje len v rámci aplikácie, a na návrat na predchádzajúcu stránku metódu `redirectBack()` (pozri
+[Presmerovanie akcie](10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa)). Rovnako sa správa aj návrat na pôvodnú
+stránku po prihlásení (`redirectToIntended()`).
+
 ## Session
 
 Po prihlásení je vhodné zmeniť identifikátor _session_, aby útočník nemohol použiť identifikátor, ktorý získal ešte pred prihlásením (útok _session

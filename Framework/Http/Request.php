@@ -299,6 +299,32 @@ class Request
     }
 
     /**
+     * Returns the path and query of the HTTP Referer (the page with the link or the form), if it is a page of this
+     * application (the same host and port).
+     *
+     * The Referer header can be missing (the browser or the user may disable it), so always use a default value.
+     *
+     * @return string|null The local part of the referer (e.g. "/?c=post&a=edit&id=5"), or null.
+     */
+    public function refererPath(): ?string
+    {
+        $referer = $this->server('HTTP_REFERER');
+        if (!is_string($referer) || $referer === '') {
+            return null;
+        }
+        $parts = parse_url($referer);
+        $host = $this->server('HTTP_HOST');
+        if (
+            $parts === false || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            || !isset($parts['host']) || !is_string($host)
+            || strcasecmp($parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''), $host) !== 0
+        ) {
+            return null;
+        }
+        return ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
+    }
+
+    /**
      * Parses a header value with media types (Content-Type, Accept) to the list of media types without parameters.
      *
      * @param mixed $headerValue The value of the header, e.g. "application/json, text/plain;q=0.9".

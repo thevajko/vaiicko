@@ -13,6 +13,7 @@ use Framework\Http\Responses\Response;
 use Framework\Http\Responses\ViewResponse;
 use Framework\Http\Session;
 use Framework\Support\LinkGenerator;
+use Framework\Support\Url;
 
 /**
  * Class App
@@ -328,7 +329,7 @@ class App
         ) {
             return null;
         }
-        return self::isLocalUrl($intended['url']) ? $intended['url'] : null;
+        return Url::isLocal($intended['url']) ? $intended['url'] : null;
     }
 
     /**
@@ -343,55 +344,15 @@ class App
         if ($this->request->isGet()) {
             $url = $this->request->server('REQUEST_URI');
         } else {
-            $url = $this->localPartOfReferer();
+            $url = $this->request->refererPath();
         }
 
-        if (is_string($url) && self::isLocalUrl($url)) {
+        if (is_string($url) && Url::isLocal($url)) {
             $this->getSession()->set(self::INTENDED_URL_KEY, ['url' => $url, 'time' => time()]);
         } else {
             // Do not keep an older target, the user now wanted to go somewhere else
             $this->getSession()->remove(self::INTENDED_URL_KEY);
         }
-    }
-
-    /**
-     * Returns the path and query of the HTTP Referer, if it points to this application (the same host and port).
-     *
-     * @return string|null The local part of the referer (e.g. "/?c=post&a=edit&id=5"), or null.
-     */
-    private function localPartOfReferer(): ?string
-    {
-        $referer = $this->request->server('HTTP_REFERER');
-        if (!is_string($referer) || $referer === '') {
-            return null;
-        }
-        $parts = parse_url($referer);
-        $host = $this->request->server('HTTP_HOST');
-        if (
-            $parts === false || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
-            || !isset($parts['host']) || !is_string($host)
-            || strcasecmp($parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''), $host) !== 0
-        ) {
-            return null;
-        }
-        return ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
-    }
-
-    /**
-     * Checks that the URL is a local absolute path (e.g. "/?c=home"), so a redirect to it cannot lead to another site.
-     *
-     * URLs like "//evil.example" or "/\evil.example" are treated by browsers as links to another host
-     * (open redirect), and control characters could be used to inject HTTP headers.
-     *
-     * @param string $url The URL to check.
-     * @return bool True if the URL is a safe local path.
-     */
-    private static function isLocalUrl(string $url): bool
-    {
-        return str_starts_with($url, '/')
-            && !str_starts_with($url, '//')
-            && !str_starts_with($url, '/\\')
-            && !preg_match('/[\x00-\x1F\x7F]/', $url);
     }
 
     /**

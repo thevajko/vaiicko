@@ -125,6 +125,27 @@ Metóda vracia samotnú odpoveď, takže ju môžete zreťaziť priamo v príkaz
 > používateľa), zapamätané presmerovanie by spôsobilo nečakané správanie. Kód `301` preto použite len vtedy, keď sa stránka naozaj natrvalo
 > presunula na inú adresu. Pre presmerovania, ktoré sú výsledkom nejakej činnosti, sú správne kódy `302` alebo `303`.
 
+### Presmerovanie späť a na adresu od používateľa
+
+Niekedy je cieľ presmerovania premenlivý: po zmazaní príspevku sa chcete vrátiť na stránku, z ktorej používateľ mazal (zoznam alebo detail),
+alebo formulár obsahuje skryté pole `back` s adresou, kam sa vrátiť. Na to slúžia dve metódy:
+
+```php
+        // späť na predchádzajúcu stránku aplikácie (hlavička Referer), inak na zoznam
+        return $this->redirectBack($this->url('post.index'));
+
+        // na adresu zo skrytého poľa formulára, ale len ak vedie do tejto aplikácie
+        return $this->redirectLocal($request->post('back'), $this->url('post.index'));
+```
+
+Obe metódy presmerujú na zadanú adresu len vtedy, ak vedie do tejto aplikácie. Inak použijú predvolenú adresu z posledného parametra.
+Predvolená adresa je potrebná aj preto, že hlavičku `Referer` prehliadač niekedy neposiela.
+
+> __Pozor!__ Nikdy nepresmerujte priamo na adresu od používateľa: `$this->redirect($request->get('back'))`. Útočník by mohol rozposlať odkaz
+> `https://vasa-aplikacia.sk/?c=auth&a=login&back=https://utocnik.sk/prihlasenie`. Odkaz vedie na vašu aplikáciu, takže mu obeť dôveruje,
+> no po prihlásení skončí na útočníkovej kópii vašej stránky, ktorá od nej napr. „znova“ vypýta heslo. Táto zraniteľnosť sa nazýva
+> _open redirect_ (otvorené presmerovanie).
+
 ## Vzor Post/Redirect/Get
 
 Najdôležitejšie použitie presmerovania súvisí so spracovaním formulárov. Pozrite sa najskôr, čo sa stane __bez__ presmerovania:
@@ -189,6 +210,8 @@ tiež načítajú metódou `GET`. Kód `303` to však hovorí výslovne, preto j
 - __Nekonečný cyklus presmerovaní.__ Ak akcia `a` presmeruje na akciu `b` a tá späť na `a`, prehliadač po niekoľkých pokusoch skončí chybou
   _ERR_TOO_MANY_REDIRECTS_. Typicky sa to stane pri chybne nastavenej autorizácii, keď ani prihlasovacia stránka nie je dostupná
   neprihlásenému používateľovi.
+- __Presmerovanie na adresu od používateľa.__ `$this->redirect($request->get('back'))` je zraniteľnosť _open redirect_. Použite
+  `redirectLocal()` alebo `redirectBack()`.
 - __Strata dát po presmerovaní.__ Premenné z prvej žiadosti v druhej žiadosti neexistujú – sú to dve úplne nezávislé spustenia PHP skriptu.
   Ak potrebujete niečo odovzdať, použite GET parameter v URL adrese, alebo údaj uložte do session (pozri [Session a cookies](22-Session-a-cookies.md)).
 
@@ -203,6 +226,7 @@ tiež načítajú metódou `GET`. Kód `303` to však hovorí výslovne, preto j
 - Framework štandardne posiela kód `302` (dočasné presmerovanie). Iný kód nastavíte metódou `setStatusCode()`, po spracovaní formulára je
   významovo najpresnejší kód `303`.
 - Po úspešnom spracovaní dát z formulára vždy presmerujte (vzor Post/Redirect/Get), aby obnovenie stránky neodoslalo dáta znovu.
+- Na predchádzajúcu stránku sa vrátite metódou `redirectBack()`, na adresu od používateľa presmerujte len metódou `redirectLocal()`.
 
 ## Otázky a úlohy na precvičenie
 
