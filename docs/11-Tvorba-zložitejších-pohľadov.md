@@ -1,0 +1,306 @@
+# Tvorba zložitejších pohľadov
+
+Doteraz vaše pohľady obsahovali len statický HTML kód a sem-tam vypísanú premennú. Skutočné stránky sú však dynamické: zoznam príspevkov má
+toľko položiek, koľko je záznamov v databáze, tlačidlo _Upraviť_ sa zobrazí len autorovi, prázdny zoznam má namiesto tabuľky zobraziť
+oznámenie. V tejto kapitole sa naučíte písať pohľady, ktoré sa prispôsobia dátam.
+
+V tejto kapitole sa dozviete:
+
+- ako v pohľade používať podmienky a cykly a prečo sa na to používa alternatívna syntax PHP,
+- ako zobraziť zoznam modelov načítaných z databázy,
+- ako zvoliť iný pohľad, než zodpovedá názvu akcie,
+- ako rozdeliť pohľad na menšie opakovane použiteľné časti,
+- čo do pohľadu patrí a čo už nie.
+
+## PHP ako šablónovací jazyk
+
+Mnohé frameworky majú na tvorbu pohľadov vlastný šablónovací jazyk (napr. Blade v Laraveli, Twig v Symfony). Vaííčko nič také nemá – pohľad
+je obyčajný PHP súbor. PHP totiž vzniklo práve ako jazyk na vkladanie dynamických častí do HTML stránok, takže na jednoduché šablóny stačí.
+Pre vás to znamená, že sa nemusíte učiť novú syntax, no zároveň je len na vás, aby ste do pohľadu nevkladali kód, ktorý tam nepatrí.
+
+Pohľad je tá časť frameworku, ktorá slúži na tvorbu používateľského rozhrania aplikácie. Na jeho vytvorenie môže vývojár použiť ľubovoľné príkazy z jazyka PHP
+a kombinovať ich výsledok s HTML elementami. V pohľadoch je možné používať výrazy, podmienky, cykly, ako aj ostatné príkazy a funkcie PHP. Takisto je možné
+vkladať iné PHP skripty príkazmi `include` alebo `require`.
+
+> __Pozor!__ Dôležité je, aby sa v pohľade nenachádzala žiadna aplikačná logika, ani komunikácia s modelom za účelom získavania, resp. ukladania dát!
+
+Napríklad chcete v pohľade vytvoriť neočíslovaný zoznam (HTML značka `<ul>`). Ak sa v zozname nebudú nachádzať žiadne dáta, chcete používateľovi zobraziť
+správu, že zoznam je prázdny. Dáta pripravíte v kontroléri a pošlete do pohľadu, kde ich zobrazíte.
+
+Akcia `list`, napr. umiestnená v kontroléri `Home` bude vyzerať nasledovne:
+
+```php
+    public function list(Request $request): Response
+    {
+        return $this->html(
+            [
+                'list' => ['Peter', 'Zuzana', 'Ján', 'Eduard', 'Petra', 'Jozef', 'Adam', 'Zdena']
+            ]
+        );
+    }
+```
+
+Príslušný pohľad `list.view.php`, ktorý vypíše zoznam, alebo správu, že zoznam je prázdny, vyzerá takto:
+
+```php
+<?php
+
+/** @var array $list */
+?>
+
+<?php if (count($list) > 0) : ?>
+    <ul>
+        <?php foreach ($list as $item) : ?>
+            <li><?= e($item) ?></li>
+        <?php endforeach ?>
+    </ul>
+<?php else : ?>
+    V zozname nie sú žiadne položky.
+<?php endif ?>
+```
+
+Ak by bol zoznam prázdny, cyklus `foreach` sa nevykoná a vypíše sa len správa, že v zozname nie sú žiadne položky (stačí v metóde `list()` v kontroléri 
+zmeniť príslušný riadok na `'list' => []`).
+
+Ako je vidno z kódu, v pohľade je možné používať všetky príkazy a funkcie jazyka PHP.
+
+> __Poznámka:__ Chceme upozorniť na špeciálnu syntax, ktorú jazyk PHP podporuje, a to je dvojbodka za jednotlivými príkazmi (napr. if, foreach, atď.). Pri 
+> tejto syntaxi je možné vynechať písanie zložených zátvoriek, čo sprehľadní zdrojový kód pohľadu a zjednoduší hľadanie chýbajúcich zátvoriek.   
+
+### Alternatívna syntax riadiacich štruktúr
+
+Porovnajte dva zápisy toho istého cyklu. Prvý používa klasické zložené zátvorky:
+
+```php
+<?php foreach ($list as $item) { ?>
+    <li><?= e($item) ?></li>
+<?php } ?>
+```
+
+Druhý používa alternatívnu syntax:
+
+```php
+<?php foreach ($list as $item) : ?>
+    <li><?= e($item) ?></li>
+<?php endforeach ?>
+```
+
+V krátkom príklade je rozdiel malý. V dlhom pohľade s viacerými vnorenými podmienkami a cyklami je však osamotená zátvorka `<?php } ?>`
+veľmi nečitateľná – nie je jasné, či uzatvára `if`, `foreach` alebo niečo iné. Kľúčové slová `endif`, `endforeach`, `endfor` a `endwhile`
+to povedia hneď. Alternatívna syntax existuje pre príkazy `if` (s `elseif` a `else`), `foreach`, `for`, `while` a `switch`.
+
+Zápis `<?= výraz ?>` je skratka pre `<?php echo výraz; ?>`. V pohľadoch ho budete používať najčastejšie.
+
+### Podmienené atribúty a triedy
+
+Často potrebujete podľa dát zmeniť len časť značky, napr. zvýrazniť aktívnu položku alebo zaškrtnúť políčko. Na to sa hodí ternárny
+operátor priamo v atribúte:
+
+```php
+<li class="list-group-item <?= $item === $selected ? 'active' : '' ?>"><?= e($item) ?></li>
+
+<input type="checkbox" name="published" value="1" <?= $isPublished ? 'checked' : '' ?>>
+```
+
+### Cyklus s poradovým číslom
+
+Ak potrebujete v cykle aj index prvku (napr. na očíslovanie riadkov tabuľky), použite zápis `foreach ($pole as $kluc => $hodnota)`:
+
+```php
+<table class="table">
+    <?php foreach ($list as $i => $item) : ?>
+        <tr>
+            <td><?= $i + 1 ?>.</td>
+            <td><?= e($item) ?></td>
+        </tr>
+    <?php endforeach ?>
+</table>
+```
+
+## Použitie iného pohľadu
+
+Ak nechcete použiť pohľad, ktorý zodpovedá názvu akcie, môžete jeho názov uviesť ako druhý parameter metódy `html()`. Pohľad sa hľadá v adresári
+aktuálneho kontroléra, napr. nasledovné volanie v kontroléri `Home` použije pohľad `App/Views/Home/list.view.php`:
+
+```php
+return $this->html(['list' => []], 'list');
+```
+
+Typickým príkladom je spoločný formulár pre pridanie aj úpravu záznamu. Akcie `add` a `edit` sa líšia len tým, či do formulára pošlú nový
+alebo existujúci model, a obe použijú ten istý pohľad `form.view.php`:
+
+```php
+    public function add(Request $request): Response
+    {
+        return $this->html(['post' => new Post()], 'form');
+    }
+
+    public function edit(Request $request): Response
+    {
+        $post = Post::getOne((int)$request->value('id'));
+        return $this->html(['post' => $post], 'form');
+    }
+```
+
+Kompletný príklad nájdete v kapitole [Spracovanie formulárov](20-Spracovanie-formulárov.md).
+
+> __Poznámka:__ Druhý parameter metódy `html()` je názov pohľadu __bez prípony__ `.view.php`. Ak je zadaný ako reťazec, hľadá sa
+> v adresári aktuálneho kontroléra.
+
+### Pohľad iného kontroléra
+
+Niekedy chcete použiť pohľad, ktorý patrí inému kontroléru. Napríklad administrácia (`AdminController`) má umožniť upraviť príspevok
+v rovnakom formulári, aký používa `PostController`. Vtedy zadajte názov pohľadu ako pole `[kontrolér, pohľad]`:
+
+```php
+    // v AdminController – použije pohľad App/Views/Post/form.view.php
+    return $this->html(['post' => $post], ['Post', 'form']);
+```
+
+Celý pohľad iného kontroléra sa takto dá použiť len vtedy, keď ho akcia zobrazuje ako hlavný obsah stránky. Ak chcete rovnakú __časť__
+stránky (napr. kartu príspevku) použiť vo viacerých pohľadoch, presuňte ju do samostatného súboru a vložte ju príkazom `require`
+(pozri nižšie).
+
+## Zobrazenie zoznamu modelov
+
+Najčastejšie budete v pohľade zobrazovať modely načítané z databázy. Akcia kontroléra `PostController`:
+
+```php
+    public function index(Request $request): Response
+    {
+        return $this->html(['posts' => Post::getAll(orderBy: '`id` desc')]);
+    }
+```
+
+Pohľad `App/Views/Post/index.view.php`:
+
+```php
+<?php
+
+/** @var \App\Models\Post[] $posts */
+/** @var \Framework\Support\LinkGenerator $link */
+?>
+
+<?php foreach ($posts as $post) : ?>
+    <div class="card mb-2">
+        <div class="card-body">
+            <?= e($post->getText()) ?>
+            <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>">Upraviť</a>
+        </div>
+    </div>
+<?php endforeach ?>
+```
+
+Pohľad pracuje s objektmi modelu len cez ich _get_ metódy a vytvára z nich HTML. Neobsahuje žiadne SQL dopyty ani volania typu
+`Post::getAll()` – zoznam už dostal hotový od kontroléra. Ako modely vytvoriť a načítať, sa dozviete v kapitolách
+[Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md) a [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md).
+
+V praxi chcete zobraziť aj stav, keď v databáze nie je žiadny záznam. Spojte preto zoznam s podmienkou z úvodu kapitoly:
+
+```php
+<?php if (empty($posts)) : ?>
+    <div class="alert alert-info">Zatiaľ tu nie sú žiadne príspevky.</div>
+<?php else : ?>
+    <?php foreach ($posts as $post) : ?>
+        ...
+    <?php endforeach ?>
+<?php endif ?>
+```
+
+## Opakovane použiteľné časti pohľadov
+
+Ak sa rovnaká časť HTML kódu opakuje vo viacerých pohľadoch (napr. karta príspevku, stránkovanie, formulár), môžete ju presunúť do samostatného súboru
+a vložiť ho príkazom `require`. Vložený súbor má prístup ku všetkým premenným pohľadu, ktorý ho vložil (aj k `$link` a `$user`). Súbory, ktoré nie sú
+samostatnými pohľadmi, je vhodné pomenovať s podčiarnikom na začiatku, napr. `App/Views/Post/_card.php`:
+
+```php
+<?php
+
+/** @var \App\Models\Post $post */
+?>
+<div class="card mb-2">
+    <div class="card-body"><?= e($post->getText()) ?></div>
+</div>
+```
+
+V pohľade ho potom použijete takto (premenná `$post` je v cykle nastavená na aktuálny príspevok):
+
+```php
+<?php foreach ($posts as $post) : ?>
+    <?php require __DIR__ . '/_card.php' ?>
+<?php endforeach ?>
+```
+
+Časti spoločné pre viacero kontrolérov môžete umiestniť napr. do adresára `App/Views/_Shared` a vložiť ich príkazom
+`require __DIR__ . '/../_Shared/pagination.php'`.
+
+Pri vkladaní častí pohľadu myslite na tieto pravidlá:
+
+- Cestu vždy začínajte konštantou `__DIR__` (adresár aktuálneho súboru). Relatívne cesty bez nej PHP hľadá podľa zložitejších pravidiel,
+  napr. cestu začínajúcu `../` vyhodnotí voči pracovnému adresáru, ktorým je adresár `public`, a súbor sa nenájde.
+- Vložený súbor zdieľa premenné s pohľadom, ktorý ho vložil. To je pohodlné, ale aj nebezpečné: ak vo vloženom súbore priradíte hodnotu
+  premennej, ktorá v pohľade už existuje (napr. `$post`), prepíšete ju aj v pohľade.
+- Ak sa vložený súbor nenájde, `require` skončí chybou a framework zobrazí chybu 500. Príkaz `include` by v rovnakej situácii vyvolal len
+  varovanie, ktoré však framework tiež premení na chybu – v pohľadoch preto medzi nimi nie je prakticky rozdiel.
+
+## Formátovanie dát
+
+Formátovanie údajov na zobrazenie je jediná logika, ktorá do pohľadu patrí. Napríklad:
+
+```php
+<?= date('j. n. Y H:i', strtotime($post->getCreatedAt())) ?>   <!-- dátum z DB (2024-03-15 14:30:00) ako 15. 3. 2024 14:30 -->
+<?= number_format($product->getPrice(), 2, ',', ' ') ?> €      <!-- 1234.5 ako 1 234,50 € -->
+<?= nl2br(e($post->getText())) ?>               <!-- zachovanie zalomení riadkov z textového poľa -->
+```
+
+Ak rovnaké formátovanie používate na viacerých miestach, vytvorte si pomocnú triedu (pozri [Štruktúra projektu a konvencie](03-Štruktúra-projektu-a-konvencie.md)).
+
+> __Pozor!__ Všetky texty, ktoré pochádzajú od používateľa (aj tie uložené v databáze), vypisujte cez funkciu `e()`. Viac v článku
+> [Bezpečnosť](27-Bezpečnosť.md).
+
+## Čo do pohľadu patrí a čo nie
+
+Hranica medzi „zobrazovacou“ a „aplikačnou“ logikou nie je vždy ostrá. Pomôže vám nasledujúci prehľad:
+
+| Do pohľadu patrí | Do pohľadu nepatrí (patrí do kontroléra alebo modelu) |
+|------------------|--------------------------------------------------------|
+| cyklus cez zoznam a vypísanie položiek | načítanie záznamov z databázy |
+| podmienka „ak je zoznam prázdny, zobraz hlášku“ | rozhodnutie, ktoré záznamy používateľ smie vidieť |
+| podmienka „tlačidlo zobraz len prihlásenému“ (`$user->isLoggedIn()`) | kontrola oprávnení pri vykonaní akcie (pozri [Autorizácia](26-Autorizácia.md)) |
+| formátovanie dátumu, čísla, meny | výpočty, napr. súčet objednávky s DPH |
+| ošetrenie výpisu funkciou `e()` | čítanie parametrov žiadosti (`$_GET`, `$_POST`) |
+| vloženie spoločnej časti príkazom `require` | ukladanie a mazanie dát |
+
+> __Tip:__ Ak skrytie tlačidla v pohľade je jediná ochrana akcie, aplikácia nie je bezpečná. Používateľ môže adresu akcie zadať priamo.
+> Skrytie tlačidla je len pohodlie pre používateľa, skutočnú kontrolu musí urobiť kontrolér.
+
+## Časté chyby
+
+- __Chýbajúci `endif` alebo `endforeach`.__ PHP ohlási chybu _syntax error, unexpected end of file_ a zobrazí sa chyba 500. Pri alternatívnej
+  syntaxi vždy skontrolujte, že každý `if :` má svoj `endif` a každý `foreach :` svoj `endforeach`.
+- __Zabudnutá dvojbodka__ za podmienkou alebo cyklom (`<?php foreach ($list as $item) ?>`). PHP potom považuje za telo cyklu len nasledujúci
+  príkaz a výsledok je nečakaný, alebo vznikne syntaktická chyba pri `endforeach`.
+- __Výpis bez `e()`.__ Aj v cykloch a vložených častiach ošetrujte každý text, ktorý pochádza od používateľa.
+- __Volanie databázy v pohľade.__ Funguje, ale porušuje MVC a typicky vedie k problému „N+1 dopytov“, keď sa v cykle pre každý riadok
+  pošle ďalší SQL dopyt.
+- __Kolízia premenných vo vloženej časti.__ Premenná z vloženého súboru prepíše premennú pohľadu s rovnakým názvom.
+
+## Zhrnutie
+
+- Pohľad je obyčajný PHP súbor, v ktorom môžete používať podmienky, cykly a funkcie PHP.
+- Pre čitateľnosť používajte alternatívnu syntax (`if :` … `endif`, `foreach :` … `endforeach`) a skrátený výpis `<?= ... ?>`.
+- Iný pohľad zvolíte druhým parametrom metódy `html()`, napr. `$this->html($data, 'form')`, pohľad iného kontroléra poľom
+  `$this->html($data, ['Post', 'form'])`.
+- Opakujúce sa časti presuňte do samostatných súborov a vkladajte ich príkazom `require __DIR__ . '/...'`.
+- V pohľade je len zobrazovacia logika – dáta pripravuje kontrolér.
+
+## Otázky a úlohy na precvičenie
+
+1. Upravte pohľad `list.view.php` tak, aby zoznam zobrazil ako tabuľku s poradovým číslom a menom. Pre prázdny zoznam zobrazte
+   Bootstrap upozornenie (`alert`).
+2. Pošlite do pohľadu okrem zoznamu aj meno `$selected` a položku s týmto menom zvýraznite triedou `active`.
+3. Pošlite do pohľadu pole produktov, kde každý produkt je asociatívne pole s kľúčmi `name` a `price`. Zobrazte ich v tabuľke s cenou
+   naformátovanou na dve desatinné miesta a na konci vypíšte celkový súčet. Rozhodnite, či sa má súčet vypočítať v kontroléri alebo v pohľade.
+4. Presuňte zobrazenie jedného produktu do samostatného súboru `_product.php` a vložte ho v cykle príkazom `require`.
+5. Vytvorte akcie `add` a `edit`, ktoré použijú spoločný pohľad `form.view.php` s nadpisom „Nový záznam“ alebo „Úprava záznamu“ podľa toho,
+   či bol poslaný parameter `id`.

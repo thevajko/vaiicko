@@ -1,0 +1,160 @@
+# Inštalácia
+
+Skôr ako napíšete prvý riadok vlastného kódu, potrebujete framework stiahnuť a spustiť. Webová aplikácia v PHP na rozdiel od desktopovej aplikácie
+nebeží sama osebe – potrebuje __webový server__, ktorý prijíma HTTP žiadosti z prehliadača, __interpret PHP__, ktorý vykoná váš kód, a väčšinou aj
+__databázový server__, v ktorom sú uložené dáta. Tejto trojici sa hovorí _behové prostredie_ aplikácie.
+
+V tejto kapitole sa dozviete:
+
+- aké sú systémové požiadavky frameworku,
+- ako framework stiahnuť a prepojiť s vlastným git repozitárom,
+- prečo odporúčame používať _Docker_ a čo obsahuje pripravená konfigurácia,
+- ako overiť, že je všetko správne nainštalované, a čo robiť, keď nie.
+
+## Systémové požiadavky
+
+- Ľubovoľný operačný systém, kde je možné spustiť _Docker_.
+
+Alternatívne je možné vytvoriť vlastné behové prostredie s týmito SW komponentami:
+
+- Webový server s nainštalovanou podporou PHP
+- PHP min. vo verzii 8.0 a vyššej (s rozšírením PDO). Odporúčame rovnakú verziu, ako obsahuje _Docker_ konfigurácia (PHP 8.3 – presnú verziu
+  zistíte postupom uvedeným nižšie).
+- MariaDB v10 (MySQL v5.7) a vyššia
+
+## Prečo Docker?
+
+Behové prostredie si môžete poskladať aj sami, napríklad nainštalovaním balíka _XAMPP_. Každý študent by však potom mal trochu iné prostredie: inú
+verziu PHP, iné nastavenie servera, iný operačný systém. Výsledkom je známa situácia _„u mňa to funguje“_ – aplikácia beží na vašom počítači, ale
+na počítači vyučujúceho nie.
+
+_Docker_ tento problém rieši pomocou __kontajnerov__. Kontajner si môžete predstaviť ako ľahký, izolovaný „mini počítač“, v ktorom beží jedna služba
+(napr. web server) aj so všetkým, čo potrebuje. Kontajner sa vytvára z __obrazu__ (angl. _image_) – šablóny, ktorá presne určuje, aký softvér a
+v akej verzii kontajner obsahuje. Keďže všetci používajú rovnaké obrazy, všetci majú rovnaké prostredie. Navyše si nemusíte nič inštalovať priamo do
+svojho operačného systému a celé prostredie odstránite jedným príkazom.
+
+Viac kontajnerov, ktoré spolu tvoria jednu aplikáciu, sa popisuje v súbore `docker-compose.yml`. Nástroj _Docker Compose_ podľa neho všetky
+kontajnery naraz vytvorí, prepojí do spoločnej siete a spustí.
+
+## Stiahnutie frameworku
+
+Framework sa nachádza v repozitári [https://github.com/thevajko/vaiicko](https://github.com/thevajko/vaiicko) na serveri [github.com](https://github.com).
+Odporúčame buď z projektu spraviť `fork` a ten si naklonovať (`git clone`), alebo si projekt stiahnuť ako `.zip` a rozbaliť ho do adresára, ktorý najskôr
+prepojíte so svojím git repozitárom. Ak máte nainštalovaný _Docker_, môže byť umiestnenie adresára ľubovoľné. Ak používate vlastný web server, napr. XAMPP
+a pod., rozbaľte súbory do __WWW ROOT__ adresára (alebo podadresára).
+
+Postup pri použití _forku_ môže vyzerať takto:
+
+1. Na stránke repozitára kliknite na tlačidlo __Fork__. Na vašom účte vznikne kópia repozitára, do ktorej môžete zapisovať.
+2. Kópiu si naklonujte na svoj počítač (adresu nahraďte adresou vášho forku):
+
+```bash
+git clone https://github.com/<vas-ucet>/vaiicko.git moja-semestralka
+cd moja-semestralka
+```
+
+3. Svoje zmeny priebežne ukladajte príkazmi `git add`, `git commit` a `git push`. Vďaka tomu máte zálohu a históriu zmien a vyučujúci môže vašu prácu
+   priebežne kontrolovať.
+
+> __Tip:__ Výhodou _forku_ je, že zostáva prepojený s pôvodným repozitárom. Ak autori vo frameworku opravia chybu, môžete si opravu do svojho
+> projektu jednoducho stiahnuť.
+
+> __Pozor!__ Verejne dostupný má byť len adresár `public`, v ktorom sa nachádza vstupný skript `index.php`. Ak používate vlastný web server, nastavte
+> __document root__ na adresár `<root>/public`. Ak ste framework rozbalili do podadresára, aplikácia bude dostupná na adrese
+> `http://localhost/<podadresár>/public/`.
+
+Prečo je dôležité sprístupniť len adresár `public`? V ostatných adresároch sú zdrojové kódy a konfigurácia aplikácie vrátane prihlasovacích údajov
+k databáze (súbor `App/Configuration.php`). Ak by bol verejný celý projekt, útočník by si mohol niektoré z týchto súborov priamo stiahnuť alebo
+spustiť. Keď je verejný len adresár `public`, jedinou cestou do aplikácie je vstupný skript `index.php`, ktorý všetko riadi.
+
+## Docker
+
+Framework obsahuje konfiguráciu pre spustenie v prostredí _Docker_. Predtým však musíte mať _Docker_  nainštalovaný a spustený. Inštalácia a konfigurácia napr.
+_Docker desktop_ pre MS Windows je mimo rozsahu tohto manuálu.
+
+Konfigurácia pre _Docker_ sa nachádza v adresári `<root>/docker`. Obsahuje základnú konfiguráciu pre spustenie a ladenie aplikácií. Všetky potrebné služby sú
+definované v súbore `docker-compose.yml`.
+
+### Prvé spustenie
+
+1. Uistite sa, že _Docker_ beží (napr. v MS Windows musí byť spustená aplikácia _Docker Desktop_).
+2. V termináli prejdite do adresára `docker` vo vašom projekte a spustite všetky kontajnery:
+
+```bash
+cd docker
+docker compose up -d
+```
+
+3. Pri prvom spustení si _Docker_ stiahne potrebné obrazy z internetu, čo môže chvíľu trvať. Pri ďalších spusteniach už obrazy má a kontajnery sa
+   spustia za pár sekúnd.
+4. Otvorte v prehliadači adresu [http://localhost/](http://localhost/). Ak sa zobrazí úvodná stránka frameworku s jeho logom a verziou, inštalácia
+   je úspešná.
+
+Ak používate vývojové prostredie _PhpStorm_ alebo _Visual Studio Code_, kontajnery môžete spúšťať aj priamo z neho (po otvorení súboru
+`docker-compose.yml`). Ďalšie príkazy na zastavenie a správu kontajnerov nájdete v kapitole
+[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+
+### Čo konfigurácia obsahuje
+
+Niekoľko doplňujúcich informácií ku konfigurácii:
+
+- __www document root__ je nastavený na adresár `public` v adresári projektu. Aplikácia je dostupná na adrese [http://localhost/](http://localhost/)
+- __web server__ je vytvorený z obrazu [ghcr.io/thevajko/vaii-web-server:main](https://github.com/thevajko/vaii-web-server) a obsahuje Apache s __PHP 8.3__
+  a rozšírením __Xdebug 3__ na ladenie PHP kódu (port __9003__, režim "auto-start")
+- __databázový server__ je MariaDB server, pri spustení kontajnera sa vytvorí databáza, jej meno a prihlasovacie údaje k nej sú uvedené v súbore `docker/.env`. 
+  Databázu je možné pri spustení inicializovať a naplniť dátami pomocou vlastného sql skriptu (skriptov). Skripty musia byť umiestnené v adresári `docker/sql` (v repozitári je pripravený prázdny). Skripty sa spustia len raz, pri vytvorení kontajnera. Pri reštarte sa skripty už opätovne nespúšťajú.
+  Databázový server je lokálne dostupný na porte __3306__.
+- __adminer__ (webová aplikácia na správu DB) beží na porte __8080__ a je dostupná cez prehliadač na adrese [http://localhost:8080/](http://localhost:8080/)
+
+Konfigurácia teda vytvorí tri kontajnery, ktoré spolu komunikujú takto:
+
+```mermaid
+sequenceDiagram
+    participant P as Prehliadač
+    participant W as web (Apache + PHP)
+    participant D as db (MariaDB)
+    P->>W: GET http://localhost/ (spustí sa public/index.php)
+    W->>D: SQL dopyt (server „db“, port 3306)
+    D-->>W: výsledok dopytu
+    W-->>P: HTML stránka
+```
+
+Adresár projektu je do kontajnera `web` pripojený priamo (nie skopírovaný). Každá zmena, ktorú uložíte vo svojom editore, sa preto v aplikácii
+prejaví okamžite, stačí obnoviť stránku v prehliadači. Kontajnery nie je potrebné po zmene kódu reštartovať.
+
+> __Poznámka:__ Všetky porty sú v konfigurácii sprístupnené len na adrese `127.0.0.1`. Aplikácia je teda dostupná iba z vášho počítača, nie
+> z ostatných počítačov v sieti.
+
+> __Tip:__ Presnú verziu PHP v kontajneri zistíte príkazom `docker compose exec web php -v` (spusteným v adresári `docker`). Príkaz
+> `docker compose exec web <príkaz>` vo všeobecnosti spustí ľubovoľný príkaz vo vnútri kontajnera `web`.
+
+Podrobnejšie informácie o práci s _Docker_ konfiguráciou a databázou nájdete v článku [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
+
+## Časté problémy pri inštalácii
+
+- __Príkaz `docker` sa nenašiel alebo hlási, že sa nevie pripojiť k démonovi__ (_Cannot connect to the Docker daemon_) – _Docker_ nie je
+  nainštalovaný alebo nie je spustený. V MS Windows spustite aplikáciu _Docker Desktop_ a počkajte, kým sa úplne naštartuje.
+- __Kontajner `web` sa nespustí, port 80 je obsadený__ – na počítači už beží iný web server (napr. XAMPP, IIS) alebo iný projekt
+  v _Dockeri_ (napr. projekt z cvičenia). Zastavte ho, prípadne zmeňte port podľa návodu v kapitole
+  [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+- __Prehliadač zobrazí zoznam súborov alebo zdrojový kód PHP__ – pri vlastnom web serveri nie je správne nastavený _document root_ alebo
+  nie je zapnutá podpora PHP.
+- __Stránka sa zobrazí bez štýlov a obrázkov__ – pri vlastnom web serveri pravdepodobne pristupujete k aplikácii cez nesprávnu adresu
+  (napr. bez `/public/`).
+
+## Zhrnutie
+
+- Webová aplikácia potrebuje behové prostredie: webový server, interpret PHP a databázový server.
+- Odporúčaný spôsob je _Docker_ – všetci majú rovnaké prostredie a celé sa spustí príkazom `docker compose up -d` v adresári `docker`.
+- Framework si stiahnite ako _fork_ repozitára a zmeny priebežne ukladajte do gitu.
+- Verejný má byť len adresár `public`, ostatné súbory musia byť pre prehliadač nedostupné.
+- Aplikácia beží na adrese `http://localhost/`, _Adminer_ na adrese `http://localhost:8080/`.
+
+## Otázky a úlohy na precvičenie
+
+1. Vytvorte si _fork_ repozitára frameworku, naklonujte ho a spustite ho v _Dockeri_. Overte, že sa zobrazí úvodná stránka.
+2. Zistite, akú verziu PHP obsahuje kontajner `web`, a porovnajte ju s verziou frameworku uvedenou na úvodnej stránke.
+3. Zmeňte v súbore `App/Views/Home/index.view.php` ľubovoľný text, uložte súbor a obnovte stránku. Bolo potrebné reštartovať kontajnery? Prečo?
+4. Vysvetlite, prečo nie je bezpečné nastaviť _document root_ na koreňový adresár projektu namiesto adresára `public`.
+5. Prihláste sa do aplikácie _Adminer_ (údaje nájdete v súbore `docker/.env`) a prezrite si vytvorenú databázu.
