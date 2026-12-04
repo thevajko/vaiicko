@@ -2,8 +2,8 @@
 
 namespace Framework\DB;
 
-use App\Configuration;
 use Exception;
+use Framework\Support\Env;
 use PDO;
 use PDOException;
 
@@ -37,20 +37,26 @@ class Connection
     }
 
     /**
-     * Retrieves the singleton instance of the Connection class.Creates a new database connection if one does not
+     * Retrieves the singleton instance of the Connection class. Creates a new database connection if one does not
      * already exist.
+     *
+     * The connection settings are read from the environment (the ".env" file in the project root, see .env.example),
+     * so the passwords are not stored in the source code:
+     * DB_HOST (default "localhost"), MARIADB_DATABASE, MARIADB_USER and MARIADB_PASSWORD.
      *
      * @return Connection The instance of the Connection class.
      * @throws Exception If the connection fails to be established.
+     * @throws \RuntimeException If a required environment variable is not set.
      */
     public static function getInstance(): Connection
     {
         try {
             if (self::$instance == null) {
                 $db = new PDO(
-                    'mysql:dbname=' . Configuration::DB_NAME . ';host=' . Configuration::DB_HOST . ';charset=utf8mb4',
-                    Configuration::DB_USER,
-                    Configuration::DB_PASS
+                    'mysql:dbname=' . Env::require('MARIADB_DATABASE') . ';host=' . Env::get('DB_HOST', 'localhost')
+                    . ';charset=utf8mb4',
+                    Env::require('MARIADB_USER'),
+                    Env::require('MARIADB_PASSWORD')
                 );
                 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
                 $db->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);

@@ -1,5 +1,8 @@
 .idea
 
+# Environment configuration with passwords (the template .env.example is committed)
+.env
+
 # User uploads (keep only the security config)
 public/uploads/*
 !public/uploads/.htaccess

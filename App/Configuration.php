@@ -26,13 +26,8 @@ class Configuration
      */
     public const FW_VERSION = '4.0.0-beta';
 
-    /**
-     * Database connection settings.
-     */
-    public const DB_HOST = 'db';  // Hostname for the database service (defined in docker/docker-compose.yml)
-    public const DB_NAME = 'vaiicko_db'; // Database name (defined in docker/.env)
-    public const DB_USER = 'vaiicko_user'; // Username for database access (defined in docker/.env)
-    public const DB_PASS = 'dtb456'; // Password for database access (defined in docker/.env)
+    // Database connection settings (and other secrets) are not stored here, so they are not committed to git.
+    // They are read from the environment: copy .env.example to .env in the project root and set the values there.
 
     /**
      * URL for the login page. Users will be redirected here if authentication is required for an action.

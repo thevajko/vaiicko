@@ -13,6 +13,27 @@ visit the [WIKI stránky](https://github.com/thevajko/vaiicko/wiki/00-%C3%9Avodn
 
 - __PHP 8.0__ or newer with the __PDO__ extension
 
+# Getting started
+
+1. Create the environment configuration: copy `.env.example` to `.env` in the project root (`cp .env.example .env`)
+   and adjust the values if needed.
+2. Start the Docker services: `cd docker` and `docker compose up -d`.
+3. Open [http://localhost/](http://localhost/).
+
+# Environment configuration (passwords)
+
+Passwords and other secrets are not stored in the source code. They are in the `.env` file in the project root, which
+is ignored by git, so it is never committed. The committed file `.env.example` is only a template.
+
+- The database container reads `.env` using `env_file` (see `docker/docker-compose.yml`), the application reads it
+  itself (`Framework\Support\Env::load()` in `public/index.php`), so it works also without Docker.
+- Variables already set in the environment (e.g. by the web server) take precedence over the file.
+- In the application, read the values using `Env::get('KEY', 'default')`, or `Env::require('KEY')` for required ones.
+- The database connection uses `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` and `MARIADB_PASSWORD`.
+- Never commit `.env`, and always use different passwords on a public server than the ones in `.env.example`.
+- MariaDB creates the database and the user only when it is started for the first time. If you change them in `.env`
+  later, recreate the database volume (`docker compose down -v`, this deletes all data).
+
 # CSRF protection
 
 The framework protects the application against the Cross-Site Request Forgery (CSRF) attack. Every request that can
@@ -33,7 +54,7 @@ The Framework has a basic configuration for running and debugging web applicatio
 All necessary services are set in `docker-compose.yml` file. After starting them, it creates the following services:
 
 - web server (Apache) with the __PHP 8.3__ 
-- MariaDB database server with a created _database_ named according `MYSQL_DATABASE` environment variable
+- MariaDB database server with a created _database_ named according `MARIADB_DATABASE` environment variable
 - Adminer application for MariaDB administration
 
 ## Other notes:
@@ -43,6 +64,6 @@ All necessary services are set in `docker-compose.yml` file. After starting them
 - The server includes an extension for PHP code debugging [__Xdebug 3__](https://xdebug.org/), uses the  
   port __9003__ and works in "auto-start" mode.
 - PHP contains the __PDO__ extension.
-- The database server is available locally on the port __3306__. The default login details can be found in `.env` file.
+- The database server is available locally on the port __3306__. The login details are in the `.env` file in the project root.
 - Adminer is available at [http://localhost:8080/](http://localhost:8080/)
 
