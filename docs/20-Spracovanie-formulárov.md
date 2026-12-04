@@ -95,7 +95,7 @@ sequenceDiagram
 ## Kontrolér
 
 > __Poznámka:__ Nasledujúci kontrolér je zjednodušená verzia kontroléra `PostController` zo vzorového príkladu
-> [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example) (bez kontroly vlastníka, obrázkov a stránkovania). Porovnajte ich – úplná verzia ukazuje, čo všetko
+> [crud-example](https://github.com/thevajko/crud-example) (bez kontroly vlastníka, obrázkov a stránkovania). Porovnajte ich – úplná verzia ukazuje, čo všetko
 > reálna aplikácia ešte potrebuje.
 
 ```php
@@ -205,7 +205,7 @@ mení dáta (uloženie, zmazanie, odhlásenie a pod.).
 > ako sa dá zavolať.
 
 > __Tip:__ Úplný a funkčný príklad správy príspevkov (vrátane kontroly vlastníka, nahrávania obrázka, flash správ a formulára s Bootstrapom)
-> nájdete v repozitári [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+> nájdete v repozitári [crud-example](https://github.com/thevajko/crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
 
 ## Pohľad s formulárom
 

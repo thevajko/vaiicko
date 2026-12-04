@@ -80,7 +80,7 @@ tvary, ale aj niektoré výnimky:
 ## Príklad: model príspevku krok za krokom
 
 > __Tip:__ Hotovú a úplnú verziu modelu príspevku, ktorý v tejto a nasledujúcich kapitolách postupne vytvoríme, nájdete vo vzorovom
-> príklade [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+> príklade [crud-example](https://github.com/thevajko/crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
 
 __1. Vytvorte tabuľku.__ Najskôr pripravte tabuľku v databáze, ideálne v SQL skripte v adresári `docker/sql` (pozri
 [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)):

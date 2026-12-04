@@ -24,7 +24,7 @@ visit the [WIKI stránky](https://github.com/thevajko/vaiicko/wiki/00-%C3%9Avodn
 
 A complete example application built on the framework (CRUD with owner check, validation, CSRF tokens, flash messages,
 image upload and Bootstrap) is in the separate repository
-[vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example).
+[crud-example](https://github.com/thevajko/crud-example).
 
 # Environment configuration (passwords)
 

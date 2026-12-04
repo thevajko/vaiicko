@@ -133,7 +133,7 @@ z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedos
 ## Vzorový príklad: príspevky
 
 Šablóna frameworku je zámerne prázdna, aby ste na nej mohli priamo stavať svoju semestrálnu prácu. Kompletnú vzorovú aplikáciu postavenú
-na frameworku nájdete v samostatnom repozitári [vaiicko-crud-example](https://github.com/thevajko/vaiicko-crud-example). Je to správa príspevkov: príspevky vidí každý,
+na frameworku nájdete v samostatnom repozitári [crud-example](https://github.com/thevajko/crud-example). Je to správa príspevkov: príspevky vidí každý,
 pridávať ich môže prihlásený používateľ a upravovať či mazať len ich autor alebo administrátor. Príklad ukazuje odporúčaný spôsob práce
 s frameworkom na jednom mieste a používa komponenty frameworku Bootstrap, ktorý je v šablóne pripojený:
 
