@@ -158,13 +158,14 @@ use Framework\Core\IIdentity;
 
 class DbAuthenticator extends SessionAuthenticator
 {
+    // hash náhodného hesla, overuje sa namiesto hashu neexistujúceho používateľa
+    private const DUMMY_HASH = '$2y$10$wp4tEysil4lU2i9zTYvikOrHzf7O2g2XzuhCOMByvf/TZrXEJHUmi';
+
     protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
     {
         $user = User::getAll('`login` = ?', [$username])[0] ?? null;
-        if ($user !== null && password_verify($password, $user->getPassword())) {
-            return $user; // trieda User implementuje rozhranie IIdentity
-        }
-        return null;
+        $valid = password_verify($password, $user?->getPassword() ?? self::DUMMY_HASH);
+        return $user !== null && $valid ? $user : null; // trieda User implementuje rozhranie IIdentity
     }
 
     protected function loadIdentity(mixed $id): ?IIdentity
@@ -181,6 +182,10 @@ Všimnite si niekoľko detailov:
 - Metóda `getAll()` vracia pole, preto sa berie prvý prvok `[0]`. Operátor `??` zabezpečí hodnotu `null`, ak sa používateľ nenašiel.
 - Pri neexistujúcom používateľovi aj pri zlom hesle metóda vráti rovnaký výsledok (`null`). Útočník tak z odpovede nezistí, či daný login
   v aplikácii existuje.
+- Rovnaká odpoveď však nestačí, rovnaký musí byť aj __čas__. Funkcia `password_verify()` je zámerne pomalá (desiatky milisekúnd), aby
+  útočník nemohol skúšať milióny hesiel. Keby sa pri neznámom logine nevolala, odpoveď by prišla citeľne skôr (napr. 4 ms namiesto 40 ms)
+  a útočník by opakovaným meraním zistil, ktoré loginy existujú. Preto sa heslo pri neznámom logine overí proti náhradnému hashu
+  `DUMMY_HASH`. Ten musí mať rovnaký algoritmus a cenu (_cost_, v hashi `$2y$10$...` je to `10`) ako uložené heslá.
 - Atribút `#[\SensitiveParameter]` (PHP 8.2) zabezpečí, že ak počas prihlasovania vznikne chyba (napr. nedostupná databáza), heslo sa
   nezobrazí vo výpise zásobníka volaní na chybovej stránke ani v logu. Namiesto neho tam bude `Object(SensitiveParameterValue)`.
   Uvádzajte ho pri každom parametri s heslom.
