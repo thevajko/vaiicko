@@ -24,19 +24,23 @@ Kapitolu môžete čítať priebežne a vracať sa k nej ako k príručke vždy,
 │   │   ├── Home/             ← pohľady kontroléra Home (index.view.php, ...)
 │   │   ├── Layouts/          ← rozloženia stránok (root.layout.view.php, ...)
 │   │   └── _Error/           ← pohľad na zobrazenie chýb
-│   └── Configuration.php     ← konfigurácia aplikácie
+│   └── Configuration.php     ← konfigurácia aplikácie a frameworku
 ├── Framework/                ← zdrojové kódy frameworku (nemeňte)
+│   ├── Core/                 ← jadro (App.php, Config.php, BaseController.php, Model.php, ...)
+│   ├── Support/              ← pomocné triedy (Env.php na načítanie .env, LinkGenerator.php, ...)
+│   └── ...                   ← ďalšie časti (Auth, DB, Http)
 ├── public/                   ← verejne dostupný adresár (document root)
 │   ├── index.php             ← vstupný bod aplikácie
 │   ├── css/, js/, images/    ← statické súbory
-│   └── uploads/              ← nahrané súbory (je potrebné ho vytvoriť)
-└── docker/                   ← konfigurácia Docker
-    ├── docker-compose.yml
-    ├── .env                  ← prihlasovacie údaje k DB
-    └── sql/                  ← SQL skripty na inicializáciu DB
+│   └── uploads/              ← nahrané súbory (obsahuje .htaccess, ktorý zakazuje spúšťanie skriptov)
+├── docker/                   ← konfigurácia Docker
+│   ├── docker-compose.yml
+│   └── sql/                  ← SQL skripty na inicializáciu DB
+├── .env.example              ← šablóna súboru .env (je v gite)
+└── .env                      ← prihlasovacie údaje k DB (vytvoríte ho z .env.example, nie je v gite)
 ```
 
-Svoj kód píšte len do adresárov `App` a `public` (prípadne `docker/sql`). Do adresára `Framework` nezasahujte, môžete však jeho triedy použiť ako vzor
+Svoj kód píšte len do adresárov `App` a `public` (prípadne `docker/sql`). Heslá a ďalšie citlivé údaje patria do súboru `.env`. Do adresára `Framework` nezasahujte, môžete však jeho triedy použiť ako vzor
 alebo z nich dediť.
 
 Rozdelenie projektu na tieto časti má svoj dôvod:
@@ -48,6 +52,8 @@ Rozdelenie projektu na tieto časti má svoj dôvod:
 - __`public`__ je jediný adresár, ku ktorému má prehliadač priamy prístup. Patria sem súbory, ktoré prehliadač sťahuje priamo: štýly, skripty
   JavaScript, obrázky a nahrané súbory. PHP súbory s logikou aplikácie sem nepatria.
 - __`docker`__ obsahuje konfiguráciu behového prostredia (pozri [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
+- __`.env`__ obsahuje heslá a ďalšie údaje, ktoré sa líšia podľa prostredia (váš počítač, server). Nie je v gite, v repozitári je len jeho šablóna
+  `.env.example`. Pozri [Heslá a súbor `.env`](02-Práca-s-Dockerom-a-databázou.md#heslá-a-súbor-env).
 
 > __Pozor!__ Na statické súbory (napr. `public/css/styl.css`) neodkazujte v pohľadoch pevne zapísanou cestou, ale pomocou metódy
 > `$link->asset('css/styl.css')`. Metóda vytvorí správnu adresu bez ohľadu na to, v akom adresári aplikácia beží. Pozri
@@ -72,7 +78,7 @@ nahradí oddeľovačmi adresárov a pridá príponu `.php`:
 Ak súbor neexistuje, načítanie skončí výnimkou s hlásením _„Class … file … was not found.“_, v ktorom je uvedená aj cesta, kde framework súbor
 hľadal. Toto hlásenie je veľmi užitočné – stačí porovnať uvedenú cestu so skutočným umiestnením a názvom vášho súboru. Výnimkou sú kontroléry:
 ak sa nenájde súbor kontroléra určeného parametrom `c` v URL adrese, framework zobrazí chybu _404 Not Found_ a očakávanú cestu k súboru uvidíte
-v detailoch chyby (ak je zapnutá konštanta `SHOW_EXCEPTION_DETAILS`).
+v detailoch chyby (ak je zapnuté nastavenie `showExceptionDetails`).
 
 ## Vlastné triedy
 
@@ -126,7 +132,7 @@ Ako konvencie spolu súvisia, ukazuje nasledujúci príklad. Pre URL adresu `?c=
    `Controller`),
 2. jej metódu `edit()`,
 3. pohľad `App/Views/Post/edit.view.php` (ak akcia vráti `$this->html()` bez určenia pohľadu),
-4. rozloženie `App/Views/Layouts/root.layout.view.php` (podľa konštanty `ROOT_LAYOUT`),
+4. rozloženie `App/Views/Layouts/root.layout.view.php` (podľa nastavenia `rootLayout`),
 5. a ak akcia pracuje s modelom `App\Models\Post`, tabuľku `posts` s primárnym kľúčom `id`.
 
 ### Názvy modelov a tabuliek
@@ -137,32 +143,69 @@ nepravidelné tvary, napr. `Category` → `categories`, `Person` → `people`, `
 
 Pri viacslovných názvoch modelov dávajte pozor na to, že predvolené konvencie (`DefaultConventions`) názov pred vytvorením množného čísla
 prevedú na malé písmená. Model `BlogPost` preto štandardne hľadá tabuľku `blogposts`. Ak v konfigurácii nastavíte `SnakeConventions`, slová sa
-oddelia podčiarnikom a model `BlogPost` hľadá tabuľku `blog_posts` (od verzie 3.1.0; staršie verzie aj tu hľadali `blogposts`). Ak chcete tabuľku pomenovať inak, alebo sa názov stĺpca nezhoduje s názvom atribútu, môžete to v modeli
+oddelia podčiarnikom a model `BlogPost` hľadá tabuľku `blog_posts`. Ak chcete tabuľku pomenovať inak, alebo sa názov stĺpca nezhoduje s názvom atribútu, môžete to v modeli
 nastaviť pomocou statických atribútov `$tableName`, `$primaryKey` a `$columnsMap`. Podrobnosti nájdete v kapitole
 [Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md).
 
 ## Konfigurácia aplikácie
 
-Konfigurácia sa nachádza v triede `App\Configuration` (súbor `App/Configuration.php`) vo forme konštánt:
+Konfigurácia sa nachádza v triede `App\Configuration` (súbor `App/Configuration.php`) a má dve časti:
+
+- __nastavenia aplikácie__ – konštanty, ktoré používa váš kód (napr. názov aplikácie alebo adresár na nahrané súbory),
+- __nastavenia frameworku__ – statická metóda `framework()`, ktorá vytvorí objekt triedy `Framework\Core\Config`. Vstupný skript
+  `public/index.php` ho odovzdá frameworku pri vytvorení aplikácie (`new App(Configuration::framework())`).
+
+```php
+public static function framework(): Config
+{
+    return new Config(
+        authClass: DummyAuthenticator::class,
+        loginUrl: self::LOGIN_URL,
+        rootLayout: 'root',
+        showSqlQuery: false,
+        showExceptionDetails: true,
+        // ...
+    );
+}
+```
+
+Nastavenia frameworku sa zadávajú ako __pomenované parametre__ (angl. _named arguments_) konštruktora triedy `Config`. Každé nastavenie má
+predvolenú hodnotu, preto stačí uviesť len tie, ktoré sa od nej líšia, a na poradí parametrov nezáleží. Ak chcete nastavenie zmeniť, zmeňte
+hodnotu parametra, napr. `showSqlQuery: true`. Objekt `Config` sa po vytvorení už nedá zmeniť. Pri jeho vytvorení framework hneď overí, že
+triedy uvedené v nastaveniach `authClass`, `errorHandlerClass` a `dbConventionsClass` existujú a implementujú požadované rozhranie. Ak nie,
+aplikácia skončí chybou so zrozumiteľným popisom.
+
+Konštanty aplikácie:
 
 | Konštanta | Význam |
 |---|---|
 | `APP_NAME` | Názov aplikácie (zobrazuje sa napr. v titulku stránky). |
-| `FW_VERSION` | Verzia frameworku. |
-| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | Prihlasovacie údaje k databázovému serveru. |
-| `LOGIN_URL` | URL adresa prihlasovacej stránky, na ktorú sa presmeruje neprihlásený používateľ. |
-| `ROOT_LAYOUT` | Názov predvoleného rozloženia stránky. |
-| `SHOW_SQL_QUERY` | Ak je `true`, na konci stránky sa zobrazia vykonané SQL dopyty. |
-| `DB_CONVENTIONS_CLASS` | Trieda s konvenciami pomenovania tabuliek a stĺpcov (`DefaultConventions` alebo `SnakeConventions`). |
-| `SHOW_EXCEPTION_DETAILS` | Ak je `true`, pri chybe sa zobrazia jej detaily (súbor, riadok, zásobník volaní). |
-| `AUTH_CLASS` | Trieda autentifikátora. Ak konštantu zakomentujete, autentifikácia bude vypnutá (používateľ nebude nikdy prihlásený). |
-| `ERROR_HANDLER_CLASS` | Trieda, ktorá spracováva chyby. |
+| `LOGIN_URL` | URL adresa prihlasovacej stránky. Frameworku ju odovzdáva nastavenie `loginUrl`. |
 | `UPLOAD_DIR` | Adresár na ukladanie nahraných súborov (relatívne k adresáru `public`). |
 | `UPLOAD_URL` | URL adresa, na ktorej sú nahrané súbory dostupné. |
-| `MODEL_REQUIRE_FILLABLE` | Ak je `true` (predvolené), metóda `setFromRequest()` vyžaduje zoznam povolených atribútov (`$fillable`). Pozri [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md). |
-| `CONTENT_SECURITY_POLICY` | Voliteľné pravidlá _Content-Security-Policy_, ktoré sa posielajú s HTML stránkami a určujú, odkiaľ môže stránka načítať skripty, štýly, obrázky a pod. Predvolená hodnota `null` znamená, že ochrana je vypnutá. Pozri [Bezpečnosť](27-Bezpečnosť.md). |
-| `CONTENT_SECURITY_POLICY_REPORT_ONLY` | Platí len pri zapnutej CSP. Ak je `true` (predvolené), prehliadač pravidlá nevynucuje, porušenia len hlási v konzole. Ak je `false`, pravidlá sa vynucujú. |
-| `IDENTITY_SESSION_KEY` | Kľúč, pod ktorým sa v _session_ ukladá prihlásený používateľ. |
+
+Nastavenia frameworku (parametre `Config` v metóde `framework()`):
+
+| Nastavenie | Predvolená hodnota | Význam |
+|---|---|---|
+| `authClass` | `null` | Trieda autentifikátora. Ak je `null`, autentifikácia je vypnutá (používateľ nebude nikdy prihlásený). Šablóna aplikácie používa `DummyAuthenticator`. |
+| `loginUrl` | `null` | URL adresa prihlasovacej stránky, na ktorú sa presmeruje neprihlásený používateľ. Ak je `null`, neprihlásený používateľ dostane chybu 403. |
+| `errorHandlerClass` | `ErrorHandler::class` | Trieda, ktorá spracováva chyby. |
+| `dbConventionsClass` | `DefaultConventions::class` | Trieda s konvenciami pomenovania tabuliek a stĺpcov (`DefaultConventions` alebo `SnakeConventions`). |
+| `rootLayout` | `'root'` | Názov predvoleného rozloženia stránky. |
+| `showSqlQuery` | `false` | Ak je `true`, na konci stránky sa zobrazia vykonané SQL dopyty. |
+| `showExceptionDetails` | `false` | Ak je `true`, pri chybe sa zobrazia jej detaily (súbor, riadok, zásobník volaní). Šablóna aplikácie ho nastavuje na `true`, na verejnom serveri ho vypnite. |
+| `modelRequireFillable` | `true` | Ak je `true`, metóda `setFromRequest()` vyžaduje zoznam povolených atribútov (`$fillable`). Pozri [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md). |
+| `csrfProtection` | `true` | Ochrana proti útoku CSRF: každá požiadavka POST (aj PUT, PATCH, DELETE) musí obsahovať platný token, preto každý formulár musí obsahovať `<?= $csrf->field() ?>`. Pozri [Bezpečnosť](27-Bezpečnosť.md). |
+| `contentSecurityPolicy` | `null` | Voliteľné pravidlá _Content-Security-Policy_, ktoré sa posielajú s HTML stránkami a určujú, odkiaľ môže stránka načítať skripty, štýly, obrázky a pod. Hodnota `null` znamená, že ochrana je vypnutá. Pozri [Bezpečnosť](27-Bezpečnosť.md). |
+| `contentSecurityPolicyReportOnly` | `true` | Platí len pri zapnutej CSP. Ak je `true`, prehliadač pravidlá nevynucuje, porušenia len hlási v konzole. Ak je `false`, pravidlá sa vynucujú. |
+| `controllerNamespace` | `'App\\Controllers'` | Menný priestor, v ktorom framework hľadá kontroléry. |
+| `viewsPath` | `App/Views` | Adresár s pohľadmi. |
+
+Prihlasovacie údaje k databáze v konfigurácii nie sú – sú v súbore `.env` (pozri
+[Heslá a súbor `.env`](02-Práca-s-Dockerom-a-databázou.md#heslá-a-súbor-env)). Verziu frameworku obsahuje konštanta
+`Framework\Core\App::VERSION`. V kontroléri sú nastavenia frameworku dostupné cez `$this->app->getConfig()`, napr.
+`$this->app->getConfig()->showSqlQuery`.
 
 Do triedy `Configuration` môžete pridať aj vlastné konštanty, ktoré budete v aplikácii potrebovať, napr. `public const POSTS_PER_PAGE = 10;`.
 
@@ -197,7 +240,8 @@ súboru) alebo plným názvom `App\Configuration::APP_NAME`, ako to robí aj pre
 - Prehliadač má prístup len k adresáru `public`, jediným vstupom do aplikácie je `public/index.php`.
 - Triedy sa načítavajú automaticky: menný priestor zodpovedá adresáru a názov triedy názvu súboru, vrátane veľkých a malých písmen.
 - Kontrolér, akcia, pohľad, model a tabuľka sú prepojené konvenciami pomenovania – ich dodržanie vám ušetrí konfiguráciu aj hľadanie chýb.
-- Konfigurácia aplikácie je v konštantách triedy `App\Configuration`, kam môžete pridávať aj vlastné konštanty.
+- Konfigurácia je v triede `App\Configuration`: nastavenia aplikácie sú konštanty (môžete pridávať aj vlastné), nastavenia frameworku sú
+  parametre objektu `Config` v metóde `framework()`. Heslá sú v súbore `.env`.
 
 ## Otázky a úlohy na precvičenie
 
@@ -208,3 +252,6 @@ súboru) alebo plným názvom `App\Configuration::APP_NAME`, ako to robí aj pre
 4. Premenujte súbor triedy `HomeController.php` na `homeController.php` a vyskúšajte úvodnú stránku. Aké hlásenie sa zobrazí? Potom súbor
    premenujte späť.
 5. Pridajte do konfigurácie vlastnú konštantu a vypíšte jej hodnotu na úvodnej stránke.
+6. Nastavte v metóde `Configuration::framework()` parameter `authClass` na neexistujúcu triedu, napr. `authClass: 'App\Auth\Neexistuje'`, a
+   obnovte stránku. Aké hlásenie sa zobrazí? Prečo je výhodné, že framework konfiguráciu kontroluje hneď pri jej vytvorení? Potom nastavenie
+   vráťte späť.

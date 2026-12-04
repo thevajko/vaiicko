@@ -64,7 +64,7 @@ cd moja-semestralka
 > `http://localhost/<podadresár>/public/`.
 
 Prečo je dôležité sprístupniť len adresár `public`? V ostatných adresároch sú zdrojové kódy a konfigurácia aplikácie vrátane prihlasovacích údajov
-k databáze (súbor `App/Configuration.php`). Ak by bol verejný celý projekt, útočník by si mohol niektoré z týchto súborov priamo stiahnuť alebo
+k databáze (súbor `.env` v koreňovom adresári projektu). Ak by bol verejný celý projekt, útočník by si mohol niektoré z týchto súborov priamo stiahnuť alebo
 spustiť. Keď je verejný len adresár `public`, jedinou cestou do aplikácie je vstupný skript `index.php`, ktorý všetko riadi.
 
 ## Docker
@@ -78,16 +78,24 @@ definované v súbore `docker-compose.yml`.
 ### Prvé spustenie
 
 1. Uistite sa, že _Docker_ beží (napr. v MS Windows musí byť spustená aplikácia _Docker Desktop_).
-2. V termináli prejdite do adresára `docker` vo vašom projekte a spustite všetky kontajnery:
+2. V koreňovom adresári projektu vytvorte súbor `.env` skopírovaním šablóny `.env.example`. Súbor obsahuje názov databázy a prihlasovacie údaje
+   k nej (pozri [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md#heslá-a-súbor-env)):
+
+```bash
+cp .env.example .env
+```
+
+   Vo Windows (príkazový riadok `cmd`) použite príkaz `copy .env.example .env`. Tento krok stačí urobiť raz, po naklonovaní projektu.
+3. V termináli prejdite do adresára `docker` vo vašom projekte a spustite všetky kontajnery:
 
 ```bash
 cd docker
 docker compose up -d
 ```
 
-3. Pri prvom spustení si _Docker_ stiahne potrebné obrazy z internetu, čo môže chvíľu trvať. Pri ďalších spusteniach už obrazy má a kontajnery sa
+4. Pri prvom spustení si _Docker_ stiahne potrebné obrazy z internetu, čo môže chvíľu trvať. Pri ďalších spusteniach už obrazy má a kontajnery sa
    spustia za pár sekúnd.
-4. Otvorte v prehliadači adresu [http://localhost/](http://localhost/). Ak sa zobrazí úvodná stránka frameworku s jeho logom a verziou, inštalácia
+5. Otvorte v prehliadači adresu [http://localhost/](http://localhost/). Ak sa zobrazí úvodná stránka frameworku s jeho logom a verziou, inštalácia
    je úspešná.
 
 Ak používate vývojové prostredie _PhpStorm_ alebo _Visual Studio Code_, kontajnery môžete spúšťať aj priamo z neho (po otvorení súboru
@@ -101,7 +109,7 @@ Niekoľko doplňujúcich informácií ku konfigurácii:
 - __www document root__ je nastavený na adresár `public` v adresári projektu. Aplikácia je dostupná na adrese [http://localhost/](http://localhost/)
 - __web server__ je vytvorený z obrazu [ghcr.io/thevajko/vaii-web-server:main](https://github.com/thevajko/vaii-web-server) a obsahuje Apache s __PHP 8.3__
   a rozšírením __Xdebug 3__ na ladenie PHP kódu (port __9003__, režim "auto-start")
-- __databázový server__ je MariaDB server, pri spustení kontajnera sa vytvorí databáza, jej meno a prihlasovacie údaje k nej sú uvedené v súbore `docker/.env`. 
+- __databázový server__ je MariaDB server, pri spustení kontajnera sa vytvorí databáza, jej meno a prihlasovacie údaje k nej sú uvedené v súbore `.env` v koreňovom adresári projektu.
   Databázu je možné pri spustení inicializovať a naplniť dátami pomocou vlastného sql skriptu (skriptov). Skripty musia byť umiestnené v adresári `docker/sql` (v repozitári je pripravený prázdny). Skripty sa spustia len raz, pri vytvorení kontajnera. Pri reštarte sa skripty už opätovne nespúšťajú.
   Databázový server je lokálne dostupný na porte __3306__.
 - __adminer__ (webová aplikácia na správu DB) beží na porte __8080__ a je dostupná cez prehliadač na adrese [http://localhost:8080/](http://localhost:8080/)
@@ -135,6 +143,10 @@ Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie
 
 - __Príkaz `docker` sa nenašiel alebo hlási, že sa nevie pripojiť k démonovi__ (_Cannot connect to the Docker daemon_) – _Docker_ nie je
   nainštalovaný alebo nie je spustený. V MS Windows spustite aplikáciu _Docker Desktop_ a počkajte, kým sa úplne naštartuje.
+- __Príkaz `docker compose up` skončí chybou, že súbor `../.env` neexistuje__ (_env file … not found_) – v koreňovom adresári projektu chýba
+  súbor `.env`. Vytvorte ho príkazom `cp .env.example .env` (krok 2 v časti [Prvé spustenie](#prvé-spustenie)) a kontajnery spustite znova.
+- __Aplikácia hlási chybu _Environment variable … is not set___ – aplikácia nenašla súbor `.env` alebo v ňom chýba uvedená premenná.
+  Skontrolujte, či súbor `.env` existuje v koreňovom adresári projektu (nie v adresári `docker`) a obsahuje všetky premenné zo šablóny `.env.example`.
 - __Kontajner `web` sa nespustí, port 80 je obsadený__ – na počítači už beží iný web server (napr. XAMPP, IIS) alebo iný projekt
   v _Dockeri_ (napr. projekt z cvičenia). Zastavte ho, prípadne zmeňte port podľa návodu v kapitole
   [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
@@ -147,6 +159,7 @@ Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie
 
 - Webová aplikácia potrebuje behové prostredie: webový server, interpret PHP a databázový server.
 - Odporúčaný spôsob je _Docker_ – všetci majú rovnaké prostredie a celé sa spustí príkazom `docker compose up -d` v adresári `docker`.
+- Pred prvým spustením vytvorte v koreňovom adresári projektu súbor `.env` zo šablóny: `cp .env.example .env`.
 - Framework si stiahnite ako _fork_ repozitára a zmeny priebežne ukladajte do gitu.
 - Verejný má byť len adresár `public`, ostatné súbory musia byť pre prehliadač nedostupné.
 - Aplikácia beží na adrese `http://localhost/`, _Adminer_ na adrese `http://localhost:8080/`.
@@ -157,4 +170,4 @@ Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie
 2. Zistite, akú verziu PHP obsahuje kontajner `web`, a porovnajte ju s verziou frameworku uvedenou na úvodnej stránke.
 3. Zmeňte v súbore `App/Views/Home/index.view.php` ľubovoľný text, uložte súbor a obnovte stránku. Bolo potrebné reštartovať kontajnery? Prečo?
 4. Vysvetlite, prečo nie je bezpečné nastaviť _document root_ na koreňový adresár projektu namiesto adresára `public`.
-5. Prihláste sa do aplikácie _Adminer_ (údaje nájdete v súbore `docker/.env`) a prezrite si vytvorenú databázu.
+5. Prihláste sa do aplikácie _Adminer_ (údaje nájdete v súbore `.env` v koreňovom adresári projektu) a prezrite si vytvorenú databázu.

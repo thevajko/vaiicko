@@ -18,9 +18,10 @@ webových aplikácií má pevne definovaný dizajn (prípadne niekoľko dizajnov
 by preto zbytočné, aby sa v každom pohľade opakoval celý HTML kód stránky.
 
 Rozloženie stránky (_layout_) sa nachádza v súbore s koncovkou `.layout.view.php` v adresári `App/Views/Layouts`. Týchto súborov môže byť viac, preto v
-konfigurácii je potrebné uviesť, ktoré rozloženie je základné a použije sa, ak pohľad nenastaví iné rozloženie. Konfiguračná konštanta `ROOT_LAYOUT` v súbore
-`App/Configuration.php` je štandardne nastavená na `root` a preto framework používa rozloženie `root.layout.view.php`. V tomto rozložení sa nachádza
-aj sekcia `<head>`, kde sa importuje Bootstrap CSS framework, alebo menu, ktoré je možné vidieť na úvodnej stránke frameworku.
+konfigurácii je potrebné uviesť, ktoré rozloženie je základné a použije sa, ak pohľad nenastaví iné rozloženie. Nastavenie `rootLayout` v metóde
+`framework()` triedy `App\Configuration` (súbor `App/Configuration.php`) je štandardne nastavené na `'root'`, a preto framework používa rozloženie
+`root.layout.view.php`. V tomto rozložení sa nachádza aj sekcia `<head>`, kde sa importuje Bootstrap CSS framework, alebo menu, ktoré je možné vidieť na
+úvodnej stránke frameworku.
 
 Obsah pohľadu do rozloženia framework vkladá cez premennú `$contentHTML`:
 
@@ -32,8 +33,8 @@ Obsah pohľadu do rozloženia framework vkladá cez premennú `$contentHTML`:
 </div>
 ```
 
-> __Poznámka:__ V rozložení sú okrem premennej `$contentHTML` dostupné len premenné `$user` a `$link`. Dáta, ktoré kontrolér poslal do pohľadu, v rozložení
-> dostupné nie sú.
+> __Poznámka:__ V rozložení sú okrem premennej `$contentHTML` dostupné len premenné `$user`, `$link` a `$csrf`. Dáta, ktoré kontrolér poslal do pohľadu,
+> v rozložení dostupné nie sú.
 
 Premenná `$contentHTML` obsahuje už hotový HTML kód vygenerovaný pohľadom, preto sa vypisuje __bez__ funkcie `e()`. Je to jedna z mála
 výnimiek z pravidla „všetko ošetruj“ – kód vytvorila aplikácia a hodnoty od používateľa v ňom už ošetril pohľad.
@@ -45,7 +46,7 @@ Zostavenie výslednej stránky má na starosti trieda `ViewResponse` a prebieha 
 1. __Vykonanie pohľadu.__ Framework zapne zachytávanie výstupu (PHP funkcia `ob_start()`) a vykoná súbor pohľadu. Všetko, čo pohľad vypíše,
    sa neodošle prehliadaču, ale uloží do pamäte. Po skončení pohľadu sa zachytený text uloží do premennej `$contentHTML`.
 2. __Vykonanie rozloženia.__ Framework zistí, ktoré rozloženie má použiť (predvolené z konfigurácie, alebo to, ktoré si nastavil pohľad),
-   a vykoná ho. Rozloženie dostane premenné `$contentHTML`, `$user` a `$link` a vypíše celú HTML stránku.
+   a vykoná ho. Rozloženie dostane premenné `$contentHTML`, `$user`, `$link` a `$csrf` a vypíše celú HTML stránku.
 
 ```mermaid
 sequenceDiagram
@@ -105,16 +106,25 @@ vypísať premennú `$contentHTML`:
 /** @var string $contentHTML */
 /** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Csrf $csrf */
 ?>
 <!DOCTYPE html>
 <html lang="sk">
 <head>
     <meta charset="UTF-8">
     <title><?= App\Configuration::APP_NAME ?> - administrácia</title>
+    <?= $csrf->meta() ?>
     <link rel="stylesheet" href="<?= $link->asset('css/styl.css') ?>">
+    <script src="<?= $link->asset('js/script.js') ?>"></script>
 </head>
 <body>
-<nav>...menu administrácie...</nav>
+<nav>
+    ...menu administrácie...
+    <form method="post" action="<?= $link->url('auth.logout') ?>">
+        <?= $csrf->field() ?>
+        <button type="submit">Odhlásiť</button>
+    </form>
+</nav>
 <main>
     <?= $contentHTML ?>
 </main>
@@ -122,12 +132,17 @@ vypísať premennú `$contentHTML`:
 </html>
 ```
 
-> __Pozor!__ Ak máte v aplikácii zapnutú ochranu _Content Security Policy_ (konštanta `CONTENT_SECURITY_POLICY`) a v rozložení načítavate skripty,
-> štýly alebo fonty z iného servera ako `cdn.jsdelivr.net` (napr. Google Fonts), musíte tento server v pravidlách povoliť, inak ich prehliadač
-> zablokuje. Pozri [Bezpečnosť](27-Bezpečnosť.md).
+Volanie `<?= $csrf->meta() ?>` vloží do hlavičky stránky značku `<meta name="csrf-token" ...>` s CSRF tokenom. Z nej ho číta funkcia `csrfToken()`
+v súbore `public/js/script.js` a posiela ho v hlavičke `X-CSRF-Token` pri volaniach `fetch()` metódou POST (pozri
+[JavaScript a AJAX](29-JavaScript-a-AJAX.md)). Odhlásenie mení stav aplikácie, preto nie je obyčajným odkazom, ale formulárom odosielaným
+metódou POST s CSRF tokenom (`<?= $csrf->field() ?>`). Takto je odhlásenie urobené aj v rozložení `root.layout.view.php`.
+
+> __Pozor!__ Ak máte v aplikácii zapnutú ochranu _Content Security Policy_ (nastavenie `contentSecurityPolicy` v `Configuration::framework()`)
+> a v rozložení načítavate skripty, štýly alebo fonty z iného servera ako `cdn.jsdelivr.net` (napr. Google Fonts), musíte tento server
+> v pravidlách povoliť, inak ich prehliadač zablokuje. Pozri [Bezpečnosť](27-Bezpečnosť.md).
 
 Pohľady, ktoré majú toto rozloženie použiť, ho nastavia volaním `$view->setLayout('admin');`. Ak chcete nové rozloženie použiť ako predvolené pre všetky
-pohľady, zmeňte konštantu `ROOT_LAYOUT` v konfigurácii.
+pohľady, zmeňte nastavenie `rootLayout` v metóde `Configuration::framework()`, napr. `rootLayout: 'admin'`.
 
 > __Pozor!__ Rozloženie nemá prístup k dátam, ktoré kontrolér poslal do pohľadu. Nie je preto možné napr. nastaviť titulok stránky (`<title>`) z akcie
 > kontroléra. Ak potrebujete, aby sa niektorá časť rozloženia menila, vytvorte pre ňu samostatné rozloženie.
@@ -143,16 +158,19 @@ pohľady, zmeňte konštantu `ROOT_LAYOUT` v konfigurácii.
   a zobrazí sa chyba 500.
 - __Celá HTML stránka v pohľade.__ Ak pohľad obsahuje `<html>`, `<head>` a `<body>` a zároveň sa vkladá do rozloženia, výsledná stránka má
   tieto značky dvakrát. Prehliadač ju síce väčšinou zobrazí, no HTML kód nie je platný.
+- __Chýbajúci `$csrf->meta()` vo vlastnom rozložení.__ Volania `fetch()` metódou POST na stránkach s týmto rozložením skončia chybou 403,
+  pretože JavaScript nemá odkiaľ prečítať CSRF token.
 - __Pevné cesty k štýlom a skriptom.__ V rozložení vytvárajte odkazy na súbory metódou `$link->asset()`, nie zápisom `/css/styl.css`
   (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
 
 ## Zhrnutie
 
 - Rozloženie (_layout_) obsahuje spoločný rámec stránky (`<head>`, menu, päta), pohľad len obsah konkrétnej stránky.
-- Rozloženia sú v adresári `App/Views/Layouts` v súboroch `*.layout.view.php`, predvolené určuje konštanta `ROOT_LAYOUT`.
+- Rozloženia sú v adresári `App/Views/Layouts` v súboroch `*.layout.view.php`, predvolené určuje nastavenie `rootLayout`
+  v `Configuration::framework()`.
 - Framework najskôr vykoná pohľad, jeho výstup uloží do `$contentHTML` a potom vykoná rozloženie.
 - Pohľad zvolí iné rozloženie volaním `$view->setLayout('nazov')`, alebo ho vypne volaním `$view->setLayout(null)`.
-- V rozložení sú dostupné len `$contentHTML`, `$user` a `$link`.
+- V rozložení sú dostupné len `$contentHTML`, `$user`, `$link` a `$csrf`.
 
 ## Otázky a úlohy na precvičenie
 

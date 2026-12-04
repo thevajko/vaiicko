@@ -85,11 +85,15 @@ Objekt na prácu so _session_ získate v kontroléri volaním `$this->app->getSe
 |---|---|
 | `set($kľúč, $hodnota)` | Uloží hodnotu (aj pole alebo objekt). |
 | `get($kľúč, $predvolená = null)` | Vráti uloženú hodnotu, alebo predvolenú hodnotu, ak kľúč neexistuje. |
+| `pull($kľúč, $predvolená = null)` | Vráti uloženú hodnotu (alebo predvolenú) a zároveň ju zo session odstráni. Hodí sa pre jednorazové údaje, napr. flash správy. |
 | `hasKey($kľúč)` | Zistí, či je hodnota uložená. |
 | `remove($kľúč)` | Odstráni hodnotu. |
 | `clear()` | Odstráni všetky hodnoty. |
 | `destroy()` | Zruší celú session (používa sa pri odhlásení). |
 | `regenerateId()` | Vygeneruje nový identifikátor session a údaje v nej ponechá. Framework ho volá sám po úspešnom prihlásení (ochrana pred útokom _session fixation_, pozri [Bezpečnosť](27-Bezpečnosť.md)). |
+
+Cookie session (`PHPSESSID`) framework nastavuje ako `httponly` (JavaScript ju neprečíta) a so `samesite=Lax` (prehliadač ju nepošle pri žiadosti
+POST z cudzej stránky). PHP navyše odmietne identifikátor session, ktorý nevygeneroval server.
 
 Príklad: nákupný košík, do ktorého sa ukladajú identifikátory produktov a ich počet:
 
@@ -109,13 +113,29 @@ Príklad: nákupný košík, do ktorého sa ukladajú identifikátory produktov 
 
 > __Pozor!__ V pohľadoch _session_ dostupná nie je. Údaje, ktoré potrebujete zobraziť, načítajte v kontroléri a pošlite ich do pohľadu.
 
-> __Pozor!__ Pri odhlásení používateľa sa celá _session_ zruší, takže sa stratia všetky údaje v nej uložené (napr. aj obsah košíka). Kľúč, ktorý
-> framework používa na uloženie prihláseného používateľa (konštanta `IDENTITY_SESSION_KEY`), nepoužívajte na iné účely.
+> __Pozor!__ Pri odhlásení používateľa sa celá _session_ zruší, takže sa stratia všetky údaje v nej uložené (napr. aj obsah košíka).
+
+### Čo si v session ukladá framework
+
+Session nepoužíva len vaša aplikácia, ale aj framework. Ukladá do nej najmä:
+
+- __identitu prihláseného používateľa__ – pod kľúčom z konštanty `Framework\Auth\SessionAuthenticator::IDENTITY_SESSION_KEY`
+  (pozri [Autentifikácia](25-Autentifikácia.md)),
+- __CSRF token__ – náhodný reťazec, ktorý framework vkladá do formulárov (`<?= $csrf->field() ?>`) a pri každej žiadosti POST ho porovnáva
+  s hodnotou v session (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#csrf-token-vo-formulári)). Keďže je token viazaný na session,
+  po jej vypršaní alebo zmazaní cookie `PHPSESSID` prestane byť token v už otvorenom formulári platný a odoslanie skončí chybou 403,
+- __adresu stránky__, ktorú chcel neprihlásený používateľ otvoriť, aby ho po prihlásení mohol na ňu vrátiť (pozri
+  [Autentifikácia](25-Autentifikácia.md#návrat-na-pôvodnú-stránku-po-prihlásení)).
+
+Po úspešnom prihlásení framework vygeneruje __nový identifikátor session__ (metóda `regenerateId()`) aj __nový CSRF token__. Údaje uložené
+v session (napr. košík) sa pritom zachovajú. Kľúče, ktoré používa framework (začínajú `fw.` alebo `__`), nepoužívajte na iné účely a nemažte ich;
+metódu `clear()` preto používajte opatrne – zmaže aj ich.
 
 ## Oznámenia po presmerovaní (flash správy)
 
 Po uložení formulára sa používateľ presmeruje na inú stránku (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)). Ak mu tam chcete zobraziť správu
-„Príspevok bol uložený“, uložte ju pred presmerovaním do _session_ a v cieľovej akcii ju prečítajte a hneď zmažte, aby sa zobrazila len raz:
+„Príspevok bol uložený“, uložte ju pred presmerovaním do _session_ a v cieľovej akcii ju prečítajte a hneď zmažte, aby sa zobrazila len raz.
+Presne to robí metóda `pull()`:
 
 ```php
     public function save(Request $request): Response
@@ -127,9 +147,7 @@ Po uložení formulára sa používateľ presmeruje na inú stránku (pozri [Spr
 
     public function index(Request $request): Response
     {
-        $session = $this->app->getSession();
-        $flash = $session->get('flash');
-        $session->remove('flash');
+        $flash = $this->app->getSession()->pull('flash'); // prečíta a zmaže
 
         return $this->html([
             'posts' => Post::getAll(),
@@ -186,8 +204,6 @@ pretože pri každej hodnote vidíte, čo znamená:
         ]);
 ```
 
-> __Poznámka:__ Pole volieb prijíma metóda `setCookie()` od verzie frameworku 3.1.0.
-
 > __Pozor!__ Hodnotu cookie môže používateľ ľubovoľne zmeniť. Neukladajte do nej preto nič, čomu musí aplikácia dôverovať (napr. identifikátor
 > prihláseného používateľa alebo jeho rolu), a jej hodnotu vždy kontrolujte rovnako ako ostatné vstupy od používateľa.
 
@@ -213,7 +229,9 @@ Všimnite si, že v príklade sa hodnota cookie neprenáša do aplikácie ako ta
   vo vývojárskych nástrojoch.
 - __Celé objekty v session.__ Do session sa dá uložiť aj objekt modelu, no ide o kópiu z okamihu uloženia. Ak sa záznam v databáze medzitým zmení,
   v session zostanú staré údaje. Je preto lepšie ukladať len identifikátory (napr. ID produktov v košíku) a dáta načítať z databázy.
-- __Flash správa, ktorá nezmizne.__ Ak správu po prečítaní neodstránite metódou `remove()`, zobrazí sa pri každej ďalšej návšteve stránky.
+- __Flash správa, ktorá nezmizne.__ Ak správu prečítate metódou `get()` a neodstránite ju, zobrazí sa pri každej ďalšej návšteve stránky.
+  Na jednorazové údaje používajte metódu `pull()`.
+- __Volanie `clear()` namiesto `remove()`.__ Metóda `clear()` zmaže zo session všetko, aj CSRF token a prihláseného používateľa.
 - __Očakávanie cookie v tej istej žiadosti.__ Cookie nastavená v akcii nie je dostupná v `$request->cookie()` v tej istej žiadosti.
 - __Prístup k `$_SESSION` alebo `$_COOKIE` priamo.__ Používajte objekty frameworku (`$this->app->getSession()`, `$request->cookie()`,
   `$response->setCookie()`). Kód je prehľadnejší a ľahšie sa testuje.
@@ -223,8 +241,9 @@ Všimnite si, že v príklade sa hodnota cookie neprenáša do aplikácie ako ta
 
 - HTTP je bezstavový protokol. Na uchovanie údajov medzi žiadosťami slúžia cookies (v prehliadači) a session (na serveri).
 - Session je identifikovaná cookie `PHPSESSID`, samotné údaje sú na serveri a používateľ ich nemôže meniť.
-- V kontroléri pracujete so session cez `$this->app->getSession()` a metódy `get()`, `set()`, `hasKey()`, `remove()`.
-- Flash správa je hodnota v session, ktorú cieľová akcia po prečítaní hneď odstráni.
+- V kontroléri pracujete so session cez `$this->app->getSession()` a metódy `get()`, `set()`, `pull()`, `hasKey()`, `remove()`.
+- Flash správa je hodnota v session, ktorú cieľová akcia prečíta a hneď odstráni metódou `pull()`.
+- Framework v session uchováva prihláseného používateľa a CSRF token. Po prihlásení vygeneruje nový identifikátor session aj nový token.
 - Cookie nastavíte metódou `setCookie()` objektu odpovede (vlastnosti ako `httponly` či `samesite` najprehľadnejšie poľom volieb) a prečítate
   metódou `$request->cookie()`. Jej hodnote nikdy slepo neverte.
 

@@ -81,7 +81,7 @@ v kontroléri, modeli alebo pohľade vznikne výnimka, framework:
 
 1. zahodí všetok výstup, ktorý sa dovtedy vygeneroval (napr. polovicu vykresleného pohľadu),
 2. ak výnimka nie je typu `HttpException`, zabalí ju do `HttpException` so stavovým kódom __500__ (pôvodná výnimka je dostupná cez `getPrevious()`),
-3. vytvorí obsluhu chýb, ktorej triedu určuje konštanta `ERROR_HANDLER_CLASS` v konfigurácii (štandardne `Framework\Core\ErrorHandler`),
+3. vytvorí obsluhu chýb, ktorej triedu určuje parameter `errorHandlerClass` v konfigurácii frameworku (štandardne `Framework\Core\ErrorHandler`),
 4. obsluha vráti odpoveď – HTML stránku z pohľadu `_Error/error`, alebo JSON – so stavovým kódom podľa výnimky a framework ju odošle.
 
 ```mermaid
@@ -114,20 +114,32 @@ informáciami o tom, kde chyba vznikla:
 
 ![500 - Internal server error](images/chyba_500.png)
 
-> __Poznámka:__ Pokiaľ nechcete, aby framework zobrazil detaily výnimky (napr. v ktorom súbore a na ktorom riadku nastala), je možné v konfigurácii
-> aplikácie (trieda `App\Configuration`) nastaviť konštantu `SHOW_EXCEPTION_DETAILS`. Ak ju nastavíte na `false`, zobrazí sa len chyba, ale jej
-> detaily nebudú zobrazené.
+> __Poznámka:__ Zobrazovanie detailov výnimky (napr. v ktorom súbore a na ktorom riadku nastala) určuje parameter `showExceptionDetails`
+> v metóde `framework()` triedy `App\Configuration`. Ak ho nastavíte na `false`, zobrazí sa len chyba, ale jej detaily nebudú zobrazené:
+>
+> ```php
+> public static function framework(): Config
+> {
+>     return new Config(
+>         // ...
+>         showExceptionDetails: false,
+>     );
+> }
+> ```
+>
+> Samotný framework má predvolenú hodnotu `false` (bezpečnú voľbu pre server). Šablóna aplikácie ju však pre pohodlie pri vývoji nastavuje na
+> `true`. Na serveri, kde aplikáciu používajú skutoční používatelia, musí byť nastavená na `false` (pozri [Bezpečnosť](27-Bezpečnosť.md)).
 
 ### Neexistujúca stránka
 
 Ak používateľ zadá URL adresu s neexistujúcim kontrolérom alebo akciou (alebo s neplatným názvom, napr. so špeciálnymi znakmi), framework automaticky
-vráti chybu _404 - Not Found_. Nie je potrebné to nijako ošetrovať. Ak je zapnuté zobrazovanie detailov chýb (`SHOW_EXCEPTION_DETAILS`), pod
+vráti chybu _404 - Not Found_. Nie je potrebné to nijako ošetrovať. Ak je zapnuté zobrazovanie detailov chýb (`showExceptionDetails`), pod
 chybou sa zobrazí aj dôvod (napr. „Controller class App\Controllers\PostController was not found (expected in file ...).“), čo pomáha pri vývoji.
 Používateľ s vypnutými detailmi uvidí len samotnú chybu 404.
 
 Chybu 404 vráti framework aj vtedy, ak parameter `a` obsahuje názov metódy, ktorá nie je akciou: metódy predka `BaseController` (napr.
 `setApp` alebo `authorize`), statické a „magické“ metódy (`__construct` a pod.) a tiež názov s inou veľkosťou písmen, než má metóda (napr.
-`?a=MYPAGE` pre akciu `myPage`). Do verzie 3.1.0 takéto adresy končili chybou 500.
+`?a=MYPAGE` pre akciu `myPage`).
 
 ### Používateľské chyby
 
@@ -148,7 +160,7 @@ Používateľ uvidí túto chybu (na obrázku je zapnuté zobrazovanie detailov,
 
 ![404 - Not found](images/chyba_404.png)
 
-Ak zobrazovanie detailov vypnete (konštanta `SHOW_EXCEPTION_DETAILS`, pozri poznámku vyššie), používateľ uvidí len nadpis _404 - Not Found_.
+Ak zobrazovanie detailov vypnete (parameter `showExceptionDetails`, pozri poznámku vyššie), používateľ uvidí len nadpis _404 - Not Found_.
 
 #### Vlastný text chyby
 
@@ -177,13 +189,29 @@ Najčastejšie stavové kódy, ktoré budete v akciách používať:
 | Kód | Názov | Kedy ho použiť |
 |-----|-------|----------------|
 | `400` | _Bad Request_ | Žiadosť je nezmyselná, napr. chýba povinný parameter alebo má nesprávny formát. |
+| `401` | _Unauthorized_ | Používateľ nie je prihlásený. Vo webovom API alebo pri volaní z JavaScriptu (namiesto presmerovania na prihlásenie). |
 | `403` | _Forbidden_ | Používateľ je prihlásený, ale na danú operáciu nemá právo (napr. úprava cudzieho príspevku). |
 | `404` | _Not Found_ | Požadovaný záznam neexistuje. |
 | `405` | _Method Not Allowed_ | Akcia bola zavolaná nesprávnou HTTP metódou (napr. GET namiesto POST). |
 | `500` | _Internal Server Error_ | Chyba na strane servera. Tento kód framework použije automaticky pre všetky nezachytené výnimky. |
 
-> __Poznámka:__ Ak metóda `authorize()` kontroléra akciu nepovolí, framework sám rozhodne, čo urobí. Neprihláseného používateľa presmeruje na
-> prihlasovaciu stránku (konštanta `LOGIN_URL`), prihlásenému vráti chybu _403 - Forbidden_. Pozri [Autorizácia](26-Autorizácia.md).
+#### Chyby, ktoré vracia framework sám
+
+Niektoré chybové stavy framework rozpozná a ohlási sám, ešte predtým, ako sa zavolá vaša akcia:
+
+| Kód | Kedy ho framework vráti |
+|-----|-------------------------|
+| `401` | Metóda `authorize()` akciu nepovolila, používateľ nie je prihlásený a žiadosť prišla z JavaScriptu (`fetch()`, AJAX) alebo očakáva JSON. Presmerovanie na prihlásenie by tu nemalo zmysel – JavaScript by namiesto dát dostal HTML prihlasovacej stránky. Pozri [JavaScript a AJAX](29-JavaScript-a-AJAX.md). |
+| `403` | Metóda `authorize()` akciu nepovolila a používateľ je prihlásený (alebo nie je nastavená prihlasovacia stránka, parameter `loginUrl`). Ďalej vtedy, ak žiadosť POST (PUT, PATCH, DELETE) neobsahuje platný CSRF token – pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#csrf-token-vo-formulári). |
+| `404` | Neexistujúci kontrolér alebo akcia (pozri vyššie). |
+| `413` | Žiadosť bola väčšia ako limit PHP `post_max_size`, takže PHP zahodilo všetky odoslané údaje (typicky pri nahrávaní veľkého súboru, pozri [Nahrávanie súborov](21-Nahrávanie-súborov.md)). |
+| `500` | Akákoľvek nezachytená výnimka alebo chyba PHP. |
+
+Neprihláseného používateľa, ktorému `authorize()` akciu nepovolí, framework pri bežnej žiadosti z prehliadača nepresmeruje na chybovú stránku,
+ale na prihlasovaciu stránku (parameter `loginUrl`). Pozri [Autorizácia](26-Autorizácia.md).
+
+Chybu _405 - Method Not Allowed_ vráti napr. akcia `logout` kontroléra `AuthController` z aplikácie, ak ju zavoláte metódou GET (odhlásiť sa dá
+len formulárom odoslaným metódou POST).
 
 ### Kedy výnimku zachytiť sami
 
@@ -216,7 +244,7 @@ sa tvárila, že je všetko v poriadku, a chybu by ste hľadali veľmi ťažko.
 Ak vám nevyhovuje, akým spôsobom sa chyby zobrazujú, môžete si vytvoriť vlastný pohľad pre zobrazenie chýb. Stačí prepísať pohľad `App/Views/_Error/error.view.php` podľa vašich predstáv.
 
 Ak potrebujete zmeniť aj samotný spôsob spracovania chýb (napr. chyby zapisovať do logu), vytvorte vlastnú triedu, ktorá implementuje rozhranie
-`Framework\Core\IHandleError` (vzorom môže byť trieda `Framework\Core\ErrorHandler`), a nastavte ju v konfigurácii v konštante `ERROR_HANDLER_CLASS`.
+`Framework\Core\IHandleError` (vzorom môže byť trieda `Framework\Core\ErrorHandler`), a nastavte ju v konfigurácii frameworku v parametri `errorHandlerClass`.
 
 Rozhranie obsahuje jedinú metódu `handleError(App $app, HttpException $exception): Response`. Dostane výnimku (vždy typu `HttpException`,
 pôvodná výnimka je v `getPrevious()`) a musí vrátiť odpoveď, ktorú framework odošle. Jednoduchá obsluha, ktorá chyby 500 zapíše do logu a ich
@@ -245,13 +273,14 @@ class LoggingErrorHandler extends ErrorHandler
 }
 ```
 
-V konfigurácii potom nastavte `public const ERROR_HANDLER_CLASS = \App\Core\LoggingErrorHandler::class;`. Kde nájdete log web servera, sa
+V metóde `App\Configuration::framework()` potom nastavte parameter `errorHandlerClass: \App\Core\LoggingErrorHandler::class`. Ak by trieda
+neexistovala alebo neimplementovala rozhranie `IHandleError`, framework to ohlási výnimkou hneď pri štarte. Kde nájdete log web servera, sa
 dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 
 ## Časté chyby
 
 - __Zapnuté detaily chýb na produkčnom serveri.__ Výpis súborov, riadkov a zásobníka volaní pomáha útočníkovi spoznať aplikáciu. Pred nasadením
-  nastavte `SHOW_EXCEPTION_DETAILS` na `false`.
+  nastavte v `App\Configuration::framework()` parameter `showExceptionDetails: false`. Šablóna aplikácie ho má nastavený na `true`.
 - __Prázdny blok `catch`.__ Zachytená a ignorovaná výnimka skryje chybu. Výnimku buď skutočne ošetrite, alebo ju vyhoďte znova.
 - __Zachytávanie všetkého.__ Blok `try`/`catch` okolo celej akcie, ktorý pri akejkoľvek chybe zobrazí „Niečo sa pokazilo“, vám zoberie všetky
   informácie potrebné na opravu. Framework to robí lepšie.
@@ -267,14 +296,16 @@ dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 - Framework zachytí každú nezachytenú výnimku, zabalí ju do `HttpException` (štandardne s kódom 500) a zobrazí chybovú stránku alebo JSON.
 - Chybu spôsobenú používateľom ohláste príkazom `throw new HttpException(kód, 'správa')` so správnym stavovým kódom (404, 403, 405...).
 - Výnimku zachytávajte sami len vtedy, ak na ňu viete rozumne zareagovať. Ostatné nechajte frameworku.
-- Detaily chýb zapína a vypína konštanta `SHOW_EXCEPTION_DETAILS`, vzhľad chybovej stránky určuje pohľad `App/Views/_Error/error.view.php`.
+- Framework sám vracia chyby 401, 403 (aj pri chýbajúcom CSRF tokene), 404, 413 a 500.
+- Detaily chýb zapína a vypína parameter `showExceptionDetails` v `App\Configuration::framework()` (na serveri vždy `false`), vzhľad chybovej
+  stránky určuje pohľad `App/Views/_Error/error.view.php`.
 
 ## Otázky a úlohy na precvičenie
 
 1. Zadajte do prehliadača adresu s neexistujúcim kontrolérom a potom s neexistujúcou akciou. Aký stavový kód vráti server? Overte ho
    v záložke _Network_ vývojárskych nástrojov.
 2. Upravte akciu, ktorá zobrazuje detail príspevku, tak, aby pri neexistujúcom `id` vrátila chybu 404 s textom „Príspevok neexistuje“.
-3. Vypnite v konfigurácii `SHOW_EXCEPTION_DETAILS` a porovnajte, čo uvidí používateľ pri chybe 404 a pri chybe 500.
+3. Nastavte v konfigurácii `showExceptionDetails: false` a porovnajte, čo uvidí používateľ pri chybe 404 a pri chybe 500.
 4. Upravte pohľad `App/Views/_Error/error.view.php` tak, aby chybová stránka používala rozloženie a štýly vašej aplikácie a obsahovala odkaz na
    úvodnú stránku.
 5. Pošlite žiadosť na neexistujúcu akciu s hlavičkou `Accept: application/json` (napr. pomocou `curl -H "Accept: application/json" ...`).

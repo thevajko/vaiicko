@@ -15,35 +15,55 @@ Dozviete sa:
 
 Súbor `docker/docker-compose.yml` definuje tri __služby__ (angl. _services_): `web` (Apache s PHP), `db` (MariaDB) a `adminer`. Pre každú službu
 _Docker Compose_ vytvorí jeden kontajner a všetky kontajnery pripojí do spoločnej virtuálnej siete. V tejto sieti sa kontajnery navzájom nájdu
-__podľa názvu služby__. Preto je v súbore `App/Configuration.php` ako adresa databázového servera uvedené `db`, a nie `localhost`:
+__podľa názvu služby__. Preto je v súbore `.env` ako adresa databázového servera uvedené `db`, a nie `localhost`:
 
-```php
-public const DB_HOST = 'db';  // Hostname for the database service (defined in docker/docker-compose.yml)
+```ini
+# Database server hostname: "db" is the database service in docker/docker-compose.yml, use e.g. "localhost" without Docker
+DB_HOST=db
 ```
 
 Z pohľadu PHP kódu bežiaceho v kontajneri `web` by `localhost` znamenal samotný kontajner `web`, v ktorom žiadna databáza nebeží. Rovnako sa
 _Adminer_ pripája na server `db`.
 
-Prihlasovacie údaje k databáze nie sú zapísané priamo v `docker-compose.yml`, ale v súbore `docker/.env`. _Docker Compose_ tento súbor načíta
-automaticky a hodnoty dosadí za zápisy v tvare `${MARIADB_DATABASE}`:
+## Heslá a súbor `.env`
+
+Prihlasovacie údaje k databáze nie sú zapísané v zdrojovom kóde ani v `docker-compose.yml`, ale v súbore `.env` v __koreňovom adresári projektu__.
+V repozitári je len jeho šablóna `.env.example`. Skutočný súbor `.env` si vytvoríte jej skopírovaním (`cp .env.example .env`, pozri kapitolu
+[Inštalácia](01-Inštalácia.md#prvé-spustenie)). Súbor `.env` je uvedený v `.gitignore`, a preto sa do gitu nikdy nedostane:
 
 ```ini
-# Name of the docker stack
-COMPOSE_PROJECT_NAME=vaiicko_fw_v3
-
-MARIADB_ROOT_PASSWORD=dtb456
+DB_HOST=db
 MARIADB_DATABASE=vaiicko_db
 MARIADB_USER=vaiicko_user
 MARIADB_PASSWORD=dtb456
+MARIADB_ROOT_PASSWORD=dtb456
 ```
 
-Pri prvom spustení databázový kontajner podľa týchto premenných vytvorí databázu `vaiicko_db` a používateľa `vaiicko_user`, ktorý k nej má
-prístup. Rovnaké údaje sú uvedené v konštantách `DB_NAME`, `DB_USER` a `DB_PASS` v súbore `App/Configuration.php`. Premenná `COMPOSE_PROJECT_NAME`
-určuje názov celej skupiny kontajnerov (zobrazí sa napr. v aplikácii _Docker Desktop_) a je súčasťou názvov kontajnerov.
+Ten istý súbor používajú dve strany:
 
-> __Pozor!__ Ak zmeníte údaje v súbore `.env`, musíte ich zmeniť aj v súbore `App/Configuration.php`. Navyše sa nové údaje prejavia až pri
-> __vytvorení novej databázy__ (pozri časť [Ako skripty spustiť znova](#ako-skripty-spustiť-znova)), pretože databázový kontajner ich používa len pri
-> prvej inicializácii.
+- __databázový kontajner__ – služba `db` v `docker-compose.yml` si ho načíta pomocou kľúča `env_file: ../.env` (cesta je relatívna k adresáru
+  `docker`). Pri prvom spustení databázový kontajner podľa premenných `MARIADB_*` vytvorí databázu `vaiicko_db` a používateľa `vaiicko_user`,
+  ktorý k nej má prístup.
+- __PHP aplikácia__ – vstupný skript `public/index.php` načíta súbor `.env` triedou `Framework\Support\Env` (`Env::load()`). Pripojenie
+  k databáze potom použije premenné `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` a `MARIADB_PASSWORD`. Údaje sú tak uvedené na jedinom mieste a
+  nemôže sa stať, že by sa databáza a aplikácia „nezhodli“ na hesle.
+
+Ak premenná chýba, aplikácia skončí chybou s návodom, napr. _Environment variable MARIADB_DATABASE is not set. Copy the file .env.example to .env
+in the project root and set the value there._ Premenné, ktoré nastaví samotné prostredie (napr. web server), majú prednosť pred hodnotami zo súboru.
+Hodnotu ľubovoľnej premennej si v aplikácii prečítate metódou `Env::get('KLUC', 'predvolená hodnota')`, povinnú premennú metódou
+`Env::require('KLUC')`.
+
+Prečo heslá nepatria do kódu? Kód aj s celou históriou je uložený v gite a často aj vo verejnom repozitári. Heslo, ktoré sa raz dostalo do gitu,
+treba považovať za prezradené. Pravidlo preto znie: __heslá nikdy nepíšte do kódu ani necommitujte do gitu__ a na verejnom serveri vždy použite
+iné heslá ako tie zo šablóny `.env.example`. Súbor `.env` nie je dostupný ani z prehliadača, pretože verejný je len adresár `public`.
+
+Názov celej skupiny kontajnerov (zobrazí sa napr. v aplikácii _Docker Desktop_ a je súčasťou názvov kontajnerov) určuje kľúč `name:` na začiatku
+súboru `docker-compose.yml` (`vaiicko_fw_v3`).
+
+> __Pozor!__ Databázový kontajner používa údaje zo súboru `.env` len pri __prvej inicializácii__ databázy. Ak neskôr zmeníte heslo alebo názov
+> databázy v `.env`, existujúca databáza sa nezmení a aplikácia sa k nej s novým heslom nepripojí. Databázu musíte vytvoriť znova príkazom
+> `docker compose down -v` a potom `docker compose up -d` (tým prídete o všetky dáta, pozri časť
+> [Ako skripty spustiť znova](#ako-skripty-spustiť-znova)), alebo heslo zmeniť aj priamo v databáze.
 
 ## Spustenie a zastavenie
 
@@ -56,6 +76,7 @@ alebo v aplikácii _Docker Desktop_).
 | `docker compose stop` | Zastaví kontajnery. Dáta v databáze zostanú zachované. |
 | `docker compose start` | Opäť spustí zastavené kontajnery. |
 | `docker compose down` | Zastaví a __zmaže__ kontajnery. Pri ďalšom `up` sa vytvorí __nová prázdna databáza__. |
+| `docker compose down -v` | Ako `down`, navyše zmaže aj zväzky (_volumes_) s dátami databázy. Použite ho napr. po zmene hesla v `.env`. |
 | `docker compose logs web` | Zobrazí výpis (log) web servera, užitočné pri hľadaní chýb. |
 | `docker compose ps` | Zobrazí kontajnery projektu a ich stav (či bežia). |
 | `docker compose exec web bash` | Otvorí príkazový riadok vo vnútri kontajnera `web` (ukončíte ho príkazom `exit`). |
@@ -78,7 +99,7 @@ príkazom `down` o ne neprídete.
 
 Pri prvom spustení (vytvorení) databázového kontajnera sa automaticky vykonajú všetky skripty s príponou `.sql` z adresára `docker/sql`, a to
 v abecednom poradí. Preto je vhodné ich pomenovať s číselnou predponou, napr. `01-schema.sql` (vytvorenie tabuliek) a `02-data.sql` (testovacie dáta).
-Skripty sa vykonávajú v databáze uvedenej v súbore `docker/.env` (štandardne `vaiicko_db`).
+Skripty sa vykonávajú v databáze uvedenej v súbore `.env` v premennej `MARIADB_DATABASE` (štandardne `vaiicko_db`).
 
 Ako to funguje? V súbore `docker-compose.yml` je adresár `docker/sql` pripojený do databázového kontajnera ako adresár
 `/docker-entrypoint-initdb.d`:
@@ -141,7 +162,8 @@ modelu `Post`). Pravidlá pomenovania nájdete v kapitole [Štruktúra projektu 
 
 Skripty sa spúšťajú __len pri vytvorení__ databázového kontajnera. Ak skript zmeníte, existujúca databáza sa nezmení. Máte dve možnosti:
 
-* zmazať kontajnery príkazom `docker compose down` a znova ich vytvoriť príkazom `docker compose up -d` (databáza sa vytvorí znova a skripty sa vykonajú),
+* zmazať kontajnery príkazom `docker compose down -v` a znova ich vytvoriť príkazom `docker compose up -d` (databáza sa vytvorí znova a skripty sa
+  vykonajú),
 * zmenu vykonať ručne, napr. v aplikácii _Adminer_ (a nezabudnúť ju zapísať aj do skriptu).
 
 > __Pozor!__ Ak skript obsahuje chybu, databázový kontajner sa nemusí spustiť. Príčinu nájdete vo výpise `docker compose logs db`.
@@ -157,9 +179,11 @@ Webová aplikácia _Adminer_ je dostupná na adrese [http://localhost:8080/](htt
 |---|---|
 | Systém | MySQL / MariaDB |
 | Server | `db` |
-| Používateľ | `vaiicko_user` |
-| Heslo | `dtb456` |
-| Databáza | `vaiicko_db` |
+| Používateľ | `vaiicko_user` (premenná `MARIADB_USER` v `.env`) |
+| Heslo | `dtb456` (premenná `MARIADB_PASSWORD` v `.env`) |
+| Databáza | `vaiicko_db` (premenná `MARIADB_DATABASE` v `.env`) |
+
+V tabuľke sú hodnoty zo šablóny `.env.example`. Ak ste ich vo svojom súbore `.env` zmenili, použite tie svoje.
 
 V _Admineri_ môžete vytvárať a meniť tabuľky, prezerať a upravovať dáta a spúšťať SQL príkazy. Cez voľbu __Export__ si môžete aktuálnu štruktúru
 a dáta databázy uložiť do SQL súboru a ten potom umiestniť do adresára `docker/sql`.
@@ -179,6 +203,12 @@ _Dockera_, napr. databázovým nástrojom vo vývojovom prostredí _PhpStorm_ (_
 * __Zmeny v PHP súboroch sa neprejavujú__ – adresár projektu je do kontajnera pripojený priamo, zmeny sa prejavia okamžite. Skontrolujte, či máte
   súbor uložený a či upravujete súbor v správnom adresári.
 * __Chyba „Connection failed“__ – databázový kontajner nebeží alebo sa ešte len inicializuje (pri prvom spustení to môže trvať niekoľko sekúnd).
+  Ak hlásenie obsahuje _Access denied_, heslo v `.env` sa nezhoduje s heslom v databáze – pravdepodobne ste ho zmenili až po vytvorení databázy
+  (pozri časť [Heslá a súbor `.env`](#heslá-a-súbor-env)).
+* __`docker compose up` skončí chybou, že súbor `../.env` neexistuje__ – v koreňovom adresári projektu chýba súbor `.env`. Vytvorte ho príkazom
+  `cp .env.example .env`.
+* __Chyba _Environment variable … is not set___ – aplikácia nenašla súbor `.env` (musí byť v koreňovom adresári projektu, nie v adresári `docker`)
+  alebo v ňom chýba uvedená premenná.
 * __Beží mi projekt z cvičenia a nespustí sa semestrálna práca__ – oba projekty používajú rovnaké porty (80, 3306, 8080). Na jednom počítači
   môže naraz bežať len jeden z nich. Pred spustením druhého projektu prvý zastavte príkazom `docker compose stop` v jeho adresári `docker`.
 * __Tabuľka v databáze chýba, hoci je v skripte__ – databáza bola vytvorená skôr, ako ste skript pridali alebo upravili. Skripty sa vykonajú len
@@ -187,22 +217,28 @@ _Dockera_, napr. databázovým nástrojom vo vývojovom prostredí _PhpStorm_ (_
 
 ## Vlastný web server (XAMPP a pod.)
 
-Ak nepoužívate _Docker_, musíte databázu vytvoriť ručne (napr. v aplikácii phpMyAdmin), spustiť v nej vaše SQL skripty a v súbore `App/Configuration.php`
-nastaviť prihlasovacie údaje k vášmu databázovému serveru, napr.:
+Ak nepoužívate _Docker_, musíte databázu vytvoriť ručne (napr. v aplikácii phpMyAdmin) a spustiť v nej vaše SQL skripty. Aj v tomto prípade
+vytvorte v koreňovom adresári projektu súbor `.env` (skopírovaním `.env.example`) a nastavte v ňom prihlasovacie údaje k vášmu databázovému
+serveru, napr.:
 
-```php
-public const DB_HOST = 'localhost';
-public const DB_NAME = 'vaiicko_db';
-public const DB_USER = 'root';
-public const DB_PASS = '';
+```ini
+DB_HOST=localhost
+MARIADB_DATABASE=vaiicko_db
+MARIADB_USER=root
+MARIADB_PASSWORD=
 ```
+
+Aplikácia si súbor `.env` načíta sama (v `public/index.php`), preto funguje aj bez _Dockera_. Premenná `MARIADB_ROOT_PASSWORD` sa používa len
+pri vytváraní databázového kontajnera, bez _Dockera_ ju nepotrebujete.
 
 V tomto prípade beží databázový server priamo na vašom počítači, preto je jeho adresa `localhost`.
 
 ## Zhrnutie
 
 - Konfigurácia vytvorí tri kontajnery (`web`, `db`, `adminer`), ktoré sa v spoločnej sieti nájdu podľa názvu služby – preto je adresa databázy `db`.
-- Prihlasovacie údaje k databáze sú v súbore `docker/.env` a musia sa zhodovať s konštantami v `App/Configuration.php`.
+- Prihlasovacie údaje k databáze sú v súbore `.env` v koreňovom adresári projektu (vytvoríte ho zo šablóny `.env.example`). Čítajú ho databázový
+  kontajner (`env_file`) aj aplikácia (`Env::load()`). Súbor `.env` nikdy necommitujte.
+- Údaje z `.env` sa použijú len pri vytvorení databázy. Po zmene hesla treba databázu vytvoriť znova (`docker compose down -v`).
 - `stop`/`start` dáta v databáze zachovajú, `down` ich zmaže.
 - Štruktúru a testovacie dáta databázy udržiavajte v SQL skriptoch v adresári `docker/sql`. Vykonajú sa len pri vytvorení databázového kontajnera.
 - _Adminer_ (`http://localhost:8080/`) slúži na prezeranie a úpravu databázy a na export jej obsahu do SQL skriptu.

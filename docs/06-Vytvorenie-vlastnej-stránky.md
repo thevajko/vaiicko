@@ -31,7 +31,9 @@ Prehľad všetkých konvencií nájdete v kapitole [Štruktúra projektu a konve
 
 Ak chcete pridať vlastnú stránku do svojho projektu, môžete vytvoriť novú akciu v rámci existujúceho kontroléra. Postup je nasledovný:
 
-1. Vytvorte novú metódu v triede kontroléra, napr. v súbore `App/Controllers/HomeController.php` vytvorte metódu `myPage()`.
+1. Vytvorte novú metódu v triede kontroléra, napr. v súbore `App/Controllers/HomeController.php` vytvorte metódu `myPage()`. Kontrolér
+   `HomeController` má metódu `authorize()` prepísanú tak, že vracia `true`, preto bude aj nová akcia dostupná všetkým, aj neprihláseným
+   používateľom.
 
 ```php
 public function myPage(Request $request): Response
@@ -79,7 +81,8 @@ používateľov `UserController`, objednávky `OrderController`. Akcie v ňom po
 
 1. Ak chcete použiť vlastný nový kontrolér, musíte ho najskôr vytvoriť. Všetky kontroléry sa musia nachádzať v adresári `App/Controllers/` a v mennom priestore
    `App\Controllers`. Nazvite ho napr. `MyFirstController` (súbor `App/Controllers/MyFirstController.php`). Nezabudnite, že všetky kontroléry musia byť
-   potomkom triedy `Framework\Core\BaseController` a musia implementovať akciu `index()`.
+   potomkom triedy `Framework\Core\BaseController` a musia implementovať akciu `index()`. Ak má byť stránka dostupná aj neprihláseným
+   používateľom, musí kontrolér prepísať aj metódu `authorize()` (pozri nižšie).
 
 2. V novom kontroléri vytvorte metódu `myPage()`. Celý kód triedy kontroléra môže vyzerať takto:
 
@@ -94,6 +97,11 @@ use Framework\Http\Responses\Response;
 
 class MyFirstController extends BaseController
 {
+    public function authorize(Request $request, string $action): bool
+    {
+        return true;
+    }
+
     public function index(Request $request): Response
     {
         return $this->html();
@@ -113,6 +121,8 @@ Prejdime si jednotlivé časti kódu:
 - Príkazy `use` – sprístupňujú triedy z iných menných priestorov pod krátkym názvom. Bez nich by ste museli písať napr.
   `\Framework\Http\Request`. Ak niektorý `use` chýba, PHP nahlási chybu, že trieda neexistuje.
 - `extends BaseController` – od predka kontrolér zdedí pomocné metódy `html()`, `redirect()`, `url()` a `json()` a tiež metódu `authorize()`.
+- `authorize()` – rozhoduje, kto smie akcie kontroléra spustiť. Zdedená metóda povoľuje akcie __len prihláseným používateľom__. Keďže naša
+  stránka má byť verejná, metódu prepíšeme tak, aby vždy vrátila `true`.
 - `index()` – predok ju deklaruje ako abstraktnú, takže ju musí mať každý kontrolér. Je to akcia, ktorá sa spustí, ak v URL adrese chýba
   parameter `a`.
 
@@ -128,8 +138,19 @@ Prejdime si jednotlivé časti kódu:
 > vráti. Ak kontrolér niečo vypíše, framework zobrazí chybu „It is not allowed to send any output (e.g. echo) from the controller.“ Ako hľadať chyby
 > bez výpisov z kontroléra, sa dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 
-> __Poznámka:__ Predok `BaseController` štandardne povoľuje spustenie všetkých akcií všetkým používateľom. Ak majú byť niektoré akcie dostupné len
-> prihláseným používateľom, prekryte v kontroléri metódu `authorize()` (pozri [Autentifikácia](25-Autentifikácia.md)).
+> __Pozor!__ Predok `BaseController` štandardne povoľuje spustenie akcií __len prihláseným používateľom__. Ak v novom kontroléri metódu
+> `authorize()` neprepíšete, neprihlásený používateľ bude namiesto vašej stránky presmerovaný na prihlasovaciu stránku. Je to zámer – na
+> neverejnú stránku tak nezabudnete pridať kontrolu prihlásenia. Verejnú stránku musíte povoliť explicitne. Ak majú byť verejné len niektoré
+> akcie, môžete to v `authorize()` rozlíšiť podľa názvu akcie:
+>
+> ```php
+> public function authorize(Request $request, string $action): bool
+> {
+>     return $action === 'index' || $this->user->isLoggedIn();
+> }
+> ```
+>
+> Viac nájdete v kapitole [Autorizácia](26-Autorizácia.md).
 
 ## Čo sa deje pod kapotou
 
@@ -157,7 +178,8 @@ sequenceDiagram
 3. Smerovač overí, že trieda je potomkom `BaseController` a má __verejnú__ metódu s názvom akcie, ktorý sa zhoduje __presne, vrátane
    veľkých a malých písmen__. Súkromná (`private`), chránená (`protected`) ani statická metóda akciou byť nemôže, rovnako ako verejné metódy
    zdedené od predka `BaseController` (napr. `authorize()`) – výsledkom je opäť chyba 404.
-4. Framework zavolá `authorize()` a ak vráti `true`, spustí samotnú akciu.
+4. Framework zavolá `authorize()` a ak vráti `true`, spustí samotnú akciu. Ak vráti `false`, neprihláseného používateľa presmeruje na
+   prihlásenie a prihlásenému zobrazí chybu 403.
 5. Metóda `html()` zostaví názov pohľadu z __názvu kontroléra a akcie tak, ako sú zapísané v URL adrese__, a vytvorí odpoveď
    `ViewResponse`, ktorá pohľad vykoná a vloží do rozloženia.
 
@@ -170,6 +192,7 @@ sequenceDiagram
 | _500_ s hláškou o abstraktnej metóde | Kontrolér neimplementuje akciu `index()`. |
 | _500_ s hláškou `must be of type App\Controllers\Request` | V kontroléri chýba príkaz `use` pre triedu `Request` (podobne pre `Response`), PHP preto názov hľadá v mennom priestore kontroléra. |
 | _500_ s hláškou o návratovej hodnote | Akcia nevracia odpoveď, typicky chýba príkaz `return`. |
+| Presmerovanie na prihlasovaciu stránku | Kontrolér neprepisuje metódu `authorize()`, a preto je prístupný len prihláseným používateľom. |
 | _500_ „It is not allowed to send any output…“ | V kontroléri je `echo`, `var_dump` alebo prázdny riadok pred `<?php`. |
 
 Pozor na veľkosť písmen v názve akcie. Názvy metód v PHP síce __nerozlišujú__ veľké a malé písmená, framework však vyžaduje, aby sa názov
@@ -178,16 +201,14 @@ praktický: podľa názvu akcie sa hľadá aj súbor pohľadu a názvy súborov 
 by sa aj tak nenašiel. V odkazoch preto vždy píšte názov akcie presne tak, ako je zapísaný v kóde – najlepšie tak, že adresy nebudete písať
 ručne, ale necháte ich vygenerovať metódou `url()` (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
 
-> __Poznámka:__ Presnú zhodu názvu akcie vyžaduje framework od verzie 3.1.0. Staršie verzie akciu spustili a chyba sa prejavila až pri
-> hľadaní pohľadu (chyba 500).
-
-> __Tip:__ Ak máte v konfigurácii zapnutú voľbu `SHOW_EXCEPTION_DETAILS`, framework pod chybovou hláškou zobrazí aj podrobnosti – napríklad
+> __Tip:__ Ak máte v konfigurácii zapnuté nastavenie `showExceptionDetails`, framework pod chybovou hláškou zobrazí aj podrobnosti – napríklad
 > presnú cestu k súboru, ktorý sa nepodarilo nájsť. Čítajte ich pozorne, väčšinou z nich príčinu vyčítate okamžite.
 
 ## Zhrnutie
 
 - Stránku tvorí trojica: URL adresa (`?c=...&a=...`), akcia (verejná metóda kontroléra) a pohľad (`App/Views/<Kontrolér>/<akcia>.view.php`).
 - Kontrolér je trieda v mennom priestore `App\Controllers`, jeho názov končí na `Controller`, dedí od `BaseController` a musí mať akciu `index()`.
+- Bez prepísania metódy `authorize()` je kontrolér dostupný len prihláseným používateľom. Verejný kontrolér musí v `authorize()` vrátiť `true`.
 - Akcia je verejná metóda s parametrom `Request $request`, ktorá vracia `Response`, napr. `return $this->html();`.
 - Pohľad obsahuje len fragment HTML, celú stránku dotvorí rozloženie.
 - Pri názvoch súborov, tried a akcií záleží na veľkých a malých písmenách, aj keď vo Windows sa to nemusí prejaviť.
@@ -202,3 +223,5 @@ ručne, ale necháte ich vygenerovať metódou `url()` (pozri [Vytváranie URL a
 4. Premenujte súbor pohľadu tak, aby začínal veľkým písmenom (napr. `Detail.view.php`). Funguje stránka vo vašom prostredí? Ako by sa
    správala na serveri s OS Linux?
 5. Vysvetlite, prečo adresa `?c=product` funguje, ale `?c=PRODUCT` v _Docker_ kontajneri skončí chybou 404.
+6. Odstráňte z kontroléra `ProductController` metódu `authorize()` a otvorte jeho stránku ako neprihlásený používateľ. Čo sa stane? Upravte
+   `authorize()` tak, aby akcia `index` bola verejná a akcia `detail` len pre prihlásených.

@@ -145,9 +145,13 @@ Metódu `url()` používate aj v atribúte `action` formulára, ktorý sa odosie
 
 ```php
 <form method="post" action="<?= $link->url('post.save') ?>">
+    <?= $csrf->field() ?>
     ...
 </form>
 ```
+
+Každý formulár odosielaný metódou POST musí obsahovať CSRF token, ktorý vloží volanie `<?= $csrf->field() ?>`. Bez neho framework žiadosť
+odmietne s chybou 403. Viac v kapitolách [Spracovanie formulárov](20-Spracovanie-formulárov.md) a [Bezpečnosť](27-Bezpečnosť.md).
 
 Pri formulároch odosielaných metódou __GET__ (napr. vyhľadávanie) však pozor: prehliadač pri odoslaní __zahodí__ query string z atribútu
 `action` a nahradí ho hodnotami polí formulára. Parametre `c` a `a` by sa tak stratili a formulár by skončil na úvodnej stránke. Kontrolér

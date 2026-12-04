@@ -14,11 +14,18 @@ V tejto kapitole sa dozviete:
 
 ## Zapnutie výpisu SQL dopytov
 
-Framework Vaííčko dokáže pomocou nastavenia v konfigurácii zapnúť ladenie SQL dopytov. Stačí, ak v triede `App\Configuration` (súbor
-`App/Configuration.php`) nastavíte konštantu `SHOW_SQL_QUERY` na hodnotu `true`:
+Framework Vaííčko dokáže pomocou nastavenia v konfigurácii zapnúť ladenie SQL dopytov. Stačí, ak v metóde `framework()` triedy
+`App\Configuration` (súbor `App/Configuration.php`) nastavíte parameter `showSqlQuery` na hodnotu `true`:
 
 ```php
-    public const SHOW_SQL_QUERY = true;
+    public static function framework(): Config
+    {
+        return new Config(
+            // ...
+            showSqlQuery: true,
+            // ...
+        );
+    }
 ```
 
 Po tejto zmene framework pri každej akcii, kde sa nachádza nejaký SQL dopyt, na konci stránky (za celým vygenerovaným HTML) zobrazí všetky SQL
@@ -33,7 +40,7 @@ namiesto neho zobrazí odkaz, cez ktorý môžete pokračovať, aby vypísané S
 
 Každý SQL príkaz, ktorý framework (alebo vy cez `Connection::getInstance()->prepare()`) vykoná, prechádza cez triedu `Framework\DB\DebugStatement`.
 Tá po vykonaní príkazu zaznamená jeho text do zoznamu (logu) v triede `Connection`, a to aj vtedy, keď sa príkaz nepodaril. Po odoslaní
-odpovede prehliadaču trieda `App` skontroluje konštantu `SHOW_SQL_QUERY` a ak je zapnutá, celý zoznam vypíše – ale len za HTML stránku alebo
+odpovede prehliadaču trieda `App` skontroluje nastavenie `showSqlQuery` a ak je zapnuté, celý zoznam vypíše – ale len za HTML stránku alebo
 za stránku s odkazom pri presmerovaní. Iné odpovede (napr. JSON) nechá bez zmeny.
 
 Framework pracuje s PDO v režime emulovaných pripravených príkazov – hodnoty parametrov dosadzuje do textu dopytu samotné PDO. Vďaka tomu výpis
@@ -78,9 +85,9 @@ sequenceDiagram
     participant P as Prehliadač
     participant S as Aplikácia
     P->>S: POST ?c=post&a=save
-    alt SHOW_SQL_QUERY = false
+    alt showSqlQuery: false
         S-->>P: 302 + Location – prehliadač ihneď pokračuje
-    else SHOW_SQL_QUERY = true
+    else showSqlQuery: true
         S-->>P: odkaz „follow redirect“ + výpis dopytov
         P->>S: GET ?c=post&a=index (po kliknutí na odkaz)
     end
@@ -90,7 +97,7 @@ sequenceDiagram
 
 - __Neúspešný dopyt je vo výpise, ale chybu nevysvetlí.__ Dopyt, ktorý databáza odmietla (napr. syntaktická chyba, neexistujúci stĺpec), sa
   zaznamená tiež – je posledný v zozname, pod chybovou stránkou. Samotnú príčinu však nájdete v texte výnimky, ktorý začína _Query failed:_
-  a obsahuje chybovú hlášku databázy. Podrobnosti o výnimke sa zobrazia, ak je zapnutá konštanta `SHOW_EXCEPTION_DETAILS` (pozri
+  a obsahuje chybovú hlášku databázy. Podrobnosti o výnimke sa zobrazia, ak je zapnuté nastavenie `showExceptionDetails` (pozri
   [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)).
 - __Pri JSON odpovediach sa výpis nezobrazí.__ Zoznam dopytov sa pripája len k HTML stránkam a presmerovaniam. Odpovede vo formáte JSON
   (Web API, AJAX volania) zostanú platným JSON-om, ale dopyty vykonané pri ich spracovaní vo výpise neuvidíte. Pri ladení API si preto pomôžte
@@ -118,7 +125,7 @@ sequenceDiagram
 
 ## Zhrnutie
 
-- Výpis vykonaných SQL dopytov zapnete konštantou `SHOW_SQL_QUERY = true` v `App/Configuration.php`.
+- Výpis vykonaných SQL dopytov zapnete nastavením `showSqlQuery: true` v metóde `framework()` v súbore `App/Configuration.php`.
 - Výpis obsahuje skutočné dopyty s dosadenými hodnotami parametrov, ktoré môžete spustiť aj v _Admineri_.
 - Pri zapnutom ladení sa presmerovanie nevykoná automaticky, ale cez odkaz _follow redirect_.
 - Zaznamenajú sa aj neúspešné dopyty; výpis sa pripája len k HTML stránkam a presmerovaniam, JSON odpovede nemení. Pred odovzdaním ladenie vypnite.

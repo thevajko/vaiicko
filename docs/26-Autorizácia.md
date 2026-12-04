@@ -20,15 +20,23 @@ Skôr než sa pustíte do kódu, osvojte si tri zásady, ktoré platia v každom
 1. __Kontrola na serveri.__ Používateľ má plnú kontrolu nad svojím prehliadačom. Môže zadať ľubovoľnú URL adresu, upraviť HTML formulár vo
    vývojárskych nástrojoch alebo poslať žiadosť úplne bez prehliadača (napr. nástrojom `curl`). O prístupe preto musí vždy rozhodnúť server.
 2. __Predvolene zakázať__ (angl. _deny by default_). Je bezpečnejšie vymenovať, čo je povolené, a všetko ostatné zakázať, ako naopak. Ak na
-   niečo zabudnete, aplikácia bude „príliš prísna“ (čo hneď spozorujete), a nie „príliš benevolentná“ (čo spozoruje až útočník).
+   niečo zabudnete, aplikácia bude „príliš prísna“ (čo hneď spozorujete), a nie „príliš benevolentná“ (čo spozoruje až útočník). Podľa tejto
+   zásady sa správa aj samotný framework – pozri [Predvolene len pre prihlásených](#predvolene-len-pre-prihlásených).
 3. __Najmenšie oprávnenia__ (angl. _least privilege_). Každý používateľ má mať prístup len k tomu, čo nevyhnutne potrebuje.
 
 ## Ako framework volá metódu authorize()
 
 Metóda `authorize()` sa volá __pred každou akciou__ kontroléra. Framework najskôr podľa URL adresy zistí kontrolér a akciu, potom zavolá
 `authorize()` s objektom žiadosti a názvom akcie a až keď metóda vráti `true`, spustí samotnú akciu. Ak vráti `false`, akcia sa nevykoná
-a neprihlásený používateľ je presmerovaný na prihlasovaciu stránku (adresa z konštanty `Configuration::LOGIN_URL`), prihlásený dostane chybu
-_403 - Forbidden_.
+a výsledok závisí od toho, kto žiadosť poslal:
+
+- __neprihlásený používateľ__ je presmerovaný na prihlasovaciu stránku (adresa z parametra `loginUrl` v `Configuration::framework()`). Framework si
+  pritom zapamätá, kam chcel ísť, a po prihlásení ho tam vráti (pozri
+  [Návrat na pôvodnú stránku po prihlásení](25-Autentifikácia.md#návrat-na-pôvodnú-stránku-po-prihlásení)). Ak `loginUrl` nie je nastavená
+  (`null`), dostane chybu _403 - Forbidden_,
+- __neprihlásený používateľ pri požiadavke z JavaScriptu__ (`fetch()`, AJAX, požiadavka na JSON) dostane chybu _401 - Unauthorized_, pretože
+  presmerovanie by JavaScript potichu nasledoval a namiesto dát by dostal HTML prihlasovacej stránky so stavom 200,
+- __prihlásený používateľ__ dostane chybu _403 - Forbidden_.
 
 ```mermaid
 sequenceDiagram
@@ -42,18 +50,50 @@ sequenceDiagram
         C-->>A: Response
         A-->>P: 200 OK (formulár na úpravu)
     else vráti false a používateľ nie je prihlásený
-        A-->>P: presmerovanie na LOGIN_URL
+        A-->>P: presmerovanie na loginUrl (fetch/AJAX: 401 Unauthorized)
     else vráti false a používateľ je prihlásený
         A-->>P: 403 Forbidden
     end
 ```
 
-Predvolená implementácia v triede `Framework\Core\BaseController` vracia vždy `true`, teda __každý kontrolér je bez ďalšej úpravy prístupný
-všetkým__. Ak chcete akcie obmedziť, metódu vo svojom kontroléri prekryte.
-
-> __Prečo dva rôzne výsledky?__ Neprihlásenému používateľovi framework nevie povedať, či by akciu smel vykonať – nevie totiž, kto to je. Preto ho
+> __Prečo rôzne výsledky?__ Neprihlásenému používateľovi framework nevie povedať, či by akciu smel vykonať – nevie totiž, kto to je. Preto ho
 > pošle prihlásiť sa. Prihlásený používateľ je už známy a ak akciu vykonať nesmie, prihlásenie mu nepomôže, a tak dostane chybu 403.
 > V terminológii HTTP to zodpovedá rozdielu medzi kódmi _401 Unauthorized_ (neviem, kto si) a _403 Forbidden_ (viem, kto si, ale nesmieš).
+> Prehliadaču framework namiesto kódu 401 posiela rovno presmerovanie na prihlásenie, lebo človek s chybovou stránkou nič neurobí. JavaScript
+> však kód 401 dostane, aby naň mohol reagovať sám (pozri [JavaScript a AJAX](29-JavaScript-a-AJAX.md)).
+
+## Predvolene len pre prihlásených
+
+Predvolená implementácia v triede `Framework\Core\BaseController` vracia `$this->user->isLoggedIn()`, teda __každý kontrolér je bez ďalšej
+úpravy prístupný len prihláseným používateľom__. Tomuto prístupu sa hovorí _secure by default_ (predvolene bezpečné).
+
+Prečo to tak je? Predstavte si opačný prístup, keď by bol každý kontrolér predvolene verejný. Stačí, aby ste pri novom kontroléri (napr.
+`UserController` na správu používateľov) zabudli doplniť metódu `authorize()`, a jeho akcie by mohol spustiť ktokoľvek z internetu. Takú chybu
+na prvý pohľad nevidno – aplikácia funguje, len je otvorená všetkým. Pri predvolenom zákaze je zabudnutie neškodné a hneď viditeľné: stránka
+vás presmeruje na prihlásenie a vy si uvedomíte, že ste prístup nedoriešili.
+
+Verejný kontrolér alebo verejné akcie preto musíte povoliť __explicitne__ prekrytím metódy `authorize()`:
+
+```php
+// celý kontrolér je verejný (takto to robia vzorové HomeController a AuthController)
+public function authorize(Request $request, string $action): bool
+{
+    return true;
+}
+```
+
+```php
+// akciu index vidí každý, ostatné len prihlásený používateľ
+public function authorize(Request $request, string $action): bool
+{
+    return $action === 'index' || $this->user->isLoggedIn();
+}
+```
+
+Ak má byť kontrolér prístupný všetkým prihláseným používateľom (napr. vzorový `AdminController`), metódu `authorize()` prekrývať nemusíte.
+
+> __Pozor!__ Ak vytvoríte nový kontrolér, ktorý má byť verejný (napr. stránka s kontaktmi alebo zoznam produktov), a zabudnete v ňom prekryť
+> metódu `authorize()`, neprihlásený návštevník bude presmerovaný na prihlasovaciu stránku. Nie je to chyba frameworku – stačí prístup povoliť.
 
 ## Autorizácia podľa vlastníka záznamu
 
@@ -186,8 +226,9 @@ Ak sa rovnaká podmienka opakuje v kontroléri aj vo viacerých pohľadoch, opla
 
 ## Časté chyby
 
-- __Chýbajúca metóda `authorize()`.__ Kontrolér bez nej je prístupný komukoľvek, pretože predok `BaseController` povoľuje všetko. Pri každom
-  novom kontroléri sa zamyslite, kto smie jeho akcie spúšťať.
+- __Chýbajúca metóda `authorize()` vo verejnom kontroléri.__ Kontrolér bez nej je prístupný len prihláseným, takže neprihlásený návštevník
+  je presmerovaný na prihlásenie. Ak má byť kontrolér (alebo jeho časť) verejný, prístup povoľte explicitne. Pri každom novom kontroléri sa
+  zamyslite, kto smie jeho akcie spúšťať – samotné prihlásenie často nestačí (roly, vlastník záznamu).
 - __Kontrola len prihlásenia, nie vlastníka.__ Prihlásený používateľ zmení `id` v URL adrese a upraví alebo zmaže cudzí záznam.
 - __Zabudnutá akcia `save` alebo `delete`.__ Autorizuje sa len akcia `edit` (formulár), ale akcia `save`, na ktorú formulár odosiela dáta, nie.
   Útočník formulár vôbec nepotrebuje – žiadosť na `save` pošle priamo.
@@ -199,16 +240,20 @@ Ak sa rovnaká podmienka opakuje v kontroléri aj vo viacerých pohľadoch, opla
 ## Zhrnutie
 
 - Autorizácia rozhoduje, čo smie prihlásený (alebo anonymný) používateľ urobiť.
-- Framework volá `authorize($request, $action)` pred každou akciou. Pri `false` neprihláseného presmeruje na prihlásenie, prihlásenému vráti 403.
-- Predvolene `BaseController` povoľuje všetko – obmedzenia musíte doplniť sami a ostatné akcie zakázať prípadom `default`.
+- Framework volá `authorize($request, $action)` pred každou akciou. Pri `false` neprihláseného presmeruje na prihlásenie (požiadavke z JavaScriptu
+  vráti 401), prihlásenému vráti 403.
+- Predvolene `BaseController` povoľuje akcie len prihláseným (_secure by default_) – verejné kontroléry a akcie musíte povoliť explicitne
+  a v prekrytej metóde ostatné akcie zakázať prípadom `default`.
 - Pri úprave a mazaní kontrolujte aj vlastníka záznamu, nielen prihlásenie.
 - Skrývanie tlačidiel v pohľade je len pre pohodlie, ochranu zabezpečuje kontrolér.
 
 ## Otázky a úlohy na precvičenie
 
-1. Aký je rozdiel medzi chybou _401_ a _403_? Kedy framework používateľa presmeruje a kedy vráti chybu 403?
+1. Aký je rozdiel medzi chybou _401_ a _403_? Kedy framework používateľa presmeruje, kedy vráti chybu 401 a kedy 403?
 2. Pridajte do kontroléra `PostController` metódu `authorize()` podľa príkladu s vlastníkom záznamu. Prihláste sa ako dvaja rôzni používatelia
    a overte, že druhý nemôže upraviť príspevok prvého ani po ručnej zmene `id` v URL adrese.
 3. Rozšírte autorizáciu tak, aby administrátor smel upravovať a mazať všetky príspevky.
 4. Presuňte pravidlo „kto smie upraviť príspevok“ do metódy modelu `Post` a použite ju v kontroléri aj v pohľade.
 5. Čo sa stane, ak do kontroléra pridáte novú akciu `export` a metóda `authorize()` neobsahuje prípad `default`? A čo ak ho obsahuje?
+6. Vytvorte nový kontrolér `ProductController` bez metódy `authorize()` a otvorte ho bez prihlásenia. Čo sa stane a prečo? Upravte ho tak, aby
+   zoznam produktov videl každý.

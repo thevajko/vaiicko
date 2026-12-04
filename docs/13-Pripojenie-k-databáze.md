@@ -8,7 +8,8 @@ V tejto kapitole sa dozviete:
 
 - ako spolu komunikujú PHP aplikácia a databázový server,
 - čo je rozšírenie PDO a prečo ho framework používa,
-- kde sa vo Vaííčku nastavujú prihlasovacie údaje k databáze a prečo sa server volá `db`,
+- kde sa vo Vaííčku nastavujú prihlasovacie údaje k databáze (súbor `.env`) a prečo sa server volá `db`,
+- prečo heslá nepatria do zdrojového kódu ani do gitu,
 - kedy a ako sa framework k databáze pripojí,
 - ako riešiť najčastejšie chyby pri pripájaní.
 
@@ -47,40 +48,72 @@ Tento kód však vo Vaííčku písať nemusíte – presne toto za vás robí t
 ## Konfigurácia pripojenia vo Vaííčku
 
 Framework v súčasnosti podporuje spoluprácu s databázovým serverom MariaDB (MySQL). Pokiaľ by ste chceli komunikovať s iným DB serverom, bolo by
-potrebné vykonať zmeny v triedach `Framework\DB\Connection` a `Framework\Core\Model` (prípadne si vytvoriť vlastné). Na pripojenie k DB serveru sú
-potrebné prihlasovacie údaje, ktoré je možné nájsť v triede `App\Configuration` (súbor `App/Configuration.php`):
+potrebné vykonať zmeny v triedach `Framework\DB\Connection` a `Framework\Core\Model` (prípadne si vytvoriť vlastné).
 
-```php
-    /**
-     * Database connection settings.
-     */
-    public const DB_HOST = 'db';  // Hostname for the database service (defined in docker/docker-compose.yml)
-    public const DB_NAME = 'vaiicko_db'; // Database name (defined in docker/.env)
-    public const DB_USER = 'vaiicko_user'; // Username for database access (defined in docker/.env)
-    public const DB_PASS = 'dtb456'; // Password for database access (defined in docker/.env)
+Prihlasovacie údaje k DB serveru nie sú v zdrojovom kóde aplikácie, ale v súbore `.env` v koreňovom adresári projektu. Súbor obsahuje
+tzv. __premenné prostredia__ (angl. _environment variables_) v tvare `NÁZOV=hodnota`. V repozitári frameworku nájdete len jeho šablónu
+`.env.example`. Hneď po naklonovaní projektu si z nej preto vytvorte vlastný súbor `.env` (vo Windows príkazom `copy .env.example .env`):
+
+```bash
+cp .env.example .env
 ```
 
-Ak používate _Docker_, ktorý je súčasťou inštalácie frameworku, tieto hodnoty nie je potrebné meniť, pretože DB server sa spustí ako jedna zo
-služieb. Ak sa pozriete do súboru `docker/.env`, nájdete v ňom presne rovnaké parametre, ktoré sa použijú pri prvom štarte databázového servera
-na vytvorenie databázy a používateľa:
+Obsah súboru `.env` vyzerá takto:
 
-```ini
-MARIADB_ROOT_PASSWORD=dtb456
+```dotenv
+DB_HOST=db
 MARIADB_DATABASE=vaiicko_db
 MARIADB_USER=vaiicko_user
 MARIADB_PASSWORD=dtb456
+MARIADB_ROOT_PASSWORD=dtb456
 ```
 
-> __Pozor!__ Hodnoty v `App/Configuration.php` a v `docker/.env` musia byť zhodné. Ak zmeníte heslo len na jednom mieste, aplikácia sa
-> k databáze neprihlási. Pamätajte tiež, že hodnoty z `docker/.env` sa použijú iba pri __vytvorení__ databázového kontajnera – pri zmene je
-> potrebné kontajner zmazať a vytvoriť znova (pozri [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
+| Premenná | Význam |
+|---|---|
+| `DB_HOST` | Hostiteľ databázového servera. V Dockeri `db` (názov služby, pozri nižšie), bez Dockera zvyčajne `localhost`. Ak chýba, použije sa `localhost`. |
+| `MARIADB_DATABASE` | Názov databázy. |
+| `MARIADB_USER` | Meno používateľa, ktorým sa aplikácia prihlasuje. |
+| `MARIADB_PASSWORD` | Heslo tohto používateľa. |
+| `MARIADB_ROOT_PASSWORD` | Heslo správcu (`root`) databázového servera. Aplikácia ho nepoužíva, potrebuje ho len Docker pri vytvorení servera. |
+
+Ten istý súbor `.env` čítajú dvaja „čitatelia“:
+
+- __Docker__ – databázová služba `db` v súbore `docker/docker-compose.yml` ho načíta (`env_file: ../.env`) a pri __prvom__ štarte podľa
+  premenných `MARIADB_*` vytvorí databázu a používateľa s daným heslom.
+- __Aplikácia__ – súbor `public/index.php` ho načíta volaním `Env::load()` (trieda `Framework\Support\Env`) a trieda `Connection` si z neho
+  prečíta údaje na pripojenie. Vďaka tomu súbor funguje aj bez Dockera.
+
+Keďže obe strany čítajú ten istý súbor, údaje sa nemôžu „rozísť“. Ak súbor `.env` chýba, `docker compose up` skončí chybou, že súbor `../.env`
+neexistuje, a aplikácia pri prvom pokuse o prácu s databázou vyhodí výnimku _Environment variable MARIADB_DATABASE is not set. Copy the file
+.env.example to .env in the project root and set the value there._
+
+> __Pozor!__ Hodnoty z `.env` použije MariaDB len pri __vytvorení__ databázy (pri prvom štarte s prázdnym úložiskom dát). Ak neskôr zmeníte
+> heslo v `.env`, aplikácia sa bude prihlasovať novým heslom, no v databáze zostane staré. Je preto potrebné úložisko databázy zmazať príkazom
+> `docker compose down -v` (zmažú sa aj všetky dáta!) a kontajnery vytvoriť znova, alebo heslo zmeniť aj priamo v databáze (pozri
+> [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
+
+Premenné prostredia si môžete prečítať aj vo vlastnom kóde metódami triedy `Framework\Support\Env`: `Env::get('KLUC', 'predvolená')` vráti
+hodnotu alebo predvolenú hodnotu (prípadne `null`) a `Env::require('KLUC')` vyhodí výnimku, ak premenná nie je nastavená. Premenné nastavené
+priamo prostredím (napr. web serverom alebo Dockerom) majú prednosť pred hodnotami zo súboru `.env`.
+
+### Prečo heslá nepatria do kódu ani do gitu
+
+Zdrojový kód aplikácie sa ukladá do repozitára (git) a často sa zverejňuje, napr. na GitHube. Heslo zapísané priamo v kóde (napr. v súbore
+`App/Configuration.php`) by tak videl každý, kto má prístup k repozitáru, a to aj vtedy, keby ste ho neskôr zmazali – v histórii repozitára
+zostane navždy. Preto platí:
+
+- Súbor `.env` je uvedený v súbore `.gitignore`, a preto sa do repozitára __necommituje__. Do repozitára patrí len šablóna `.env.example`
+  s ukážkovými hodnotami.
+- Každé prostredie (váš počítač, školský server, produkčný server) má vlastný súbor `.env` s vlastnými údajmi. Kód aplikácie je všade rovnaký.
+- Na verejnom serveri vždy použite iné, silné heslá, ako sú v `.env.example`.
+- Súbor `.env` nie je dostupný z webu, pretože web server sprístupňuje len adresár `public`.
 
 ### Prečo sa server volá `db` a nie `localhost`?
 
 Pri práci s _Dockerom_ beží web server (s PHP) aj databázový server každý vo vlastnom __kontajneri__. Každý kontajner je z pohľadu siete
 samostatný „počítač“. Keby PHP v kontajneri `web` hľadalo databázu na adrese `localhost`, hľadalo by ju vo vlastnom kontajneri, kde žiadna
 nebeží. Docker však kontajnerom v jednej konfigurácii vytvorí spoločnú sieť, v ktorej sa navzájom nájdu podľa __názvu služby__ zo súboru
-`docker/docker-compose.yml`. Databázová služba sa tam volá `db`, preto je `DB_HOST = 'db'`.
+`docker/docker-compose.yml`. Databázová služba sa tam volá `db`, preto je v súbore `.env` nastavené `DB_HOST=db`.
 
 ```yaml
 services:
@@ -88,6 +121,7 @@ services:
     # ... web server s PHP
   db:
     image: mariadb
+    env_file: ../.env
     ports:
       - "127.0.0.1:3306:3306"
 ```
@@ -96,8 +130,9 @@ Riadok `ports` navyše sprístupní port `3306` databázového servera aj na va�
 spusteného __mimo__ Dockera (napr. z databázového okna vo vašom vývojovom prostredí), použijete hostiteľa `localhost` (resp. `127.0.0.1`) a port
 `3306`. Aplikácia _Adminer_ naopak beží v kontajneri, a preto sa v nej ako server zadáva `db`.
 
-Ak nepoužívate _Docker_, ale vlastný web server (napr. XAMPP), databázový server zvyčajne beží na tom istom počítači a hostiteľ bude
-`localhost`. Postup je popísaný v kapitole [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+Ak nepoužívate _Docker_, ale vlastný web server (napr. XAMPP), databázový server zvyčajne beží na tom istom počítači. V súbore `.env` vtedy
+nastavte `DB_HOST=localhost` a do premenných `MARIADB_DATABASE`, `MARIADB_USER` a `MARIADB_PASSWORD` údaje k databáze, ktorú ste si na
+svojom serveri vytvorili. Postup je popísaný v kapitole [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
 
 ## Kedy sa framework pripojí
 
@@ -113,9 +148,10 @@ __Singleton__ – počas spracovania jednej HTTP žiadosti existuje najviac jedn
     {
         if (self::$instance == null) {
             $db = new PDO(
-                'mysql:dbname=' . Configuration::DB_NAME . ';host=' . Configuration::DB_HOST . ';charset=utf8mb4',
-                Configuration::DB_USER,
-                Configuration::DB_PASS
+                'mysql:dbname=' . Env::require('MARIADB_DATABASE') . ';host=' . Env::get('DB_HOST', 'localhost')
+                . ';charset=utf8mb4',
+                Env::require('MARIADB_USER'),
+                Env::require('MARIADB_PASSWORD')
             );
             $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             $db->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
@@ -170,31 +206,38 @@ Pôvodná výnimka `PDOException` (aj s kódom chyby) je dostupná cez metódu `
 | Hláška (skrátene) | Pravdepodobná príčina |
 |---|---|
 | `SQLSTATE[HY000] [2002] ...` | Databázový server nebeží, ešte sa inicializuje (prvé spustenie trvá niekoľko sekúnd), alebo je zle nastavený `DB_HOST`. |
-| `SQLSTATE[HY000] [1045] Access denied for user ...` | Nesprávne meno alebo heslo – hodnoty v `App/Configuration.php` a `docker/.env` sa nezhodujú. |
-| `SQLSTATE[HY000] [1049] Unknown database ...` | Databáza s názvom `DB_NAME` neexistuje (napr. ste zmenili `docker/.env` bez opätovného vytvorenia kontajnera). |
+| `SQLSTATE[HY000] [1045] Access denied for user ...` | Nesprávne meno alebo heslo – napr. ste zmenili heslo v `.env` až po vytvorení databázy. |
+| `SQLSTATE[HY000] [1049] Unknown database ...` | Databáza s názvom `MARIADB_DATABASE` neexistuje (napr. ste ho zmenili v `.env` bez opätovného vytvorenia databázy). |
+
+Ak niektorá z povinných premenných nie je nastavená (typicky chýba celý súbor `.env`), uvidíte výnimku _Environment variable ... is not set_
+s radou, ako chybu opraviť.
 
 Ďalšie typické omyly:
 
-- __`localhost` v Dockeri.__ Pri behu v Dockeri musí byť `DB_HOST = 'db'`. Naopak, pri vlastnom web serveri bez Dockera hostiteľ `db` neexistuje.
-- __Heslá v repozitári.__ Prihlasovacie údaje v `App/Configuration.php` sú pre lokálny vývoj v poriadku. Ak by ste aplikáciu nasadzovali na
-  verejný server, použite iné, silné heslo a dbajte na to, aby sa nedostalo do verejného repozitára.
+- __Chýbajúci súbor `.env`.__ Po naklonovaní projektu zabudnete vytvoriť súbor `.env` príkazom `cp .env.example .env`.
+- __`localhost` v Dockeri.__ Pri behu v Dockeri musí byť `DB_HOST=db`. Naopak, pri vlastnom web serveri bez Dockera hostiteľ `db` neexistuje.
+- __Heslá v repozitári.__ Prihlasovacie údaje nezapisujte do kódu (napr. do `App/Configuration.php`) a súbor `.env` nepridávajte do gitu.
+  Na verejnom serveri použite iné, silné heslo.
 - __Pripájanie „na vlastnú päsť“.__ Nevytvárajte v kontroléroch vlastné inštancie `PDO`. Používajte modely, a ak naozaj potrebujete priamy prístup,
   spojenie získajte cez `Connection::getInstance()`.
 
 ## Zhrnutie
 
 - Aplikácia je voči databázovému serveru klientom, na pripojenie potrebuje hostiteľa, názov databázy, meno a heslo.
-- Vaííčko používa rozšírenie PDO a údaje na pripojenie berie z konštánt `DB_*` v triede `App\Configuration`.
+- Vaííčko používa rozšírenie PDO a údaje na pripojenie berie z premenných `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` a
+  `MARIADB_PASSWORD` v súbore `.env`, ktorý vytvoríte zo šablóny `.env.example`.
+- Súbor `.env` s heslami sa necommituje do gitu, každé prostredie má vlastný.
 - V Dockeri sa databázový server volá `db` podľa názvu služby v `docker/docker-compose.yml`.
 - Framework sa pripojí automaticky pri prvej práci s databázou a spojenie zdieľa celá žiadosť (vzor Singleton).
 
 ## Otázky a úlohy na precvičenie
 
-1. Prečo nemôže byť v Dockeri v konštante `DB_HOST` hodnota `localhost`? Kedy by naopak `localhost` bol správny?
+1. Prečo nemôže byť v Dockeri v premennej `DB_HOST` hodnota `localhost`? Kedy by naopak `localhost` bol správny?
 2. Pripojte sa k databáze `vaiicko_db` z databázového nástroja vo vašom vývojovom prostredí (napr. PhpStorm alebo rozšírenie pre VS Code). Aký
    hostiteľ a port použijete?
-3. Zámerne zmeňte v `App/Configuration.php` heslo na nesprávne a otvorte stránku, ktorá pracuje s databázou. Akú chybu uvidíte? Potom heslo
-   vráťte späť.
+3. Zámerne zmeňte v súbore `.env` heslo `MARIADB_PASSWORD` na nesprávne a otvorte stránku, ktorá pracuje s databázou. Akú chybu uvidíte?
+   Prečo sa databáza neprihlási novým heslom? Potom heslo vráťte späť.
+6. Overte príkazom `git status`, že súbor `.env` nie je sledovaný gitom. Vysvetlite, prečo by heslá nemali byť v repozitári, ani keď je súkromný.
 4. Otvorí sa spojenie s databázou aj pri zobrazení stránky, ktorá s databázou vôbec nepracuje? Zdôvodnite odpoveď podľa kódu metódy
    `Connection::getInstance()`.
 5. Vysvetlite vlastnými slovami, čo je návrhový vzor Singleton a prečo je vhodný práve na správu databázového spojenia.

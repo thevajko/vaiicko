@@ -59,9 +59,6 @@ Hodnoty, ktoré takto doplnila databáza, framework hneď po vložení __načít
 > odmietne s chybou _Field '...' doesn't have a default value_ (kód 1364). Pri úprave existujúceho záznamu (`UPDATE`) sa naopak ukladajú všetky
 > stĺpce, takže hodnotu `null` uložíte ako `NULL`.
 
-> __Poznámka:__ Toto správanie platí od verzie frameworku 3.1.0. Staršie verzie vkladali všetky stĺpce vrátane `NULL`, a predvolené hodnoty
-> z databázy sa preto neuplatnili.
-
 ## Naplnenie modelu z formulára metódou setFromRequest()
 
 Ak sa názvy prvkov formulára zhodujú s názvami atribútov modelu, môžete namiesto volania jednotlivých _set_ metód použiť metódu `setFromRequest()`.
@@ -99,8 +96,8 @@ $post->setFromRequest($request, ['title', 'text']);
 
 Metóda `setFromRequest()` dodržiava tieto pravidlá:
 
-* Ak nie je uvedený zoznam povolených atribútov, vyhodí výnimku. Toto správanie určuje konfiguračná konštanta `MODEL_REQUIRE_FILLABLE` (štandardne
-  `true`). Ak ju nastavíte na `false`, bez zoznamu sa nastavia všetky atribúty, čo neodporúčame.
+* Ak nie je uvedený zoznam povolených atribútov, vyhodí výnimku. Toto správanie určuje nastavenie `modelRequireFillable` v metóde
+  `Configuration::framework()` (štandardne `true`). Ak ho nastavíte na `false`, bez zoznamu sa nastavia všetky atribúty, čo neodporúčame.
 * Nikdy nenastaví primárny kľúč. Pri úprave záznamu preto model najskôr načítajte metódou `getOne()` a až potom zavolajte `setFromRequest()`.
 * Nenastaví statické atribúty ani hodnoty, ktoré sú poľom (napr. parameter `title[]=...`).
 * Parametre, ktoré v žiadosti nie sú (napr. nezaškrtnuté zaškrtávacie pole), nezmení.
@@ -184,7 +181,19 @@ Viac o spôsobe ošetrovania chýb vo frameworku sa dozviete v článku [Ošetro
 ## Príklad: akcia na pridanie aj úpravu
 
 Často sa na pridanie aj úpravu používa jeden formulár a jedna akcia. Či ide o nový záznam, rozhodne skryté pole `id` vo formulári: pri novom
-príspevku je prázdne, pri úprave obsahuje identifikátor. Zjednodušená akcia (kompletnú verziu aj s validáciou a pohľadom nájdete v kapitole
+príspevku je prázdne, pri úprave obsahuje identifikátor. Formulár sa odosiela metódou POST, preto musí obsahovať aj CSRF token
+(`<?= $csrf->field() ?>`), inak framework žiadosť odmietne s chybou 403:
+
+```php
+<form method="post" action="<?= $link->url('post.save') ?>">
+    <?= $csrf->field() ?>
+    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
+    <textarea name="text"><?= e($post->getText()) ?></textarea>
+    <button type="submit">Uložiť</button>
+</form>
+```
+
+Zjednodušená akcia (kompletnú verziu aj s validáciou a pohľadom nájdete v kapitole
 [Spracovanie formulárov](20-Spracovanie-formulárov.md)):
 
 ```php

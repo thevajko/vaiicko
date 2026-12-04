@@ -210,7 +210,7 @@ V praxi chcete zobraziť aj stav, keď v databáze nie je žiadny záznam. Spojt
 ## Opakovane použiteľné časti pohľadov
 
 Ak sa rovnaká časť HTML kódu opakuje vo viacerých pohľadoch (napr. karta príspevku, stránkovanie, formulár), môžete ju presunúť do samostatného súboru
-a vložiť ho príkazom `require`. Vložený súbor má prístup ku všetkým premenným pohľadu, ktorý ho vložil (aj k `$link` a `$user`). Súbory, ktoré nie sú
+a vložiť ho príkazom `require`. Vložený súbor má prístup ku všetkým premenným pohľadu, ktorý ho vložil (aj k `$link`, `$user` a `$csrf`). Súbory, ktoré nie sú
 samostatnými pohľadmi, je vhodné pomenovať s podčiarnikom na začiatku, napr. `App/Views/Post/_card.php`:
 
 ```php

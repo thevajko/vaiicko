@@ -170,8 +170,8 @@ class Post extends Model
 Statické atribúty patria triede, nie jednotlivým inštanciám, a framework ich preto pri načítaní ani ukladaní dát nepovažuje za stĺpce.
 
 Ak v DB používate názvy stĺpcov v tvare `snake_case` (napr. `created_at`) a v modeloch `camelCase` (napr. `createdAt`), nemusíte mapovanie uvádzať pre
-každý stĺpec. Stačí v súbore `App/Configuration.php` nastaviť konštantu `DB_CONVENTIONS_CLASS` na `Framework\DB\SnakeConventions::class`.
-Porovnanie oboch konvencií:
+každý stĺpec. Stačí v metóde `framework()` v súbore `App/Configuration.php` nastaviť
+`dbConventionsClass: \Framework\DB\SnakeConventions::class` (alebo triedu importovať príkazom `use`). Porovnanie oboch konvencií:
 
 | | `DefaultConventions` (predvolená) | `SnakeConventions` |
 |---|---|---|
@@ -180,12 +180,12 @@ Porovnanie oboch konvencií:
 | primárny kľúč | `id` | `id` |
 | cudzí kľúč na model `User` | `userId` | `user_id` |
 
-> __Poznámka:__ Do verzie 3.0.7 vytvárala aj `SnakeConventions` z modelu `BlogPost` tabuľku `blogposts`. Od verzie 3.1.0 sa názov najskôr
-> prevedie na `snake_case` a až potom na množné číslo, takže vznikne `blog_posts`. Ak máte staršiu databázu s tabuľkou `blogposts`, nastavte
-> v modeli `$tableName`.
+> __Poznámka:__ `SnakeConventions` názov modelu najskôr prevedie na `snake_case` a až potom na množné číslo, takže z modelu `BlogPost` vznikne
+> tabuľka `blog_posts`. Ak sa vaša tabuľka volá inak (napr. `blogposts`), nastavte v modeli `$tableName`.
 
 Konvenciu si zvoľte na začiatku projektu a dodržiavajte ju vo všetkých tabuľkách. Ak by ste potrebovali úplne vlastné pravidlá, môžete si vytvoriť
-triedu implementujúcu rozhranie `Framework\DB\IDbConvention` a nastaviť ju v konštante `DB_CONVENTIONS_CLASS`.
+triedu implementujúcu rozhranie `Framework\DB\IDbConvention` a nastaviť ju v parametri `dbConventionsClass`. Ak trieda neexistuje alebo
+rozhranie neimplementuje, framework hneď pri štarte vyhodí výnimku `InvalidArgumentException` so zrozumiteľnou správou.
 
 ## Dátové typy
 
@@ -285,6 +285,10 @@ Všetky operácie s modelom by sa mali vykonávať v samostatnom kontroléri ur�
 kontrolér `PostController`, ktorý bude obsahovať všetku aplikačnú logiku spojenú s týmto modelom.
 
 > __Poznámka:__ Nezabudnite, že aplikačnú logiku by ste mali v architektúre MVC vždy riešiť vo vrstve kontrolérov!
+
+> __Pozor!__ Nový kontrolér je predvolene prístupný len prihláseným používateľom. Ak majú byť niektoré jeho akcie (napr. zoznam príspevkov)
+> dostupné aj bez prihlásenia, prepíšte v ňom metódu `authorize()`, napr. `return $action === 'index' || $this->user->isLoggedIn();`.
+> Pozri [Autorizácia](26-Autorizácia.md).
 
 Hranica medzi „prípravou dát“ a „aplikačnou logikou“ nie je vždy ostrá. Ako pomôcka poslúži otázka: _Týka sa metóda len údajov jedného záznamu?_
 Metóda `getShortText()`, ktorá skráti text príspevku na 100 znakov, alebo `getFullName()`, ktorá spojí meno a priezvisko, patria do modelu.

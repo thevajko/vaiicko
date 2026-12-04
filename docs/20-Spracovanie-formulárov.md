@@ -11,6 +11,7 @@ V tejto kapitole sa dozviete:
 - ako navrhnúť akcie kontroléra pre pridanie, úpravu a zmazanie záznamu,
 - prečo musíte údaje vždy kontrolovať na serveri, aj keď ich kontroluje už HTML formulár,
 - ako zobraziť chyby tak, aby používateľ neprišiel o zadané údaje,
+- prečo musí každý formulár odosielaný metódou POST obsahovať CSRF token,
 - na aké chyby si pri práci s formulármi dať pozor.
 
 ## Ako prehliadač odosiela formulár
@@ -30,12 +31,13 @@ POST /?c=post&a=save HTTP/1.1
 Host: localhost
 Content-Type: application/x-www-form-urlencoded
 
-id=&text=M%C3%B4j+prv%C3%BD+pr%C3%ADspevok
+_token=3f9c...e1&id=&text=M%C3%B4j+prv%C3%BD+pr%C3%ADspevok
 ```
 
 Všimnite si, že hodnoty sú zakódované (medzera je `+`, znaky s diakritikou sú zapísané ako `%C3%B4` a pod.). Dekódovanie za vás urobí PHP – do
 akcie sa už dostanú hotové reťazce. Zároveň si všimnite, že parametre `c` a `a` sú stále v URL adrese, aj keď sa formulár odosiela metódou POST.
-Smerovač frameworku ich preto nájde rovnako ako pri obyčajnom odkaze.
+Smerovač frameworku ich preto nájde rovnako ako pri obyčajnom odkaze. Parameter `_token` je CSRF token, ktorý do formulára vkladá framework
+(pozri [CSRF token vo formulári](#csrf-token-vo-formulári)).
 
 Metódu POST používajte vždy, keď odoslanie formulára __mení dáta__ (uloženie, úprava, zmazanie, prihlásenie). Dôvody sú tri: údaje (napr. heslo)
 sa nezobrazia v adresnom riadku ani v histórii prehliadača, žiadosť POST prehliadač nezopakuje bez upozornenia a podľa špecifikácie HTTP má byť
@@ -191,6 +193,7 @@ Pohľad `App/Views/Post/form.view.php`:
 /** @var \App\Models\Post $post */
 /** @var string[] $errors */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Csrf $csrf */
 ?>
 
 <h1><?= $post->getId() ? 'Úprava príspevku' : 'Nový príspevok' ?></h1>
@@ -204,6 +207,7 @@ Pohľad `App/Views/Post/form.view.php`:
 <?php endif ?>
 
 <form method="post" action="<?= $link->url('post.save') ?>">
+    <?= $csrf->field() ?>
     <input type="hidden" name="id" value="<?= $post->getId() ?>">
     <div class="mb-3">
         <label for="text" class="form-label">Text</label>
@@ -218,16 +222,41 @@ Pohľad `App/Views/Post/form.view.php`:
 > __Pozor!__ Hodnoty vo formulári (atribút `value` a obsah `<textarea>`) vždy vypisujte cez funkciu `e()`. Inak by napr. úvodzovky v texte
 > pokazili HTML kód formulára a otvorili cestu pre XSS útok.
 
+### CSRF token vo formulári
+
+Riadok `<?= $csrf->field() ?>` vloží do formulára skryté pole `<input type="hidden" name="_token" value="...">` s náhodným __CSRF tokenom__.
+Framework pri každej žiadosti _POST_ (aj _PUT_, _PATCH_ a _DELETE_) skontroluje, či token prišiel a či sa zhoduje s tokenom uloženým v session
+používateľa. Chráni to pred útokom _CSRF_ (_Cross-Site Request Forgery_): cudzia stránka môže prehliadač prihláseného používateľa prinútiť odoslať
+formulár do vašej aplikácie (napr. zmazať príspevok), ale nepozná jeho token. Podrobne je útok aj ochrana vysvetlená v článku
+[Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf).
+
+Pre vás z toho vyplývajú dve pravidlá:
+
+- __Každý formulár s `method="post"` musí obsahovať `<?= $csrf->field() ?>`.__ Premenná `$csrf` je dostupná vo všetkých pohľadoch aj layoutoch,
+  podobne ako `$link`. Ak token chýba alebo je neplatný, framework akciu vôbec nezavolá a vráti chybu __403 Forbidden__ s hlásením
+  „Invalid or missing CSRF token…“. Rovnakú chybu dostanete, ak bola stránka s formulárom otvorená príliš dlho a session medzitým vypršala –
+  stačí stránku obnoviť a formulár odoslať znova.
+- __Žiadosti _GET_ sa nekontrolujú.__ Akcia, ktorá mení dáta, preto musí prijímať len _POST_ (overenie `$request->isPost()`), inak ju ochrana
+  nepokryje.
+
+Ak posielate údaje z JavaScriptu funkciou `fetch()`, token sa posiela v hlavičke `X-CSRF-Token` (pozri [JavaScript a AJAX](29-JavaScript-a-AJAX.md#csrf-token)).
+
+> __Poznámka:__ Ak je odosielaná žiadosť väčšia ako limit PHP `post_max_size` (typicky pri nahrávaní veľkého súboru), PHP zahodí __celé__ telo
+> žiadosti, teda aj CSRF token. Framework v takom prípade namiesto zavádzajúcej chyby 403 vráti chybu __413 Payload Too Large__ s vysvetlením.
+> Viac v článku [Nahrávanie súborov](21-Nahrávanie-súborov.md).
+
 ## Zmazanie záznamu
 
 Zmazanie je tiež zmena dát, preto by sa nemalo vykonávať obyčajným odkazom (metóda _GET_), ale malým formulárom. Odkazy totiž môže prehliadač alebo iný
-program otvoriť aj bez vedomia používateľa. Pohľad `App/Views/Post/index.view.php`:
+program otvoriť aj bez vedomia používateľa a žiadosti _GET_ framework nechráni CSRF tokenom. Aj tento malý formulár musí obsahovať
+`<?= $csrf->field() ?>`. Pohľad `App/Views/Post/index.view.php`:
 
 ```php
 <?php
 
 /** @var \App\Models\Post[] $posts */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Csrf $csrf */
 ?>
 
 <a href="<?= $link->url('post.add') ?>" class="btn btn-success mb-3">Nový príspevok</a>
@@ -239,6 +268,7 @@ program otvoriť aj bez vedomia používateľa. Pohľad `App/Views/Post/index.vi
             <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>" class="btn btn-sm btn-primary">Upraviť</a>
             <form method="post" action="<?= $link->url('post.delete') ?>" class="d-inline"
                   data-confirm="Naozaj chcete príspevok zmazať?">
+                <?= $csrf->field() ?>
                 <input type="hidden" name="id" value="<?= $post->getId() ?>">
                 <button type="submit" class="btn btn-sm btn-danger">Zmazať</button>
             </form>
@@ -313,14 +343,16 @@ _session_. Postup je popísaný v článku [Session a cookies](22-Session-a-cook
   existuje (metóda `getPostOr404()`) a ak má aplikácia používateľov, aj to, či ho daný používateľ smie meniť (pozri [Autorizácia](26-Autorizácia.md)).
 - __Neočakávaný typ hodnoty.__ Útočník môže namiesto `text=...` poslať `text[]=...` a `$request->post('text')` potom vráti pole. Pretypovanie poľa
   na reťazec `(string)` vyvolá varovanie PHP, ktoré framework premení na chybu 500. Pri citlivých vstupoch preto typ overte, napr. `is_string()`.
-
-> __Poznámka:__ Framework neobsahuje ochranu proti útoku _CSRF_ (podvrhnutie žiadosti z cudzej stránky). Ako ju jednoducho doplniť pomocou
-> náhodného tokenu v skrytom poli formulára, je popísané v článku [Bezpečnosť](27-Bezpečnosť.md).
+- __Chýbajúci CSRF token.__ Formulár bez `<?= $csrf->field() ?>` skončí po odoslaní chybou 403 („Invalid or missing CSRF token“) a akcia sa
+  vôbec nezavolá. Token potrebuje každý formulár s `method="post"`, aj malý formulár s jediným tlačidlom (zmazanie, odhlásenie).
+- __Chyba 413 pri odoslaní formulára.__ Odoslané údaje (najčastejšie nahrávaný súbor) sú väčšie ako limit `post_max_size` v nastaveniach PHP.
+  PHP vtedy zahodí všetky údaje formulára. Zmenšite súbor, alebo zvýšte limit (pozri [Nahrávanie súborov](21-Nahrávanie-súborov.md)).
 
 ## Zhrnutie
 
 - Prehliadač odošle len prvky formulára s atribútom `name`. V akcii ich prečítate metódami `$request->post()`, `get()` alebo `value()`.
 - Formuláre, ktoré menia dáta, odosielajte metódou POST a v akcii to overte metódou `$request->isPost()`.
+- Každý formulár odosielaný metódou POST musí obsahovať CSRF token `<?= $csrf->field() ?>`, inak framework vráti chybu 403.
 - Údaje vždy kontrolujte na serveri. Ak nie sú v poriadku, zobrazte formulár znova s chybami a so zadanými hodnotami.
 - Po úspešnom uložení presmerujte používateľa (vzor Post/Redirect/Get).
 - Pridanie aj úpravu záznamu môže obsluhovať jeden pohľad a jedna akcia `save`, ktorá ich rozlíši podľa skrytého poľa `id`.
@@ -335,3 +367,5 @@ _session_. Postup je popísaný v článku [Session a cookies](22-Session-a-cook
 4. Doplňte do formulára zaškrtávacie pole „Zverejniť“ a ukladajte jeho stav do stĺpca `published` (hodnota 0 alebo 1).
 5. Vysvetlite, prečo akcia `delete` nemôže byť zavolaná obyčajným odkazom `<a href="...">`. Čo všetko by mohlo takýto odkaz „omylom“ otvoriť?
 6. Prečo sa po neúspešnej validácii nepoužíva presmerovanie? Čo by sa stalo s údajmi, ktoré používateľ do formulára napísal?
+7. Odstráňte z formulára riadok `<?= $csrf->field() ?>` a formulár odošlite. Akú chybu dostanete? Pozrite si vo vývojárskych nástrojoch (F12),
+   ako vyzerá skryté pole `_token` v správnom formulári a či sa jeho hodnota mení pri obnovení stránky.

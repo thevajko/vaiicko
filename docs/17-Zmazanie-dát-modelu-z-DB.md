@@ -44,7 +44,7 @@ neurobí nič – v databáze nie je čo mazať.
 > __Pozor!__ Po zmazaní obsahuje objekt modelu stále svoje dáta (napr. text príspevku), takže ich môžete použiť napr. v potvrdzujúcej správe.
 > Po zmazaní však model už __nereprezentuje__ žiadny záznam v databáze (framework vynuluje interný atribút `$_dbId`). Ak by ste naň znova
 > zavolali `save()`, framework ho vloží ako nový záznam príkazom `INSERT` (s pôvodnou hodnotou primárneho kľúča). Takto napr. môžete
-> implementovať funkciu „Vrátiť späť“, bežne to však nepotrebujete. Toto správanie platí od verzie frameworku 3.1.0.
+> implementovať funkciu „Vrátiť späť“, bežne to však nepotrebujete.
 
 ## Prečo nie obyčajným odkazom
 
@@ -56,19 +56,23 @@ nebezpečné. Odkaz sa otvára metódou _GET_ a žiadosť _GET_ môže prehliada
   zobrazení stránky „načíta“ – a tým príspevok zmaže.
 
 Podľa špecifikácie HTTP má byť metóda _GET_ __bezpečná__, teda nemá meniť stav aplikácie. Akcie, ktoré dáta menia, preto majú prijímať len metódu
-_POST_. Tlačidlo na zmazanie sa vytvorí ako malý formulár so skrytým poľom `id`:
+_POST_. Tlačidlo na zmazanie sa vytvorí ako malý formulár so skrytým poľom `id` a CSRF tokenom:
 
 ```php
 <form method="post" action="<?= $link->url('post.delete') ?>" class="d-inline"
       data-confirm="Naozaj chcete príspevok zmazať?">
+    <?= $csrf->field() ?>
     <input type="hidden" name="id" value="<?= $post->getId() ?>">
     <button type="submit" class="btn btn-sm btn-danger">Zmazať</button>
 </form>
 ```
 
 Celý pohľad so zoznamom príspevkov aj s krátkym JavaScriptom, ktorý sa pred odoslaním opýta na potvrdenie, nájdete v kapitole
-[Spracovanie formulárov](20-Spracovanie-formulárov.md). Ako sa brániť útokom, pri ktorých cudzia stránka odošle formulár _POST_ (tzv. CSRF), sa dozviete
-v kapitole [Bezpečnosť](27-Bezpečnosť.md).
+[Spracovanie formulárov](20-Spracovanie-formulárov.md).
+
+Volanie `<?= $csrf->field() ?>` vloží do formulára skryté pole s CSRF tokenom. Framework pri každej žiadosti _POST_ overí, že token je platný,
+a ak chýba, žiadosť odmietne s chybou 403. Tým zabráni útoku, pri ktorom by cudzia stránka odoslala formulár _POST_ na zmazanie za prihláseného
+používateľa (tzv. CSRF). Viac sa dozviete v kapitole [Bezpečnosť](27-Bezpečnosť.md).
 
 ## Kompletná akcia na zmazanie
 
@@ -166,7 +170,9 @@ nastavenie aktuálneho času a uloženie modelu metódou `save()`. Pri čítaní
 
 ## Časté chyby
 
-- __Mazanie odkazom (metódou _GET_).__ Akcia na zmazanie musí kontrolovať `$request->isPost()`.
+- __Mazanie odkazom (metódou _GET_).__ Akcia na zmazanie musí kontrolovať `$request->isPost()`. CSRF token sa pri _GET_ nekontroluje, takže
+  akcia dostupná metódou _GET_ by ochranu proti CSRF obišla.
+- __Formulár bez CSRF tokenu.__ Ak vo formulári chýba `<?= $csrf->field() ?>`, odoslanie skončí chybou 403 _Invalid or missing CSRF token_.
 - __Chýbajúca kontrola existencie.__ Volanie `delete()` na výsledku `getOne()` bez kontroly na `null` skončí chybou.
 - __Chýbajúca kontrola oprávnenia.__ Stačí zmeniť hodnotu skrytého poľa `id` vo vývojárskych nástrojoch a používateľ by zmazal cudzí záznam.
 - __Neošetrené cudzie kľúče.__ Pri zmazaní záznamu, na ktorý odkazujú iné, databáza vráti chybu 1451. Rozhodnite sa pri návrhu, či použijete
@@ -178,7 +184,7 @@ nastavenie aktuálneho času a uloženie modelu metódou `save()`. Pri čítaní
 
 - Model zmažete metódou `delete()`, ktorá vykoná `DELETE ... WHERE id = ?`; model predtým načítajte metódou `getOne()` a overte, že nie je `null`.
 - Ak sa nezmazal žiadny riadok, `delete()` vyhodí výnimku _Model not found!_.
-- Mazanie vykonávajte len metódou _POST_ cez formulár a vždy overte oprávnenie používateľa.
+- Mazanie vykonávajte len metódou _POST_ cez formulár s CSRF tokenom (`<?= $csrf->field() ?>`) a vždy overte oprávnenie používateľa.
 - Správanie pri súvisiacich záznamoch určujú cudzie kľúče v databáze (`ON DELETE CASCADE`, `SET NULL`), ručné mazanie viacerých záznamov robte
   v transakcii.
 

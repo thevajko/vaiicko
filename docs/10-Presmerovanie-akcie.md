@@ -123,8 +123,7 @@ Metóda vracia samotnú odpoveď, takže ju môžete zreťaziť priamo v príkaz
 > __Poznámka:__ Kód `301` hovorí prehliadaču, že presun je _trvalý_, a prehliadač si ho preto môže zapamätať a pri ďalšej návšteve pôvodnej
 > adresy už server vôbec neosloviť. Ak by akcia pri ďalšom volaní presmerovať nemala (napr. sa správa inak pre prihláseného a neprihláseného
 > používateľa), zapamätané presmerovanie by spôsobilo nečakané správanie. Kód `301` preto použite len vtedy, keď sa stránka naozaj natrvalo
-> presunula na inú adresu. Pre presmerovania, ktoré sú výsledkom nejakej činnosti, sú správne kódy `302` alebo `303`. (Framework do verzie
-> 3.0.x používal predvolene kód `301`, od verzie 3.1.0 používa `302`.)
+> presunula na inú adresu. Pre presmerovania, ktoré sú výsledkom nejakej činnosti, sú správne kódy `302` alebo `303`.
 
 ## Vzor Post/Redirect/Get
 
@@ -193,9 +192,9 @@ tiež načítajú metódou `GET`. Kód `303` to však hovorí výslovne, preto j
 - __Strata dát po presmerovaní.__ Premenné z prvej žiadosti v druhej žiadosti neexistujú – sú to dve úplne nezávislé spustenia PHP skriptu.
   Ak potrebujete niečo odovzdať, použite GET parameter v URL adrese, alebo údaj uložte do session (pozri [Session a cookies](22-Session-a-cookies.md)).
 
-> __Poznámka:__ Ak máte v konfigurácii zapnuté ladenie SQL dopytov (`Configuration::SHOW_SQL_QUERY`), framework presmerovanie nevykoná
-> automaticky. Namiesto toho zobrazí odkaz _follow redirect_, na ktorý musíte kliknúť. Inak by ste výpis SQL dopytov z prvej žiadosti nikdy
-> nevideli, pretože prehliadač by hneď prešiel na novú stránku. Viac v kapitole [Ladenie SQL dopytov](19-Ladenie-SQL-dopytov.md).
+> __Poznámka:__ Ak máte v konfigurácii zapnuté ladenie SQL dopytov (`showSqlQuery: true` v `Configuration::framework()`), framework
+> presmerovanie nevykoná automaticky. Namiesto toho zobrazí odkaz _follow redirect_, na ktorý musíte kliknúť. Inak by ste výpis SQL dopytov
+> z prvej žiadosti nikdy nevideli, pretože prehliadač by hneď prešiel na novú stránku. Viac v kapitole [Ladenie SQL dopytov](19-Ladenie-SQL-dopytov.md).
 
 ## Zhrnutie
 

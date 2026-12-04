@@ -13,6 +13,9 @@ V tejto kapitole sa dozviete:
 - čo všetko vám framework uľahčí a čo zostane na vás,
 - aké znalosti budete pri práci s ním potrebovať a ako postupovať pri čítaní tejto dokumentácie.
 
+> __Poznámka:__ Táto dokumentácia platí pre verziu frameworku 4. Ak máte projekt vytvorený vo verzii 3, prečítajte si najskôr kapitolu
+> [Prechod z verzie 3](31-Prechod-z-verzie-3.md).
+
 ## Čo je webový framework a prečo ho používať
 
 Z predchádzajúcich predmetov už viete vytvoriť webovú stránku v HTML a CSS a pravdepodobne ste už napísali aj jednoduchý PHP skript, ktorý napríklad
@@ -42,8 +45,8 @@ na tvorbu produkčných aplikácií. Jeho cieľom je uľahčiť pochopenie princ
 architektúre MVC.
 
 Prečo sa teda neučiť rovno na profesionálnom frameworku? Profesionálne frameworky sú rozsiahle a veľa vecí v nich prebieha „magicky“ – výsledok
-funguje, ale je ťažké zistiť prečo. Vaííčko je naopak zámerne malé: celé jadro frameworku (adresár `Framework`) tvorí približne tridsať
-súborov a necelé dve tisícky riadkov kódu bez komentárov. Zdrojový kód je podrobne komentovaný a dá sa prečítať za jedno popoludnie. Ak teda
+funguje, ale je ťažké zistiť prečo. Vaííčko je naopak zámerne malé: celé jadro frameworku (adresár `Framework`) tvorí približne tridsaťpäť
+súborov a zhruba dve tisícky riadkov kódu bez komentárov. Zdrojový kód je podrobne komentovaný a dá sa prečítať za jedno popoludnie. Ak teda
 neviete, prečo sa niečo deje, môžete sa pozrieť priamo do kódu frameworku a uvidíte to na vlastné oči.
 
 Keď pochopíte princípy na Vaííčku, prechod na profesionálny framework bude oveľa jednoduchší, pretože základné pojmy sú rovnaké:
@@ -66,7 +69,8 @@ Vaííčko obsahuje všetko, čo budete potrebovať pri tvorbe semestrálnej pr�
 - __modely a práca s databázou__ – načítanie, uloženie a zmazanie záznamov bez ručného písania väčšiny SQL dopytov,
 - __autentifikáciu a autorizáciu__ – prihlásenie používateľa a obmedzenie prístupu k akciám,
 - __ošetrovanie chýb__ – jednotné zobrazenie chybových stránok a podrobné informácie pri ladení,
-- __základné bezpečnostné mechanizmy__ – napr. funkciu `e()` na ošetrenie výstupu proti útoku XSS a parametrizované SQL dopyty.
+- __základné bezpečnostné mechanizmy__ – napr. funkciu `e()` na ošetrenie výstupu proti útoku XSS, parametrizované SQL dopyty, ochranu
+  formulárov proti útoku CSRF a bezpečné ukladanie nahraných súborov.
 
 ## Konvencie namiesto konfigurácie
 

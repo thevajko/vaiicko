@@ -19,14 +19,14 @@ Content-Type: application/x-www-form-urlencoded
 Accept: text/html
 Cookie: PHPSESSID=k3j9f0a1...
 
-text=Ahoj+svet
+_token=3f9a1c...&text=Ahoj+svet
 ```
 
 | Časť žiadosti | Príklad | Metóda triedy `Request` |
 |---|---|---|
 | HTTP metóda | `POST` | `isPost()`, `isGet()`, `server('REQUEST_METHOD')` |
 | Parametre v URL adrese | `c=post`, `a=save`, `id=5` | `get('id')`, `value('id')` |
-| Telo žiadosti (formulár) | `text=Ahoj svet` | `post('text')`, `value('text')` |
+| Telo žiadosti (formulár) | `text=Ahoj svet` | `post('text')`, `value('text')` (pole `_token` s CSRF tokenom kontroluje framework sám) |
 | Telo žiadosti (JSON) | `{"text": "Ahoj svet"}` | `json()` |
 | Hlavičky | `Accept: text/html` | `server('HTTP_ACCEPT')`, `wantsJson()`, `isJson()` |
 | Cookies | `PHPSESSID=...` | `cookie('PHPSESSID')` |
@@ -68,6 +68,7 @@ Inštanciu triedy `Framework\Http\Request` dostane každá akcia kontroléra ako
 | `wantsJson()` | klient chce odpoveď vo formáte JSON (hlavička `Accept` obsahuje `application/json`, aj v zozname, napr. `application/json, text/plain`). |
 | `isHttps()` | žiadosť prišla cez šifrované spojenie HTTPS. |
 | `isAjax()` | žiadosť obsahuje hlavičku `X-Requested-With: XMLHttpRequest` (posiela ju napr. knižnica jQuery, funkcia `fetch()` nie). |
+| `isFetch()` | žiadosť odoslal skript (`fetch()`, `XMLHttpRequest`), nie navigácia v prehliadači (hlavička `Sec-Fetch-Dest: empty`, ktorú prehliadač posiela len pri HTTPS alebo na `localhost`). |
 
 Zistenie inej HTTP metódy (PUT, DELETE, ...): `$request->server('REQUEST_METHOD') === 'DELETE'`.
 
@@ -87,7 +88,7 @@ Každá akcia musí vrátiť inštanciu niektorého potomka triedy `Framework\Ht
 |---|---|---|
 | `ViewResponse` | `$this->html($dáta, $pohľad)` | HTML stránka vytvorená z pohľadu a rozloženia. |
 | `JsonResponse` | `$this->json($dáta)` | Dáta vo formáte JSON. |
-| `RedirectResponse` | `$this->redirect($url)` | Presmerovanie na inú URL adresu. |
+| `RedirectResponse` | `$this->redirect($url)`, `$this->redirectToIntended($url)` | Presmerovanie na inú URL adresu (stavový kód _302_). Cieľovú adresu vráti metóda `getRedirectUrl()`. |
 | `EmptyResponse` | `new EmptyResponse()` | Prázdna odpoveď so stavovým kódom _204 No Content_. |
 
 Metódy spoločné pre všetky odpovede:
@@ -99,7 +100,6 @@ Metódy spoločné pre všetky odpovede:
 
 > __Poznámka:__ `RedirectResponse` štandardne používa stavový kód _302 Found_ (dočasné presmerovanie, ktoré si prehliadač nezapamätá). Ak chcete
 > iný kód, napr. významovo presný _303 See Other_ po spracovaní formulára, nastavte ho: `return $this->redirect($this->url('post.index'))->setStatusCode(303);`
-> Do verzie 3.1.0 bol predvoleným kódom _301 Moved Permanently_.
 
 > __Poznámka:__ Chyby nevracajte ako odpoveď, ale vyhoďte výnimku `Framework\Http\HttpException` s HTTP stavovým kódom, napr.
 > `throw new HttpException(404);`. Framework z nej vytvorí chybovú stránku alebo JSON (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)).
@@ -113,13 +113,15 @@ Trieda `Framework\Core\BaseController`, z ktorej dedia všetky kontroléry, posk
 | `html($dáta = [], $pohľad = null)` | Vytvorí `ViewResponse`. Bez názvu pohľadu sa použije pohľad s názvom akcie. Pohľad iného kontroléra zadáte poľom, napr. `['Post', 'form']`. |
 | `json($dáta)` | Vytvorí `JsonResponse`. |
 | `redirect($url)` | Vytvorí `RedirectResponse`. |
+| `redirectToIntended($url)` | Vytvorí `RedirectResponse` na stránku, ktorú chcel používateľ otvoriť pred presmerovaním na prihlásenie, inak na `$url`. Používa sa po prihlásení (pozri [Autentifikácia](25-Autentifikácia.md#návrat-na-pôvodnú-stránku-po-prihlásení)). |
 | `url($cieľ, $parametre = [], $absolútna = false, $pripojiťParametre = false)` | Vytvorí URL adresu akcie (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)). |
-| `authorize($request, $akcia)` | Rozhoduje, či sa akcia môže vykonať (pozri [Autorizácia](26-Autorizácia.md)). Štandardne vráti `true`. |
+| `authorize($request, $akcia)` | Rozhoduje, či sa akcia môže vykonať (pozri [Autorizácia](26-Autorizácia.md)). Štandardne povolí akcie len prihláseným (`$this->user->isLoggedIn()`). |
+| `requiresCsrfToken($akcia)` | Rozhoduje, či akcia vyžaduje CSRF token (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)). Štandardne vráti `true`. |
 | `$this->user` | Aktuálny používateľ (`AppUser`): `isLoggedIn()`, `getName()`, `getIdentity()` a metódy identity. |
-| `$this->app` | Inštancia aplikácie: `getSession()`, `getAuthenticator()`, `getRequest()`, `getLinkGenerator()`. |
+| `$this->app` | Inštancia aplikácie: `getSession()`, `getAuthenticator()`, `getRequest()`, `getLinkGenerator()`, `getCsrf()` a `getConfig()` (konfigurácia frameworku, napr. `$this->app->getConfig()->showSqlQuery`). |
 
-Objekt `Framework\Http\Session`, ktorý vráti `$this->app->getSession()`, má metódy `get()`, `set()`, `hasKey()`, `remove()`, `clear()`,
-`destroy()` a `regenerateId()` (nový identifikátor session pri zachovaní údajov; framework ho volá sám po prihlásení). Pozri
+Objekt `Framework\Http\Session`, ktorý vráti `$this->app->getSession()`, má metódy `get()`, `set()`, `pull()` (prečíta hodnotu a zo session
+ju zmaže, vhodné napr. na jednorazové hlásenia), `hasKey()`, `remove()`, `clear()`, `destroy()` a `regenerateId()` (nový identifikátor session pri zachovaní údajov; framework ho volá sám po prihlásení). Pozri
 [Session a cookies](22-Session-a-cookies.md).
 
 ## Premenné dostupné v pohľadoch
@@ -128,6 +130,7 @@ Objekt `Framework\Http\Session`, ktorý vráti `$this->app->getSession()`, má m
 |---|---|---|
 | `$user` | `Framework\Auth\AppUser` | Aktuálny používateľ. |
 | `$link` | `Framework\Support\LinkGenerator` | Vytváranie URL adries: `url()`, `asset()`. |
+| `$csrf` | `Framework\Http\Csrf` | CSRF token: `field()` (skryté pole do každého formulára s `method="post"`), `meta()` (značka pre `fetch()` v rozložení), `token()`. |
 | `$view` | `Framework\Support\View` | Nastavenie rozloženia: `setLayout()`. |
 | ďalšie | podľa dát | Prvky poľa, ktoré kontrolér poslal metóde `html()`. |
 

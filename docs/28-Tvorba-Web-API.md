@@ -9,7 +9,7 @@ V tejto kapitole sa dozviete:
 
 - čo je formát JSON a ako ho vo Vaííčku poslať klientovi a prijať od neho,
 - aké sú zásady návrhu API v štýle REST (HTTP metódy, stavové kódy),
-- ako vo Vaííčku vytvoriť kompletný API kontrolér a ako v ňom riešiť chyby a prihlásenie,
+- ako vo Vaííčku vytvoriť kompletný API kontrolér a ako v ňom riešiť chyby, prihlásenie a CSRF token,
 - ako API otestovať bez toho, aby ste museli písať klienta.
 
 Ako takéto API zavolať z JavaScriptu na stránke, sa dozviete v nasledujúcej kapitole [JavaScript a AJAX](29-JavaScript-a-AJAX.md).
@@ -187,8 +187,8 @@ sequenceDiagram
     participant J as JavaScript v prehliadači
     participant S as PostApiController
     participant DB as Databáza
-    J->>S: POST ?c=postApi&a=create, Content-Type: application/json, {"text": "Ahoj"}
-    S->>DB: po kontrole metódy, prihlásenia a dát: INSERT INTO posts ...
+    J->>S: POST ?c=postApi&a=create, Content-Type: application/json, X-CSRF-Token, {"text": "Ahoj"}
+    S->>DB: po kontrole prihlásenia, CSRF tokenu, metódy a dát: INSERT INTO posts ...
     DB-->>S: nové id
     S-->>J: 201 Created, {"id": 3, "text": "Ahoj"}
 ```
@@ -207,6 +207,12 @@ use Framework\Http\Responses\Response;
 
 class PostApiController extends BaseController
 {
+    // čítať príspevky smie každý, ostatné akcie len prihlásený používateľ
+    public function authorize(Request $request, string $action): bool
+    {
+        return in_array($action, ['index', 'detail'], true) || $this->user->isLoggedIn();
+    }
+
     // GET ?c=postApi – zoznam príspevkov
     public function index(Request $request): Response
     {
@@ -225,7 +231,6 @@ class PostApiController extends BaseController
     public function create(Request $request): Response
     {
         $this->requireMethod($request, 'POST');
-        $this->requireLogin();
         $post = new Post();
         $this->fillFromJson($post, $request);
         $post->setUserId($this->user->getId()); // vlastník je prihlásený používateľ
@@ -237,7 +242,6 @@ class PostApiController extends BaseController
     public function update(Request $request): Response
     {
         $this->requireMethod($request, 'PUT');
-        $this->requireLogin();
         $post = $this->getPostOr404($request);
         $this->requireOwner($post);
         $this->fillFromJson($post, $request);
@@ -249,7 +253,6 @@ class PostApiController extends BaseController
     public function delete(Request $request): Response
     {
         $this->requireMethod($request, 'DELETE');
-        $this->requireLogin();
         $post = $this->getPostOr404($request);
         $this->requireOwner($post);
         $post->delete();
@@ -260,13 +263,6 @@ class PostApiController extends BaseController
     {
         if ($request->server('REQUEST_METHOD') !== $method) {
             throw new HttpException(405);
-        }
-    }
-
-    private function requireLogin(): void
-    {
-        if (!$this->user->isLoggedIn()) {
-            throw new HttpException(401);
         }
     }
 
@@ -305,8 +301,7 @@ class PostApiController extends BaseController
 
 Všimnite si, ako je kód štruktúrovaný:
 
-- Každá akcia je krátka a čitateľná, opakujúce sa kontroly sú v privátnych metódach (`requireMethod()`, `requireLogin()`, `requireOwner()`,
-  `getPostOr404()`).
+- Každá akcia je krátka a čitateľná, opakujúce sa kontroly sú v privátnych metódach (`requireMethod()`, `requireOwner()`, `getPostOr404()`).
   Privátne metódy nie je možné zavolať ako akciu z URL adresy.
 - Chyby sa neriešia vracaním odpovede, ale __vyhodením výnimky__ `HttpException`. Vykonávanie akcie sa okamžite preruší a framework z výnimky
   vytvorí JSON odpoveď so správnym stavovým kódom. Kód akcie sa tak nemusí zaoberať chybovými vetvami.
@@ -315,15 +310,49 @@ Všimnite si, ako je kód štruktúrovaný:
   používateľa, nikdy nie z dát od klienta, inak by mohol ktokoľvek vytvoriť príspevok v mene iného používateľa (pozri
   [Bezpečnosť](27-Bezpečnosť.md)).
 
-> __Pozor!__ Ak v API kontroléri v metóde `authorize()` vrátite `false`, framework neprihláseného používateľa presmeruje na prihlasovaciu stránku
-> a klient (JavaScript) dostane namiesto JSON odpovede HTML stránku. Preto je v príklade metóda `authorize()` ponechaná predvolená (povolí všetko)
-> a prihlásenie sa kontroluje priamo v akciách, ktoré pri neprihlásenom používateľovi vrátia chybu _401_.
+- Metóda `authorize()` povoľuje bez prihlásenia len čítanie (`index`, `detail`). Keby ste ju vynechali, predvolená implementácia v `BaseController`
+  by povolila všetky akcie len prihláseným používateľom – aj zoznam príspevkov (pozri [Autorizácia](26-Autorizácia.md)).
+
+> __Poznámka:__ Ak metóda `authorize()` vráti `false` pre neprihláseného používateľa, framework ho pri bežnom otvorení stránky presmeruje na
+> prihlasovaciu stránku. Žiadosti z JavaScriptu (`fetch()`, AJAX) alebo žiadosti s hlavičkou `Accept: application/json` či s telom vo formáte JSON
+> však framework rozpozná a namiesto presmerovania vráti chybu _401 - Unauthorized_ (pri hlavičke `Accept: application/json` vo formáte JSON).
+> Klient tak nedostane namiesto dát HTML prihlasovacej stránky a môže na chybu sám zareagovať (pozri [JavaScript a AJAX](29-JavaScript-a-AJAX.md)).
 
 > __Poznámka:__ Kontrola vlastníka záznamu (pozri [Autorizácia](26-Autorizácia.md)) platí pre API rovnako ako pre bežné akcie. Akcie `update`
 > a `delete` preto po načítaní príspevku zavolajú `requireOwner()`, ktorá porovná `userId` príspevku s identifikátorom prihláseného
-> používateľa a pri cudzom príspevku vyhodí `HttpException(403)`. Poradie kontrol je dôležité: najskôr _401_ (nie je prihlásený),
-> potom _404_ (príspevok neexistuje) a až potom _403_ (príspevok patrí niekomu inému). Bez tejto kontroly by stačilo v požiadavke zmeniť
+> používateľa a pri cudzom príspevku vyhodí `HttpException(403)`. Poradie kontrol je dôležité: najskôr _401_ (nie je prihlásený, rieši
+> `authorize()`), potom _404_ (príspevok neexistuje) a až potom _403_ (príspevok patrí niekomu inému). Bez tejto kontroly by stačilo v požiadavke zmeniť
 > `id` a upraviť alebo zmazať ľubovoľný cudzí príspevok.
+
+## CSRF token a API
+
+Žiadosti, ktoré menia dáta (`POST`, `PUT`, `PATCH`, `DELETE`), musia aj pri API obsahovať platný CSRF token, inak framework akciu nespustí
+a vráti chybu _403_ (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)). Kontrola prebieha až po `authorize()`, takže
+neprihlásený používateľ dostane najskôr _401_. JavaScript na stránkach vašej aplikácie posiela token v hlavičke `X-CSRF-Token`, ktorú naplní
+funkcia `csrfToken()` zo súboru `public/js/script.js`:
+
+```javascript
+fetch('?c=postApi&a=create', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrfToken()},
+    body: JSON.stringify({text: 'Ahoj'})
+});
+```
+
+Ak API nevolá JavaScript z vašich stránok, ale __iná aplikácia__ (mobilná aplikácia, iný server, _webhook_), token nepozná a nemá ako ho získať.
+Pre takéto akcie môžete kontrolu tokenu vypnúť prekrytím metódy `requiresCsrfToken()` v kontroléri:
+
+```php
+// akcie tohto kontroléra volajú iné aplikácie, nie stránky tejto aplikácie
+public function requiresCsrfToken(string $action): bool
+{
+    return false;
+}
+```
+
+> __Pozor!__ CSRF token chráni pred tým, aby cudzia stránka zneužila cookie so session prihláseného používateľa. Ak kontrolu tokenu vypnete,
+> takéto akcie nesmú spoliehať na prihlásenie cez session (cookie), ale musia byť zabezpečené inak – napr. tajným kľúčom (API kľúčom)
+> v hlavičke žiadosti, ktorý akcia overí. API, ktoré volá len JavaScript z vašich stránok, nechajte s kontrolou tokenu.
 
 ## Testovanie API
 
@@ -331,12 +360,12 @@ API môžete vyskúšať skôr, než napíšete JavaScript, ktorý ho bude vola�
 
 - __Žiadosti `GET`__ otvorte priamo v prehliadači, napr. `http://localhost/?c=postApi`. Firefox JSON odpoveď prehľadne naformátuje.
 - __Ostatné metódy__ môžete poslať z konzoly vo vývojárskych nástrojoch (F12) na stránke vašej aplikácie. Prehliadač automaticky pripojí aj cookie
-  so session, takže ak ste prihlásení, API vás „pozná“:
+  so session, takže ak ste prihlásení, API vás „pozná“. Funkcia `csrfToken()` je na stránkach aplikácie dostupná aj v konzole:
 
   ```javascript
   await (await fetch('?c=postApi&a=create', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrfToken()},
       body: JSON.stringify({text: 'Test z konzoly'})
   })).json();
   ```
@@ -360,6 +389,9 @@ Ako takéto API volať z JavaScriptu, je popísané v článku [JavaScript a AJA
   pri chybe vyhoďte `HttpException`.
 - __Chýbajúca hlavička `Accept: application/json`__ na strane klienta. Chyba potom príde ako HTML stránka a pokus o jej spracovanie ako JSON
   v JavaScripte zlyhá s hláškou typu _„Unexpected token '<'“_.
+- __Chýbajúca hlavička `X-CSRF-Token`__ pri žiadostiach `POST`, `PUT` a `DELETE`. Framework vráti chybu _403_ s hláškou
+  _„Invalid or missing CSRF token...“_.
+- __Zabudnutá metóda `authorize()`__ vo verejnom API. Bez nej sú všetky akcie len pre prihlásených a neprihlásený klient dostane _401_.
 - __Čítanie JSON dát metódou `post()`.__ Pri tele vo formáte JSON vráti `null`. Použite `$request->json()`.
 - __Únik citlivých údajov.__ Model poslaný metódou `json()` obsahuje všetky `protected` atribúty vrátane napr. hashu hesla.
 - __Stále kód 200.__ Ak API pri chybe vráti kód 200 s textom chyby v tele, klient (napr. kontrola `response.ok` v JavaScripte) chybu
@@ -372,13 +404,15 @@ Ako takéto API volať z JavaScriptu, je popísané v článku [JavaScript a AJA
 - Dáta vo formáte JSON od klienta prečítate metódou `$request->json()` a vždy ich overte.
 - Druh operácie vyjadruje HTTP metóda (`GET`, `POST`, `PUT`, `DELETE`), výsledok stavový kód (`200`, `201`, `204`, `4xx`).
 - Chyby vyhadzujte ako `HttpException` – klient s hlavičkou `Accept: application/json` ich dostane vo formáte JSON.
+- Neprihlásený klient API dostane _401_ (nie presmerovanie). Žiadosti meniace dáta posielajú hlavičku `X-CSRF-Token`; API pre iné aplikácie
+  vypne kontrolu metódou `requiresCsrfToken()` a zabezpečí sa inak.
 
 ## Otázky a úlohy na precvičenie
 
 1. Vytvorte akciu, ktorá vráti aktuálny dátum a čas servera vo formáte JSON, napr. `{"time": "2026-10-26 10:15:00"}`, a otvorte ju v prehliadači.
 2. Vytvorte kontrolér `PostApiController` podľa príkladu a otestujte všetky jeho akcie z konzoly prehliadača. Pri každej si v záložke _Network_
    overte stavový kód odpovede.
-3. Čo vráti akcia `delete`, ak ju zavoláte metódou `GET` (napr. otvorením adresy v prehliadači)? Prečo je to tak správne?
+3. Čo vráti akcia `delete`, ak ju ako prihlásený používateľ zavoláte metódou `GET` (napr. otvorením adresy v prehliadači)? A čo ako neprihlásený? Prečo je to tak správne?
 4. Upravte metódu `requireOwner()` tak, aby príspevok mohol upraviť alebo zmazať aj používateľ s rolou `admin` (pozri
    [Autorizácia](26-Autorizácia.md)). Overte, že bežný používateľ pri cudzom príspevku stále dostane chybu _403_.
 5. Pošlite na akciu `create` neplatný JSON (napr. `{text: "bez úvodzoviek"}`) a prázdny text. Aké stavové kódy dostanete?

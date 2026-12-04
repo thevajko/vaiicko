@@ -1,0 +1,162 @@
+# Prechod z verzie 3
+
+Verzia 4 frameworku Vaííčko prináša najmä zmeny v oblasti bezpečnosti. Viaceré ochrany, ktoré si v predchádzajúcich verziách musel
+programátor zapnúť alebo naprogramovať sám, sú teraz súčasťou frameworku a sú __zapnuté predvolene__ (_secure by default_). Aplikácia
+napísaná pre verziu 3 preto vo verzii 4 bez úprav fungovať nebude: formuláre bez CSRF tokenu skončia chybou _403_, verejné stránky
+budú vyžadovať prihlásenie a aplikácia sa nepripojí k databáze, kým nevytvoríte súbor `.env`.
+
+V tejto kapitole nájdete:
+
+- prehľad zmien medzi verziami 3.0.9 a 4,
+- postup, ako prejsť s existujúcim projektom na verziu 4,
+- najčastejšie problémy po prechode a ich riešenie.
+
+> __Poznámka:__ Ak projekt začínate odznova, túto kapitolu nepotrebujete. Stiahnite si aktuálnu verziu frameworku a postupujte podľa
+> kapitoly [Inštalácia](01-Inštalácia.md).
+
+## Prehľad zmien
+
+| Oblasť | Verzia 3 | Verzia 4 | Podrobnosti |
+|---|---|---|---|
+| Heslá k databáze | konštanty `DB_*` v `App\Configuration`, `docker/.env` v gite | súbor `.env` v koreni projektu, ktorý nie je v gite | [Pripojenie k databázovému serveru](13-Pripojenie-k-databáze.md) |
+| Konfigurácia frameworku | konštanty v `App\Configuration` | objekt `Config` vytvorený v `App\Configuration::framework()` | [Štruktúra projektu a konvencie](03-Štruktúra-projektu-a-konvencie.md) |
+| Prístup ku kontroléru | predvolene povolený všetkým | predvolene __len prihláseným__, verejný kontrolér musí prepísať `authorize()` | [Autorizácia](26-Autorizácia.md) |
+| CSRF ochrana | nebola | __zapnutá__, každý POST formulár potrebuje `<?= $csrf->field() ?>`, `fetch()` hlavičku `X-CSRF-Token` | [Bezpečnosť](27-Bezpečnosť.md) |
+| Odhlásenie | odkaz (GET) | formulár (POST) s CSRF tokenom, GET vráti _405_ | [Autentifikácia](25-Autentifikácia.md) |
+| Neprihlásený používateľ pri AJAX/fetch | presmerovanie na prihlásenie | chyba _401_ | [JavaScript a AJAX](29-JavaScript-a-AJAX.md) |
+| Po prihlásení | vždy na pevne zadanú stránku | návrat na stránku, ktorú chcel používateľ otvoriť (`redirectToIntended()`) | [Autentifikácia](25-Autentifikácia.md) |
+| Presmerovanie | kód _301_ | kód _302_ | [Presmerovanie akcie](10-Presmerovanie-akcie.md) |
+| Nahrávanie súborov | len `store()` | `validate()`, `storeSafely()`, `public/uploads/.htaccess` | [Nahrávanie súborov](21-Nahrávanie-súborov.md) |
+| Viac súborov v jednom poli (`photos[]`) | nefungovalo | `$request->file('photos')` vráti pole | [Nahrávanie súborov](21-Nahrávanie-súborov.md) |
+| Názov akcie v URL | nezáležalo na veľkosti písmen | musí presne zodpovedať názvu metódy | [Vytvorenie vlastnej stránky](06-Vytvorenie-vlastnej-stránky.md) |
+| `SnakeConventions` | `BlogPost` → tabuľka `blogposts` | `BlogPost` → tabuľka `blog_posts` | [Tvorba vlastného modelu](14-Tvorba-vlastných-modelov.md) |
+| `Model::save()` pri vkladaní | vkladal aj stĺpce s hodnotou `null` | stĺpce s `null` vynechá, použijú sa `DEFAULT` hodnoty z DB | [Ukladanie dát modelu do DB](16-Ukladanie-modelu-do-DB.md) |
+| Verzia frameworku | `App\Configuration::FW_VERSION` | `Framework\Core\App::VERSION` | – |
+
+## Postup prechodu
+
+Postupujte v uvedenom poradí. Pred začatím si celý projekt uložte do Gitu (commit), aby ste sa mohli k funkčnej verzii kedykoľvek vrátiť
+a aby ste po prechode videli, čo sa zmenilo (`git diff`).
+
+### 1. Súbory frameworku
+
+Adresár `Framework/` nahraďte celý adresárom z verzie 4. Do frameworku ste nemali zasahovať, takže by ste nemali prísť o žiadne
+vlastné zmeny. Ak ste ho predsa menili, zmeny si poznačte a po prechode ich preneste do vlastných tried v adresári `App/`.
+
+Z verzie 4 prevezmite aj tieto súbory:
+
+| Súbor | Čo obsahuje |
+|---|---|
+| `public/index.php` | načítanie `.env` a vytvorenie aplikácie s konfiguráciou |
+| `public/uploads/.htaccess` | zákaz spúšťania skriptov v adresári s nahranými súbormi |
+| `docker/docker-compose.yml` | databáza číta heslá zo súboru `.env` |
+| `.env.example` | vzor súboru s heslami |
+
+Do `public/js/script.js` doplňte funkciu `csrfToken()` z verzie 4 (váš vlastný JavaScript v súbore ponechajte) a do `.gitignore`
+pridajte riadky:
+
+```gitignore
+.env
+public/uploads/*
+!public/uploads/.htaccess
+```
+
+### 2. Heslá do súboru `.env`
+
+```bash
+cp .env.example .env
+```
+
+Ak ste v `docker/.env` alebo v `App/Configuration.php` (konštanty `DB_*`) mali iné hodnoty ako predvolené, prepíšte ich do `.env`.
+Potom súbor `docker/.env` zmažte a reštartujte kontajnery (`docker compose up -d` v adresári `docker`).
+
+Názov _Docker_ projektu (`vaiicko_fw_v3`) zostal rovnaký, takže kontajner databázy si ponechá vaše dáta. Ak by sa aplikácia nevedela
+pripojiť (_Access denied for user_), skontrolujte, či sú meno a heslo v `.env` rovnaké, s akými sa databáza pôvodne vytvorila.
+
+### 3. Konfigurácia `App/Configuration.php`
+
+Konštanty frameworku nahraďte metódou `framework()`. Najjednoduchšie je prevziať súbor z verzie 4 a preniesť doň svoje hodnoty:
+
+| Konštanta vo verzii 3 | Vo verzii 4 |
+|---|---|
+| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` | `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD` v `.env` |
+| `AUTH_CLASS` | `authClass:` |
+| `LOGIN_URL` | zostáva konštanta, do frameworku ju odovzdá `loginUrl: self::LOGIN_URL` |
+| `ROOT_LAYOUT` | `rootLayout:` |
+| `SHOW_SQL_QUERY` | `showSqlQuery:` |
+| `SHOW_EXCEPTION_DETAILS` | `showExceptionDetails:` |
+| `DB_CONVENTIONS_CLASS` | `dbConventionsClass:` |
+| `ERROR_HANDLER_CLASS` | `errorHandlerClass:` |
+| `MODEL_REQUIRE_FILLABLE` | `modelRequireFillable:` |
+| `CONTENT_SECURITY_POLICY`, `..._REPORT_ONLY` | `contentSecurityPolicy:`, `contentSecurityPolicyReportOnly:` |
+| `IDENTITY_SESSION_KEY` | odstrániť (je súčasťou frameworku) |
+| `FW_VERSION` | odstrániť, v pohľadoch použiť `Framework\Core\App::VERSION` |
+| `APP_NAME`, `UPLOAD_DIR`, `UPLOAD_URL` | zostávajú bez zmeny |
+
+Vlastné konštanty, ktoré ste do `Configuration` pridali, môžete ponechať. Framework ich nečíta, používa ich len vaša aplikácia.
+
+### 4. Verejné kontroléry
+
+Každý kontrolér, ktorého stránky má vidieť aj neprihlásený používateľ, musí prepísať metódu `authorize()`:
+
+```php
+public function authorize(Request $request, string $action): bool
+{
+    return true; // celý kontrolér je verejný
+}
+```
+
+Ak má byť verejná len časť akcií, povoľte ich podľa názvu, napr. `return $action === 'index' || $this->user->isLoggedIn();`.
+Kontroléry, ktoré `authorize()` už prepisujú, ostávajú bez zmeny.
+
+### 5. Formuláre a AJAX
+
+1. Do každého formulára s `method="post"` vložte `<?= $csrf->field() ?>`.
+2. Do hlavičky layoutu vložte `<?= $csrf->meta() ?>`. Ak layout preberáte z verzie 4, už ho obsahuje.
+3. Každému `fetch()`, ktorý mení dáta (POST, PUT, PATCH, DELETE), pridajte hlavičku `'X-CSRF-Token': csrfToken()`.
+4. Odhlásenie zmeňte z odkazu na formulár s metódou POST (pozri layout `root.layout.view.php` vo verzii 4).
+5. Ak JavaScript volá akcie, ktoré vyžadujú prihlásenie, ošetrite odpoveď _401_ (session vypršala), napr. presmerovaním na prihlásenie.
+   Posielajte vo `fetch()` aj hlavičku `Accept: application/json`, aby framework žiadosť rozpoznal aj mimo HTTPS a `localhost` (pozri
+   [JavaScript a AJAX](29-JavaScript-a-AJAX.md)).
+
+Odkazy (`<a href="...">`), ktoré niečo mažú alebo menia, zmeňte na formuláre s metódou POST. GET požiadavky CSRF token nekontrolujú,
+takže takýto odkaz by mohol zneužiť ktorýkoľvek cudzí web.
+
+### 6. Prihlásenie
+
+V akcii `login` vášho `AuthController` nahraďte presmerovanie po úspešnom prihlásení:
+
+```php
+return $this->redirectToIntended($this->url('admin.index'));
+```
+
+Prihlasovací formulár musí obsahovať CSRF token (bod 5).
+
+### 7. Ostatné zmeny
+
+- __Nahrané súbory:__ ak ukladáte súbory metódou `store()`, zvážte prechod na `storeSafely()`, ktorá skontroluje typ súboru a vygeneruje
+  bezpečný názov.
+- __`SnakeConventions`:__ ak ich používate a máte model s názvom z viacerých slov (napr. `BlogPost`), framework teraz hľadá tabuľku
+  `blog_posts` namiesto `blogposts`. Premenujte tabuľku, alebo v modeli nastavte `protected static ?string $tableName = 'blogposts';`.
+- __Názvy akcií v URL:__ akcia sa spustí len vtedy, ak názov v URL presne zodpovedá názvu metódy. Skontrolujte ručne písané odkazy
+  (napr. `?a=MyPage` nespustí metódu `myPage()`). Odkazy vytvorené cez `$link->url()` sú v poriadku.
+
+## Časté problémy po prechode
+
+| Problém | Príčina | Riešenie |
+|---|---|---|
+| Po odoslaní formulára chyba _403 – Invalid or missing CSRF token_ | formulár neobsahuje CSRF token | vložte `<?= $csrf->field() ?>` do formulára |
+| `fetch()` končí chybou _403_ | chýba hlavička `X-CSRF-Token` | pridajte `'X-CSRF-Token': csrfToken()` |
+| Verejná stránka presmeruje na prihlásenie | kontrolér neprepisuje `authorize()` | doplňte `authorize()`, ktorá vráti `true` |
+| _Environment variable MARIADB_DATABASE is not set_ | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |
+| `docker compose up` hlási, že `../.env` neexistuje | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |
+| _Access denied for user_ | iné heslo v `.env`, ako s akým sa vytvorila databáza | opravte heslo v `.env` (alebo `docker compose down -v`, čo zmaže dáta) |
+| Odhlásenie končí chybou _405_ | odhlásenie je odkaz (GET) | použite formulár s metódou POST a CSRF tokenom |
+| _Configuration authClass: class ... does not exist or does not implement ..._ | v `framework()` je zlá trieda | skontrolujte názov triedy a `use` na začiatku súboru |
+| _Database table ... doesn't exist_ pri modeli s názvom z viacerých slov | zmena `SnakeConventions` | premenujte tabuľku alebo nastavte `$tableName` |
+
+## Zhrnutie
+
+- Verzia 4 zapína bezpečnostné ochrany predvolene: CSRF tokeny, prístup len pre prihlásených a heslá mimo kódu.
+- Pri prechode nahraďte adresár `Framework/` a súbory uvedené v kroku 1, vytvorte `.env` a prepíšte `App\Configuration`.
+- Vo vlastnom kóde doplňte CSRF token do formulárov a `fetch()`, metódu `authorize()` do verejných kontrolérov a odhlásenie cez POST.

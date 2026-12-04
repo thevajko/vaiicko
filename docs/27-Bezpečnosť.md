@@ -74,24 +74,24 @@ Ako ďalšiu, voliteľnú vrstvu ochrany proti XSS môže framework s HTML strá
 prehliadaču oznamuje, odkiaľ smie stránka načítať skripty, štýly, obrázky a ďalšie zdroje. Aj keby sa útočníkovi podarilo vložiť do stránky vlastný
 skript, prehliadač ho nespustí.
 
-Ochrana je __štandardne vypnutá__: konštanta `CONTENT_SECURITY_POLICY` v súbore `App/Configuration.php` má hodnotu `null` a framework hlavičku
-neposiela. Zapnete ju tak, že do konštanty zapíšete pravidlá. Vzorové pravidlá, ktoré nájdete aj v komentári v konfigurácii, povoľujú len vlastné
-skripty a štýly a súbory z CDN, z ktorého sa načítava Bootstrap:
+Ochrana je __štandardne vypnutá__: parameter `contentSecurityPolicy` v metóde `framework()` súboru `App/Configuration.php` má hodnotu `null`
+a framework hlavičku neposiela. Zapnete ju tak, že do parametra zapíšete pravidlá. Vzorové pravidlá, ktoré nájdete aj v komentári v konfigurácii,
+povoľujú len vlastné skripty a štýly a súbory z CDN, z ktorého sa načítava Bootstrap:
 
 ```php
-public const CONTENT_SECURITY_POLICY = "default-src 'self'; "
+contentSecurityPolicy: "default-src 'self'; "
     . "script-src 'self' https://cdn.jsdelivr.net; "
     . "style-src 'self' https://cdn.jsdelivr.net; "
     . "img-src 'self' data: https:; "
     . "object-src 'none'; "
-    . "base-uri 'self'";
+    . "base-uri 'self'",
 ```
 
 Hlavička sa posiela len s odpoveďami, ktoré zobrazujú pohľad (metóda `html()`). Odpovede vo formáte JSON a presmerovania ju neobsahujú.
 
 ### Režim „len hlásenie“ a vynútenie pravidiel
 
-Zapnutá CSP môže fungovať v dvoch režimoch, ktoré určuje konštanta `CONTENT_SECURITY_POLICY_REPORT_ONLY`:
+Zapnutá CSP môže fungovať v dvoch režimoch, ktoré určuje parameter `contentSecurityPolicyReportOnly`:
 
 | Hodnota | Hlavička | Správanie prehliadača |
 |---|---|---|
@@ -100,10 +100,10 @@ Zapnutá CSP môže fungovať v dvoch režimoch, ktoré určuje konštanta `CONT
 
 Odporúčame postupovať takto: aplikáciu od začiatku píšte tak, aby pravidlá neporušovala (JavaScript a štýly len v samostatných súboroch). Potom
 CSP zapnite v režime „len hlásenie“, prejdite všetky stránky aplikácie a opravte všetko, čo prehliadač v konzole nahlási ako
-`[Report Only] Refused to ...`. Keď už žiadne hlásenia nie sú, nastavte `CONTENT_SECURITY_POLICY_REPORT_ONLY` na `false`:
+`[Report Only] Refused to ...`. Keď už žiadne hlásenia nie sú, nastavte `contentSecurityPolicyReportOnly` na `false`:
 
 ```php
-public const CONTENT_SECURITY_POLICY_REPORT_ONLY = false; // pravidlá sa vynucujú
+contentSecurityPolicyReportOnly: false, // pravidlá sa vynucujú
 ```
 
 ### Čo vzorové pravidlá zakazujú
@@ -124,13 +124,13 @@ pravidiel prestanú fungovať):
 Napríklad pre použitie Google Fonts upravte pravidlá takto:
 
 ```php
-public const CONTENT_SECURITY_POLICY = "default-src 'self'; "
+contentSecurityPolicy: "default-src 'self'; "
     . "script-src 'self' https://cdn.jsdelivr.net; "
     . "style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
     . "font-src 'self' https://fonts.gstatic.com; "
     . "img-src 'self' data: https:; "
     . "object-src 'none'; "
-    . "base-uri 'self'";
+    . "base-uri 'self'",
 ```
 
 > __Tip:__ Porušenie pravidiel nájdete v konzole vo vývojárskych nástrojoch prehliadača (F12) v hlásení „Refused to ... because it violates the
@@ -182,6 +182,9 @@ $posts = Post::getAll(orderBy: $orderBy);
 * Heslá nikdy neukladajte v čitateľnej podobe. Ukladajte len ich _hash_ vytvorený funkciou `password_hash()` a overujte ich funkciou `password_verify()`.
 * Nepoužívajte funkcie `md5()` ani `sha1()`, na hashovanie hesiel nie sú vhodné.
 * Pri neúspešnom prihlásení neprezrádzajte, či bol zlý login alebo heslo.
+* Heslá k databáze a iné tajné údaje (API kľúče) nepíšte do kódu a necommitujte ich do gitu. Patria do súboru `.env` v koreni projektu, ktorý
+  je v `.gitignore` (v gite je len šablóna `.env.example`). Na serveri vždy použite iné heslá, ako sú v `.env.example`. Podrobnosti sú v článku
+  [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
 
 Hash je jednosmerný – z uloženého hashu sa pôvodné heslo nedá vypočítať. Funkcia `password_hash()` navyše ku každému heslu pridá náhodnú soľ
 a používa zámerne pomalý algoritmus, takže ani pri úniku databázy útočník nemôže rýchlo vyskúšať milióny hesiel. Funkcie `md5()` a `sha1()`
@@ -195,12 +198,17 @@ Ak akcia pracuje so záznamom podľa parametra `id`, používateľ môže v URL 
 __Ochrana:__ V metóde `authorize()` overte, či má používateľ k danému záznamu prístup (pozri [Autorizácia](26-Autorizácia.md)). Skrytie tlačidiel v pohľade
 nestačí.
 
+Framework vám pomáha zásadou _secure by default_: predvolená metóda `authorize()` v `BaseController` povoľuje akcie len prihláseným
+používateľom. Ak na autorizáciu v kontroléri zabudnete, nebude prístupný anonymným návštevníkom. Verejné kontroléry a akcie treba povoliť
+explicitne. Kontrolu vlastníka záznamu či roly však za vás framework neurobí.
+
 ## Hromadné priradenie atribútov
 
 Metóda `setFromRequest()` nastaví atribúty modelu podľa parametrov žiadosti. Útočník môže do žiadosti pridať aj parametre, ktoré vo formulári nie sú,
 napr. `role=admin` alebo `userId=...`, a zmeniť tak atribúty, ktoré meniť nemá (útok _mass assignment_).
 
-__Ochrana:__ Framework preto vyžaduje zoznam povolených atribútov (konštanta `MODEL_REQUIRE_FILLABLE` je štandardne `true`). Zoznam uvediete
+__Ochrana:__ Framework preto vyžaduje zoznam povolených atribútov (parameter `modelRequireFillable` v `Configuration::framework()` je
+štandardne `true`). Zoznam uvediete
 v modeli v statickom atribúte `$fillable`, alebo ho pošlete ako druhý parameter metódy `setFromRequest()`. Primárny kľúč metóda nenastaví nikdy.
 Podrobnosti sú v článku [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md). Citlivé atribúty (autor, rola, cena a pod.) do zoznamu nikdy
 nezaraďujte a nastavujte ich v kontroléri sami.
@@ -246,49 +254,62 @@ autorizácia tu nepomôžu, pretože žiadosť je z pohľadu servera úplne legi
 > `$response->setCookie('theme', $theme, ['expires' => time() + 3600, 'httponly' => true, 'samesite' => 'Lax'])`
 > (pozri [Session a cookies](22-Session-a-cookies.md)).
 
-Framework proti CSRF útoku ochranu (token) neobsahuje. Ak ju chcete doplniť, každý formulár musí obsahovať náhodný token uložený v _session_, ktorý iná stránka nepozná. Útočník síce dokáže prinútiť prehliadač
-odoslať formulár, ale nedokáže si prečítať obsah vašej stránky (zabraňuje tomu pravidlo _Same-Origin Policy_ v prehliadači), a teda ani
-token, ktorý je v nej. Žiadosť bez správneho tokenu aplikácia odmietne. Jednoduchá pomocná trieda
-`App/Helpers/Csrf.php`:
+__Ochrana:__ Každý formulár, ktorý mení dáta, musí obsahovať náhodný token uložený v _session_, ktorý iná stránka nepozná. Útočník síce
+dokáže prinútiť prehliadač odoslať formulár, ale nedokáže si prečítať obsah vašej stránky (zabraňuje tomu pravidlo _Same-Origin Policy_
+v prehliadači), a teda ani token, ktorý je v nej. Žiadosť bez správneho tokenu aplikácia odmietne.
+
+Framework Vaííčko túto ochranu obsahuje a je __štandardne zapnutá__ (parameter `csrfProtection: true` v `Configuration::framework()`). Každá
+žiadosť s metódou _POST_, _PUT_, _PATCH_ alebo _DELETE_ musí obsahovať platný token, inak framework akciu nespustí a vráti chybu
+_403 - Forbidden_ (_„Invalid or missing CSRF token...“_). Žiadosti _GET_, _HEAD_ a _OPTIONS_ sa nekontrolujú – preto je také dôležité, aby
+akcie meniace dáta prijímali len metódu _POST_.
+
+Vy sa musíte postarať len o to, aby token v žiadosti bol. Vo všetkých pohľadoch aj rozloženiach je dostupná premenná `$csrf` (inštancia triedy
+`Framework\Http\Csrf`). Do každého formulára s `method="post"` pridajte:
 
 ```php
-<?php
+<?php /** @var \Framework\Http\Csrf $csrf */ ?>
+<form method="post" action="<?= $link->url('post.delete') ?>">
+    <?= $csrf->field() ?>
+    <input type="hidden" name="id" value="<?= $post->getId() ?>">
+    <button type="submit" class="btn btn-danger">Zmazať</button>
+</form>
+```
 
-namespace App\Helpers;
+Volanie `$csrf->field()` vloží skryté pole `<input type="hidden" name="_token" value="...">`. Akcia token kontrolovať nemusí, framework to urobí
+sám ešte pred jej spustením.
 
-class Csrf
+Žiadosti odoslané z JavaScriptu funkciou `fetch()` posielajú token v HTTP hlavičke `X-CSRF-Token`. Rozloženie stránky obsahuje
+`<?= $csrf->meta() ?>` (značku `<meta name="csrf-token" content="...">`) a súbor `public/js/script.js` funkciu `csrfToken()`, ktorá token z tejto
+značky prečíta:
+
+```javascript
+fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken()},
+    body: JSON.stringify(data)
+});
+```
+
+Podrobnosti sú v článku [JavaScript a AJAX](29-JavaScript-a-AJAX.md).
+
+Ďalšie vlastnosti ochrany:
+
+- Token je viazaný na _session_. Po prihlásení sa vygeneruje nový. Ak bola stránka otvorená príliš dlho a session medzitým vypršala, odoslanie
+  formulára skončí chybou 403 – stačí stránku obnoviť.
+- Ak je žiadosť väčšia ako limit PHP `post_max_size` (napr. príliš veľký nahrávaný súbor), PHP zahodí všetky odoslané dáta vrátane tokenu.
+  Framework vtedy namiesto zavádzajúcej chyby 403 vráti chybu _413 - Payload Too Large_ s vysvetlením.
+- Ak akciu volajú iné aplikácie, a nie stránky vašej aplikácie (napr. _webhook_ platobnej brány), tieto aplikácie token nepoznajú. Kontrolu pre
+  takú akciu vypnete prekrytím metódy `requiresCsrfToken()` v kontroléri – akciu však potom musíte zabezpečiť inak (napr. tajným kľúčom):
+
+```php
+public function requiresCsrfToken(string $action): bool
 {
-    private const KEY = 'csrf_token';
-
-    public static function token(): string
-    {
-        // session spúšťa framework pri zapnutej autentifikácii (konštanta AUTH_CLASS)
-        if (empty($_SESSION[self::KEY])) {
-            $_SESSION[self::KEY] = bin2hex(random_bytes(32));
-        }
-        return $_SESSION[self::KEY];
-    }
-
-    public static function isValid(mixed $token): bool
-    {
-        return is_string($token) && hash_equals(self::token(), $token);
-    }
+    return $action !== 'webhook';
 }
 ```
 
-Do každého formulára pridajte skryté pole:
-
-```php
-<input type="hidden" name="csrf" value="<?= \App\Helpers\Csrf::token() ?>">
-```
-
-A v akcii, ktorá formulár spracúva, token skontrolujte:
-
-```php
-if (!$request->isPost() || !Csrf::isValid($request->post('csrf'))) {
-    throw new HttpException(403);
-}
-```
+> __Pozor!__ Ochranu je možné vypnúť pre celú aplikáciu nastavením `csrfProtection: false`. Nerobte to len preto, aby „fungoval“ formulár
+> bez tokenu – správnym riešením je doplniť do formulára `<?= $csrf->field() ?>`.
 
 ## Session
 
@@ -303,36 +324,47 @@ použije PHP funkciu `session_regenerate_id(true)`) a až potom uloží identitu
 automaticky. Ak by ste písali úplne vlastnú implementáciu rozhrania `IAuthenticator`, nezabudnite po prihlásení zavolať
 `$app->getSession()->regenerateId()` sami.
 
-> __Poznámka:__ Automatické generovanie nového identifikátora po prihlásení je súčasťou frameworku od verzie 3.1.0.
-
 ## Nahrávanie súborov
 
 Nahraný súbor môže byť napr. PHP skript, ktorý by sa po otvorení jeho URL adresy na serveri spustil. Typ súboru preto zisťujte z jeho obsahu, ukladajte
-ho pod vlastným náhodným názvom a s príponou podľa zisteného typu. Podrobnosti sú v článku [Nahrávanie súborov](21-Nahrávanie-súborov.md).
+ho pod vlastným náhodným názvom a s príponou podľa zisteného typu. Presne to robí metóda `UploadedFile::storeSafely()`, ktorá typ overí podľa
+obsahu (predvolene povolí len obrázky JPEG, PNG, GIF a WebP) a súbor uloží pod náhodným názvom:
+
+```php
+$post->setImage($file->storeSafely(Configuration::UPLOAD_DIR));
+```
+
+Ako druhá vrstva ochrany slúži súbor `public/uploads/.htaccess`, ktorý v adresári s nahranými súbormi vypína PHP a zakazuje prístup k súborom
+s nebezpečnými príponami (`.php`, `.html`, `.svg`, `.js` a pod.). Podrobnosti sú v článku [Nahrávanie súborov](21-Nahrávanie-súborov.md).
 
 ## Zobrazovanie chýb
 
 Detaily chýb (súbor, riadok, zásobník volaní, SQL dopyty) pomáhajú pri vývoji, ale útočníkovi prezrádzajú informácie o aplikácii. Pred nasadením
-(odovzdaním) aplikácie v súbore `App/Configuration.php` nastavte:
+(odovzdaním) aplikácie na server v metóde `framework()` súboru `App/Configuration.php` nastavte:
 
 ```php
-public const SHOW_EXCEPTION_DETAILS = false;
-public const SHOW_SQL_QUERY = false;
+showExceptionDetails: false,
+showSqlQuery: false,
 ```
+
+> __Poznámka:__ Ak parameter `showExceptionDetails` v konfigurácii neuvediete vôbec, framework detaily chýb nezobrazuje (predvolená hodnota je
+> `false`). Šablóna aplikácie ho pre pohodlie pri vývoji nastavuje na `true`.
 
 ## Kontrolný zoznam
 
 - [ ] Všetky výpisy textov od používateľa sú ošetrené funkciou `e()`.
 - [ ] Stránka neobsahuje JavaScript ani štýly priamo v HTML. Ak používate CSP, v konzole prehliadača nie sú hlásenia o jej porušení
-      a `CONTENT_SECURITY_POLICY_REPORT_ONLY` je `false`.
+      a `contentSecurityPolicyReportOnly` je `false`.
 - [ ] Všetky SQL dopyty používajú parametre, `orderBy` obsahuje len povolené hodnoty.
 - [ ] Heslá sú uložené ako hash z `password_hash()`.
-- [ ] Každý kontrolér má metódu `authorize()`, ktorá kontroluje aj vlastníka záznamu.
+- [ ] Verejné sú len kontroléry a akcie, ktoré verejné byť majú. Metóda `authorize()` kontroluje aj vlastníka záznamu a rolu.
 - [ ] Všetky vstupy sú validované na serveri, nie len v HTML formulári.
 - [ ] `setFromRequest()` nastavuje len atribúty uvedené v `$fillable`, citlivé atribúty v zozname nie sú.
-- [ ] Akcie meniace dáta sú dostupné len metódou _POST_.
-- [ ] Nahrané súbory majú overený typ a náhodný názov.
-- [ ] `SHOW_EXCEPTION_DETAILS` a `SHOW_SQL_QUERY` sú vypnuté.
+- [ ] Akcie meniace dáta sú dostupné len metódou _POST_, každý formulár s `method="post"` obsahuje `<?= $csrf->field() ?>` a každý
+      `fetch()` meniaci dáta posiela hlavičku `X-CSRF-Token`. CSRF ochrana nie je vypnutá.
+- [ ] Heslá k databáze sú v súbore `.env`, nie v kóde ani v gite.
+- [ ] Nahrané súbory majú overený typ a náhodný názov (`storeSafely()`).
+- [ ] Na serveri sú `showExceptionDetails` a `showSqlQuery` vypnuté.
 
 ## Čo robí framework a čo vy
 
@@ -341,11 +373,13 @@ public const SHOW_SQL_QUERY = false;
 | XSS | Poskytuje funkciu `e()`, voliteľne posiela hlavičku CSP. | Ošetriť každý výpis v pohľadoch, nepoužívať `innerHTML` s dátami od používateľa. |
 | SQL injection | Metódy modelu podporujú parametre `?`. | Hodnoty posielať ako parametre, `orderBy` brať len zo zoznamu povolených hodnôt. |
 | Heslá | Vzorový autentifikátor overuje heslo cez `password_verify()`. | Pri registrácii ukladať len `password_hash()`. |
-| Autorizácia | Volá `authorize()` pred každou akciou. | Implementovať `authorize()` v každom kontroléri vrátane kontroly vlastníka. |
+| Autorizácia | Volá `authorize()` pred každou akciou, predvolene povolí len prihlásených. | Povoliť verejné akcie, kontrolovať vlastníka záznamu a roly. |
 | Mass assignment | `setFromRequest()` vyžaduje zoznam povolených atribútov. | Do `$fillable` nezaradiť citlivé atribúty. |
-| CSRF | Umožní nastaviť cookies s atribútom `SameSite` (`setCookie()` s poľom volieb). | Kontrolovať metódu _POST_, prípadne doplniť CSRF token. |
+| CSRF | Kontroluje token pri každej žiadosti _POST_/_PUT_/_PATCH_/_DELETE_, poskytuje `$csrf->field()` a `csrfToken()`. | Meniť dáta len metódou _POST_, vložiť token do každého formulára a `fetch()`. |
+| Nahrávanie súborov | `storeSafely()` overí typ a zvolí náhodný názov, `.htaccess` v `public/uploads` vypína PHP. | Ukladať súbory cez `storeSafely()`. |
+| Heslá k DB | Načíta ich zo súboru `.env` (trieda `Env`). | Nedávať heslá do kódu ani do gitu. |
 | Session fixation | Po prihlásení vygeneruje nový identifikátor session (`SessionAuthenticator`). | Pri vlastnej implementácii `IAuthenticator` volať `regenerateId()` po prihlásení. |
-| Chybové hlásenia | Detaily sa dajú vypnúť v konfigurácii. | Pred odovzdaním vypnúť `SHOW_EXCEPTION_DETAILS` a `SHOW_SQL_QUERY`. |
+| Chybové hlásenia | Detaily sa dajú vypnúť v konfigurácii. | Na serveri vypnúť `showExceptionDetails` a `showSqlQuery`. |
 
 ## Zhrnutie
 
@@ -353,7 +387,8 @@ public const SHOW_SQL_QUERY = false;
 - Väčšina útokov vzniká, keď sa dáta dostanú do kontextu, kde sa vykonajú ako kód. Obranou je ošetrenie pri výpise (`e()`) a oddelenie dát od
   kódu (parametre v SQL dopytoch).
 - O prístupe k akciám a záznamom rozhoduje vždy server, nie skryté tlačidlá v pohľade.
-- Akcie meniace dáta prijímajte len metódou _POST_ a zvážte ochranu CSRF tokenom.
+- Akcie meniace dáta prijímajte len metódou _POST_. CSRF token kontroluje framework, vy ho musíte vložiť do každého formulára a `fetch()`.
+- Heslá patria do `.env`, nie do kódu a gitu.
 - Pred odovzdaním prejdite kontrolný zoznam a vypnite zobrazovanie detailov chýb.
 
 ## Otázky a úlohy na precvičenie
@@ -363,6 +398,6 @@ public const SHOW_SQL_QUERY = false;
 2. Vysvetlite, prečo zadanie textu `' OR '1'='1` do vyhľadávania zmení výsledok dopytu poskladaného z reťazcov, ale nezmení výsledok
    parametrizovaného dopytu.
 3. Zapnite CSP v režime „len hlásenie“, prejdite všetky stránky svojej aplikácie a opravte všetky hlásenia v konzole. Potom pravidlá vynúťte.
-4. Doplňte do svojej aplikácie triedu `Csrf` a použite ju vo všetkých formulároch, ktoré menia dáta. Overte, že formulár s chýbajúcim alebo
-   zmeneným tokenom (upravte ho vo vývojárskych nástrojoch) skončí chybou 403.
+4. Skontrolujte, že všetky formuláre vašej aplikácie, ktoré menia dáta, obsahujú `<?= $csrf->field() ?>`. Overte, že formulár s chýbajúcim
+   alebo zmeneným tokenom (upravte ho vo vývojárskych nástrojoch v poli `_token`) skončí chybou 403.
 5. Prejdite kontrolný zoznam na svojej semestrálnej práci a pri každej položke si poznačte, kde v kóde je splnená.

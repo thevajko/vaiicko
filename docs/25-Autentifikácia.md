@@ -19,7 +19,7 @@ Tieto dva pojmy sa často zamieňajú, no znamenajú niečo iné:
 
 | Pojem | Otázka | Príklad | Kde vo Vaííčku |
 |-------|--------|---------|----------------|
-| __Autentifikácia__ | _Kto si?_ | Používateľ zadá login a heslo, aplikácia overí, že je to naozaj _jano_. | autentifikátor (`AUTH_CLASS`), táto kapitola |
+| __Autentifikácia__ | _Kto si?_ | Používateľ zadá login a heslo, aplikácia overí, že je to naozaj _jano_. | autentifikátor (`authClass`), táto kapitola |
 | __Autorizácia__ | _Čo smieš?_ | Používateľ _jano_ smie upravovať svoje príspevky, ale nie cudzie. | metóda `authorize()`, kapitola [Autorizácia](26-Autorizácia.md) |
 
 Autorizácia vždy nadväzuje na autentifikáciu – rozhodnúť, čo smie používateľ robiť, sa dá až vtedy, keď vieme, kto to je. Výnimkou sú akcie
@@ -95,15 +95,33 @@ nepoužívajú rýchle funkcie ako `md5()` alebo `sha1()`.
 V adresári `App/Views/Auth` sa nachádzajú dva pohľady: `login.view.php` a `logout.view.php`. Keďže pri prihlasovaní nepotrebujeme mať menu, pohľady používajú
 iné rozloženie stránky, čo je vidieť z volania `$view->setLayout('auth');`. Tieto pohľady, podobne ako ostatné, používajú Bootstrap na zobrazenie formulára.
 Vzhľad formulára si môžete upraviť podľa svojich potrieb. Ak chcete na prihlasovanie používať svoju vlastnú akciu, môžete v konfigurácii nastaviť jej URL
-adresu (konštanta `App\Configuration::LOGIN_URL`).
+adresu (konštanta `App\Configuration::LOGIN_URL`, ktorú metóda `Configuration::framework()` odovzdá frameworku ako parameter `loginUrl`).
 
-Prihlasovací formulár spracúva akcia `login` v kontroléri `App\Controllers\AuthController`. Akcia zavolá metódu `login()` autentifikátora a podľa
-výsledku buď používateľa presmeruje do administrácie (`admin.index`), alebo znovu zobrazí formulár s hláškou o nesprávnom mene alebo hesle. Akcia
-`logout` používateľa odhlási a zobrazí pohľad `logout.view.php`.
+Prihlasovací formulár sa odosiela metódou _POST_, a preto musí ako každý takýto formulár obsahovať CSRF token (pozri
+[Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)):
+
+```php
+<form class="form-signin" method="post" action="<?= $link->url("login") ?>">
+    <?= $csrf->field() ?>
+    <input name="username" type="text" class="form-control" required autofocus>
+    <input name="password" type="password" class="form-control" required>
+    <button class="btn btn-primary" type="submit" name="submit">Log in</button>
+</form>
+```
+
+Prihlasovací formulár spracúva akcia `login` v kontroléri `App\Controllers\AuthController`. Prihlásiť sa dá len požiadavkou _POST_ (meno a heslo
+nesmú byť v URL adrese). Akcia zavolá metódu `login()` autentifikátora a podľa výsledku buď používateľa presmeruje na stránku, ktorú pôvodne
+chcel otvoriť, prípadne do administrácie (`admin.index`), alebo znovu zobrazí formulár s hláškou o nesprávnom mene alebo hesle (pozri
+[Návrat na pôvodnú stránku po prihlásení](#návrat-na-pôvodnú-stránku-po-prihlásení)). Akcia `logout` používateľa odhlási a zobrazí pohľad
+`logout.view.php`.
+
+Keďže kontrolér `AuthController` musí byť prístupný aj neprihláseným používateľom (inak by sa nikto nemohol prihlásiť), prekrýva metódu
+`authorize()` a povoľuje všetky akcie (pozri [Autorizácia](26-Autorizácia.md)).
 
 ## Implementácia autentifikácie
 
-V triede konfigurácie aplikácie `App\Configuration` sa nachádza konštanta `AUTH_CLASS`, ktorá určuje, ktorá trieda sa použije pri autentifikácii. Vzorová
+V metóde `framework()` triedy konfigurácie aplikácie `App\Configuration` sa nachádza parameter `authClass`, ktorý určuje, ktorá trieda sa použije
+pri autentifikácii (ak je `null`, aplikácia autentifikáciu nepoužíva). Vzorová
 jednoduchá autentifikácia je implementovaná v triede `Framework\Auth\DummyAuthenticator`. Táto trieda je potomkom abstraktnej triedy
 `Framework\Auth\SessionAuthenticator`, ktorá implementuje rozhranie `Framework\Core\IAuthenticator` a stará sa o uloženie prihláseného používateľa do
 _session_, jeho odhlásenie aj o jeho získanie zo _session_. Autentifikácia v triede `DummyAuthenticator` je veľmi jednoduchá, overuje len používateľa _admin_
@@ -113,8 +131,8 @@ Rozdelenie zodpovedností medzi triedami je takéto:
 
 | Trieda / rozhranie | Zodpovednosť |
 |---|---|
-| `IAuthenticator` | Rozhranie s metódami `login()`, `logout()` a `getUser()`. Akúkoľvek triedu, ktorá ho implementuje, je možné nastaviť do `AUTH_CLASS`. |
-| `SessionAuthenticator` | Abstraktná trieda, ktorá rieši všetku prácu so session: pri úspešnom prihlásení vygeneruje nový identifikátor session (`Session::regenerateId()`) a uloží do nej identitu, pri odhlásení session zruší. |
+| `IAuthenticator` | Rozhranie s metódami `login()`, `logout()` a `getUser()`. Akúkoľvek triedu, ktorá ho implementuje, je možné nastaviť do `authClass`. |
+| `SessionAuthenticator` | Abstraktná trieda, ktorá rieši všetku prácu so session: pri úspešnom prihlásení vygeneruje nový identifikátor session (`Session::regenerateId()`) a uloží do nej identitu (pod kľúčom z konštanty `SessionAuthenticator::IDENTITY_SESSION_KEY`), pri odhlásení session zruší. |
 | `DummyAuthenticator` | Vzorový potomok – implementuje len samotné overenie loginu a hesla (metódu `authenticate()`). |
 | `IIdentity` | Rozhranie pre objekt, ktorý reprezentuje prihláseného používateľa. Vyžaduje jedinú metódu `getName()`. |
 | `AppUser` | Obal nad identitou, ktorý dostanete v kontroléri a v pohľade. Funguje aj vtedy, keď nikto prihlásený nie je. |
@@ -219,11 +237,22 @@ class User extends Model implements IIdentity
 }
 ```
 
-Na záver nezabudnite v konfigurácii nastaviť svoju novú triedu ako tú, ktorá sa bude používať v aplikácii:
+Na záver nezabudnite v konfigurácii (metóda `App\Configuration::framework()`) nastaviť svoju novú triedu ako tú, ktorá sa bude používať
+v aplikácii:
 
 ```php
-public const AUTH_CLASS = \App\Auth\DbAuthenticator::class;
+public static function framework(): Config
+{
+    return new Config(
+        authClass: \App\Auth\DbAuthenticator::class,
+        loginUrl: self::LOGIN_URL,
+        // ... ostatné parametre
+    );
+}
 ```
+
+Ak trieda neexistuje alebo neimplementuje rozhranie `IAuthenticator`, framework to zistí hneď pri štarte a vyhodí výnimku
+`InvalidArgumentException` so zrozumiteľnou správou.
 
 > __Poznámka:__ Pri úspešnom prihlásení sa do _session_ uloží celý objekt identity, ktorý vrátila metóda `authenticate()`. Ak potrebujete v aplikácii ďalšie
 > údaje o prihlásenom používateľovi (napr. jeho `id` alebo rolu), stačí ich pridať ako atribúty a metódy do triedy identity. Uložený objekt je však
@@ -248,15 +277,21 @@ tejto informácie môžete obmedziť zobrazovanie tých častí používateľsk�
 <?php endif ?>
 ```
 
-Typickým príkladom je položka menu v rozložení stránky, ktorá zobrazí odkaz na prihlásenie alebo odhlásenie:
+Typickým príkladom je položka menu v rozložení stránky, ktorá zobrazí tlačidlo na odhlásenie alebo odkaz na prihlásenie:
 
 ```php
 <?php if ($user->isLoggedIn()) : ?>
-    <a class="nav-link" href="<?= $link->url('auth.logout') ?>">Odhlásiť (<?= e($user->getName()) ?>)</a>
+    <form method="post" action="<?= $link->url('auth.logout') ?>">
+        <?= $csrf->field() ?>
+        <button type="submit" class="btn btn-link nav-link">Odhlásiť (<?= e($user->getName()) ?>)</button>
+    </form>
 <?php else : ?>
     <a class="nav-link" href="<?= $link->url('auth.login') ?>">Prihlásiť</a>
 <?php endif ?>
 ```
+
+Odhlásenie nie je obyčajný odkaz, ale formulár odosielaný metódou _POST_ s CSRF tokenom (prečo, vysvetľuje časť
+[Odhlásenie](#odhlásenie)).
 
 Objekt `$user` prepošle volanie ostatných metód identite prihláseného používateľa, takže ak má vaša trieda identity napr. metódu `getRole()`, môžete
 volať priamo `$user->getRole()`. Samotnú identitu získate metódou `$user->getIdentity()`. Prepojenie zabezpečuje magická metóda `__call()` v triede
@@ -277,19 +312,22 @@ $authenticator = $this->app->getAuthenticator();
 ```
 
 Prístup pre prihláseného používateľa môžete riešiť v metóde príslušnej akcie, alebo v spoločnej metóde `authorize()`, ktorá sa volá pred každou akciou.
-Metóda je implementovaná v predkovi `Framework\Core\BaseController` (štandardne povolí všetky akcie) a vo svojom kontroléri si ju môžete prekryť. Metóda
-ako parametre dostane žiadosť a názov akcie a postupne môžete implementovať jednotlivé obmedzenia pre príslušné akcie, prípadne naraz pre všetky akcie
-kontroléra, ako je ukázané na nasledujúcom príklade (takto je chránený aj vzorový `AdminController`):
+Metóda je implementovaná v predkovi `Framework\Core\BaseController` a __štandardne povolí akcie len prihláseným používateľom__. Kontrolér, ktorý
+metódu neprekryje (napr. vzorový `AdminController`), je teda automaticky chránený. Metóda ako parametre dostane žiadosť a názov akcie a vo svojom
+kontroléri si ju môžete prekryť – napr. ak má byť časť akcií prístupná aj neprihláseným používateľom:
 
 ```php
 public function authorize(Request $request, string $action): bool
 {
-    return $this->user->isLoggedIn();
+    // akciu index vidí každý, ostatné len prihlásený používateľ
+    return $action === 'index' || $this->user->isLoggedIn();
 }
 ```
 
 Návratová hodnota metódy bude `true` alebo `false`, podľa toho, či sa akcia (všetky akcie) majú vykonať, alebo nie. Ak sa neprihlásený používateľ pokúsi
-pristúpiť na akciu, ktorá nie je povolená, framework ho presmeruje na stránku s prihlásením (adresa z konštanty `LOGIN_URL`, stavový kód 302). Ak je používateľ prihlásený
+pristúpiť na akciu, ktorá nie je povolená, framework ho presmeruje na stránku s prihlásením (adresa z parametra `loginUrl`, stavový kód 302). Ak išlo o požiadavku z JavaScriptu (`fetch()`,
+AJAX) alebo o požiadavku na JSON, framework namiesto presmerovania vráti chybu _401 - Unauthorized_ – JavaScript by inak presmerovanie potichu
+nasledoval a dostal by HTML prihlasovacej stránky (pozri [JavaScript a AJAX](29-JavaScript-a-AJAX.md)). Ak je používateľ prihlásený
 a akcia mu nie je povolená, framework vráti chybu _403 - Forbidden_. Podrobnejšie sa rozhodovaniu o prístupe venuje kapitola [Autorizácia](26-Autorizácia.md).
 
 ## Registrácia používateľa
@@ -338,7 +376,7 @@ prázdny formulár, po odoslaní (`POST`) sa údaje overia, pri chybách sa form
 uloží a presmeruje (vzor Post/Redirect/Get, pozri [Presmerovanie akcie](10-Presmerovanie-akcie.md)). Rola sa nastavuje v kontroléri natvrdo na
 hodnotu `user` – nikdy ju neberte z formulára, inak by sa ktokoľvek mohol zaregistrovať ako administrátor.
 
-Pohľad `App/Views/Auth/register.view.php` obsahuje formulár s poľami `login`, `password` a `password2` odosielaný metódou _POST_ na akciu
+Pohľad `App/Views/Auth/register.view.php` obsahuje formulár s poľami `login`, `password` a `password2` odosielaný metódou _POST_ (s CSRF tokenom `<?= $csrf->field() ?>`) na akciu
 `auth.register` a zoznam chýb (podobne ako v článku [Spracovanie formulárov](20-Spracovanie-formulárov.md)). Pomocou `$view->setLayout('auth');` môže
 použiť rovnaké rozloženie ako prihlasovací formulár.
 
@@ -350,36 +388,38 @@ použiť rovnaké rozloženie ako prihlasovací formulár.
 
 ## Návrat na pôvodnú stránku po prihlásení
 
-Ak neprihlásený používateľ otvorí stránku, ktorá vyžaduje prihlásenie, framework ho presmeruje na prihlasovaciu stránku. Po prihlásení ho vzorová akcia
-`login` presmeruje vždy na rovnakú stránku (`admin.index`). Ak chcete používateľa vrátiť na stránku, ktorú pôvodne otváral, uložte si jej adresu
-do _session_ v metóde `authorize()`:
+Predstavte si, že neprihlásený používateľ dostane od kolegu odkaz na úpravu konkrétneho príspevku. Framework ho presmeruje na prihlasovaciu
+stránku, a bolo by nepríjemné, keby ho po prihlásení poslal na úvodnú stránku administrácie a príspevok by musel hľadať znovu. Framework si preto
+pred presmerovaním na prihlásenie zapamätá do _session_, kam chcel používateľ ísť:
 
-```php
-    public function authorize(Request $request, string $action): bool
-    {
-        if (!$this->user->isLoggedIn()) {
-            $this->app->getSession()->set('returnUrl', $request->server('REQUEST_URI'));
-            return false;
-        }
-        return true;
-    }
-```
+- pri požiadavke _GET_ si zapamätá jej URL adresu,
+- pri požiadavke _POST_ (napr. formulár odoslaný po tom, ako session vypršala) sa odoslanie formulára presmerovaním zopakovať nedá. Framework si
+  preto zapamätá stránku s formulárom, ktorú zistí z hlavičky `Referer` – ale len vtedy, ak patrí tejto aplikácii.
 
-A v akcii `login` v kontroléri `AuthController` po úspešnom prihlásení použite uloženú adresu:
+Akcia `login` v kontroléri `AuthController` po úspešnom prihlásení zavolá metódu `redirectToIntended()` z triedy `BaseController`:
 
 ```php
             if ($logged) {
-                $session = $this->app->getSession();
-                $returnUrl = $session->get('returnUrl');
-                $session->remove('returnUrl');
-                return $this->redirect($returnUrl ?? $this->url('admin.index'));
+                // návrat na pôvodnú stránku, inak do administrácie
+                return $this->redirectToIntended($this->url('admin.index'));
             }
 ```
 
-> __Pozor!__ Adresu na návrat nikdy neberte z parametra v URL adrese (napr. `?return=...`) bez kontroly. Útočník by tak mohol používateľa po prihlásení
-> presmerovať na podvodnú stránku.
+Metóda presmeruje na zapamätanú stránku a ak žiadna nie je (používateľ prišiel na prihlásenie priamo), na URL adresu uvedenú ako parameter.
+Zapamätaná adresa sa použije __len raz__ (po použití sa zo session zmaže), platí __30 minút__ a framework ukladá len __lokálnu cestu__
+(napr. `/?c=post&a=edit&id=5`), nikdy celú adresu s doménou.
+
+> __Pozor!__ Posledné pravidlo chráni pred útokom _open redirect_: ak by sa dalo podstrčiť ľubovoľnú cieľovú adresu, útočník by poslal obeti
+> odkaz na skutočnú prihlasovaciu stránku vašej aplikácie, ktorá by ju však po prihlásení presmerovala na podvodnú stránku (napr. s falošným
+> formulárom „zadajte heslo znova“). Preto si adresu na návrat ani vo vlastnom kóde nikdy neberte z parametra v URL adrese (napr. `?return=...`)
+> bez kontroly.
 
 ## Odhlásenie
+
+Odhlásenie mení stav aplikácie, preto je akcia `logout` dostupná len cez požiadavku _POST_ s CSRF tokenom – v rozložení stránky je to formulár
+s tlačidlom (pozri [Použitie autentifikácie v pohľadoch](#použitie-autentifikácie-v-pohľadoch)). Požiadavka _GET_ na `auth.logout` (napr. obyčajný
+odkaz) skončí chybou _405 - Method Not Allowed_. Keby odhlásenie fungovalo cez odkaz, ktorákoľvek cudzia stránka by mohla používateľa odhlásiť,
+napr. obrázkom `<img src="https://vasa-aplikacia/?c=auth&a=logout">`.
 
 Metóda `logout()` triedy `SessionAuthenticator` nezmaže len identitu používateľa, ale zruší __celú session__ (metóda `destroy()` triedy
 `Framework\Http\Session`) a prehliadaču pošle pokyn na zmazanie cookie so session. Po odhlásení sa preto stratia aj všetky ostatné údaje,
@@ -391,12 +431,15 @@ ktoré ste do session uložili (napr. obsah košíka). Ak to vo vašej aplikáci
   Hash nikdy neporovnávajte operátorom `==` s novým výsledkom `password_hash()` – kvôli náhodnej soli by sa nezhodoval nikdy.
 - __Príliš krátky stĺpec `password`.__ Ak má stĺpec napr. 50 znakov, databáza hash pri uložení oreže (alebo uloženie zlyhá) a prihlásenie potom
   nikdy neprejde. Použite `VARCHAR(255)`.
-- __Zabudnuté nastavenie `AUTH_CLASS`.__ Vytvoríte `DbAuthenticator`, no v konfigurácii ostane `DummyAuthenticator` – prihlásiť sa dá len ako
+- __Zabudnuté nastavenie `authClass`.__ Vytvoríte `DbAuthenticator`, no v konfigurácii ostane `DummyAuthenticator` – prihlásiť sa dá len ako
   _admin/admin_ a vaši používatelia z databázy nie.
 - __Volanie metódy identity bez kontroly prihlásenia.__ Napr. `$user->getRole()` v pohľade, ktorý vidí aj neprihlásený používateľ, skončí
   výnimkou. Najskôr overte `$user->isLoggedIn()`.
 - __Identita bez rozhrania `IIdentity`.__ Ak metóda `authenticate()` vráti objekt, ktorý rozhranie neimplementuje, framework vyhodí výnimku
   _„Authenticated identity must implement IIdentity interface.“_
+- __Formulár bez CSRF tokenu.__ Prihlasovací, registračný aj odhlasovací formulár musí obsahovať `<?= $csrf->field() ?>`, inak
+  framework odpovie chybou _403_.
+- __Odhlásenie ako odkaz.__ Odkaz `<a href="...auth.logout">` odošle požiadavku _GET_, ktorá skončí chybou _405_. Použite formulár s metódou _POST_.
 - __Kontrola prihlásenia len v pohľade.__ Skrytý odkaz nezabráni tomu, aby používateľ zadal adresu akcie priamo. Akcie chráňte v kontroléri.
 
 ## Zhrnutie
@@ -404,8 +447,10 @@ ktoré ste do session uložili (napr. obsah košíka). Ak to vo vašej aplikáci
 - Autentifikácia zisťuje, __kto__ je používateľ, autorizácia rozhoduje, __čo smie__.
 - Prihlásený používateľ sa pamätá v session – na serveri sú uložené údaje, prehliadač má len ich identifikátor v cookie.
 - Heslá sa ukladajú len ako hash z `password_hash()` a overujú funkciou `password_verify()`.
-- Vlastnú autentifikáciu vytvoríte ako potomka `SessionAuthenticator` s metódou `authenticate()` a nastavíte ju v `Configuration::AUTH_CLASS`.
+- Vlastnú autentifikáciu vytvoríte ako potomka `SessionAuthenticator` s metódou `authenticate()` a nastavíte ju parametrom `authClass` v `Configuration::framework()`.
 - Prihláseného používateľa zistíte cez `$this->user` v kontroléri a `$user` v pohľade, typicky metódou `isLoggedIn()`.
+- Prihlásenie aj odhlásenie prebieha len cez _POST_ formulár s CSRF tokenom; po prihlásení `redirectToIntended()` vráti používateľa na pôvodnú
+  stránku.
 
 ## Otázky a úlohy na precvičenie
 

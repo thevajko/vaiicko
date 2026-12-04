@@ -39,7 +39,8 @@ Proces spracovania požiadavky až po vrátenie odpovede je nasledovný:
    `HomeController`. Plne kvalifikovaný názov triedy je na základe konvencií použitých v frameworku `App\Controllers\HomeController`, tým pádom táto trieda musí byť 
    umiestnená v súbore `App/Controllers/HomeController.php`.
 2. V tejto triede hľadá metódu podľa obsahu parametra `a` (a ako _action_), našom prípade `index`. Metóda danej triedy kontroléra zodpovedá akcii. Pred
-   spustením akcie framework zavolá metódu kontroléra `authorize()`, ktorá rozhodne, či je možné akciu vykonať (viac v článku [Autentifikácia](25-Autentifikácia.md)).
+   spustením akcie framework zavolá metódu kontroléra `authorize()`, ktorá rozhodne, či je možné akciu vykonať. Ak ju kontrolér neprepíše, akciu
+   môže vykonať len prihlásený používateľ (viac v článku [Autorizácia](26-Autorizácia.md)).
 3. Metóda akcie dostane ako parameter inštanciu triedy `Request` s údajmi o žiadosti, vo svojom tele vykoná definovanú aplikačnú logiku a vyberie pohľad,
    ktorý sa má poslať ako odpoveď na žiadosť používateľa. Ak neuvediete, aký pohľad sa má použiť, štandardne sa použije pohľad, ktorý sa nachádza v adresári
    `App/Views/` v podadresári, ktorý sa volá rovnako ako názov kontroléra. Súbor sa volá rovnako ako názov akcie, ku ktorému sa pridá prípona `.view.php`.
@@ -86,7 +87,9 @@ class HomeController extends BaseController
 Všimnite si niekoľko vecí:
 
 - Trieda je v mennom priestore `App\Controllers` a dedí z triedy `BaseController`. To platí pre každý kontrolér.
-- Metóda `authorize()` vracia vždy `true` – všetky akcie tohto kontroléra môže spustiť ktokoľvek, aj neprihlásený používateľ.
+- Metóda `authorize()` vracia vždy `true` – všetky akcie tohto kontroléra môže spustiť ktokoľvek, aj neprihlásený používateľ. Bez nej by
+  platila predvolená implementácia z `BaseController`, ktorá povoľuje akcie len prihláseným používateľom, a neprihlásený návštevník by bol
+  namiesto úvodnej stránky presmerovaný na prihlásenie.
 - Kontrolér má dve akcie: `index` a `contact`. Obe len zavolajú metódu `html()`, ktorá vytvorí odpoveď z pohľadu. Keďže metóde `html()`
   neodovzdávame názov pohľadu, použije sa pohľad podľa názvu akcie: `App/Views/Home/index.view.php`, resp. `App/Views/Home/contact.view.php`.
 
@@ -118,7 +121,7 @@ akcie v URL adrese sa musí s názvom metódy zhodovať __presne, vrátane veľk
 metóda zdedená od predka `BaseController` (napr. `authorize()` či `setApp()`). Rovnako
 zareaguje, ak názov kontroléra alebo akcie v URL adrese nie je platný identifikátor (môže obsahovať len písmená bez diakritiky, číslice a podčiarnik
 a nesmie začínať číslicou). Ak sa vaša stránka nezobrazí, skontrolujte názov kontroléra a akcie v URL adrese, názov súboru a veľké a malé písmená.
-Ak máte v konfigurácii zapnuté zobrazovanie detailov chýb (`SHOW_EXCEPTION_DETAILS`), pod chybou sa zobrazí aj presný dôvod, napr. ktorý súbor
+Ak máte v konfigurácii zapnuté zobrazovanie detailov chýb (nastavenie `showExceptionDetails`), pod chybou sa zobrazí aj presný dôvod, napr. ktorý súbor
 kontroléra sa nenašiel alebo ktorá akcia v kontroléri chýba.
 
 Kontrola platného identifikátora nie je samoúčelná. Hodnoty parametrov `c` a `a` zadáva používateľ a môže do nich napísať čokoľvek. Keďže framework
@@ -152,6 +155,9 @@ z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedos
 3. Ktorý súbor s kontrolérom a ktorý pohľad bude framework hľadať pre adresu `?c=article&a=list`?
 4. Pridajte do kontroléra `HomeController` verejnú pomocnú metódu (napr. `helper()`), ktorá vráti reťazec, a zavolajte ju cez URL adresu
    `?a=helper`. Čo sa stane? Potom metódu zmeňte na `private` a skúste to znova.
-5. Zapnite a vypnite v konfigurácii konštantu `SHOW_EXCEPTION_DETAILS` a porovnajte, ako vyzerá chyba _404_ v oboch prípadoch.
+5. Zapnite a vypnite v metóde `Configuration::framework()` nastavenie `showExceptionDetails` a porovnajte, ako vyzerá chyba _404_ v oboch
+   prípadoch.
+6. Zakomentujte v kontroléri `HomeController` metódu `authorize()` a otvorte úvodnú stránku ako neprihlásený používateľ. Čo sa stane a prečo?
+   Potom metódu vráťte späť.
 
 V nasledujúcej kapitole [Vytvorenie vlastnej stránky](06-Vytvorenie-vlastnej-stránky.md) si vytvoríte vlastnú akciu, pohľad aj kontrolér.
