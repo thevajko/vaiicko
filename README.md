@@ -6,12 +6,13 @@ This framework was created to support the teaching of the subject Development of
 
 # Instructions and documentation 
 
-The framework source code is fully commented. In case you need additional information to understand,
-visit the [WIKI stránky](https://github.com/thevajko/vaiicko/wiki/00-%C3%9Avodn%C3%A9-inform%C3%A1cie) (only in Slovak).
+The framework source code is fully commented. The documentation of version 4 is in the [`docs`](docs/README.md) directory
+(in Slovak). If you have a project in version 3, read [UPGRADING.md](UPGRADING.md) (in Slovak) first. The
+[wiki](https://github.com/thevajko/vaiicko/wiki/00-%C3%9Avodn%C3%A9-inform%C3%A1cie) describes version 3.
 
 # Requirements
 
-- __PHP 8.0__ or newer with the __PDO__ extension
+- __PHP 8.2__ or newer (tested on 8.3 and 8.6) with the __PDO__ (`pdo_mysql`), __mbstring__ and __fileinfo__ extensions
 
 # Getting started
 

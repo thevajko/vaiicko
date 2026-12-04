@@ -1,49 +1,51 @@
-# Prechod z verzie 3
+# Prechod z verzie 3 na verziu 4
+
+> Návod je určený pre tých, ktorí majú projekt vo verzii 3.x. Dokumentácia verzie 4 je v adresári [`docs`](docs/README.md).
 
 Verzia 4 frameworku Vaííčko prináša najmä zmeny v oblasti bezpečnosti. Viaceré ochrany, ktoré si v predchádzajúcich verziách musel
 programátor zapnúť alebo naprogramovať sám, sú teraz súčasťou frameworku a sú __zapnuté predvolene__ (_secure by default_). Aplikácia
 napísaná pre verziu 3 preto vo verzii 4 bez úprav fungovať nebude: formuláre bez CSRF tokenu skončia chybou _403_, verejné stránky
 budú vyžadovať prihlásenie a aplikácia sa nepripojí k databáze, kým nevytvoríte súbor `.env`.
 
-V tejto kapitole nájdete:
+V tomto návode nájdete:
 
 - prehľad zmien medzi verziami 3.0.9 a 4,
 - postup, ako prejsť s existujúcim projektom na verziu 4,
 - najčastejšie problémy po prechode a ich riešenie.
 
 > __Poznámka:__ Ak projekt začínate odznova, túto kapitolu nepotrebujete. Stiahnite si aktuálnu verziu frameworku a postupujte podľa
-> kapitoly [Inštalácia](01-Inštalácia.md).
+> kapitoly [Inštalácia](docs/01-Inštalácia.md).
 
 ## Prehľad zmien
 
 | Oblasť | Verzia 3 | Verzia 4 | Podrobnosti |
 |---|---|---|---|
-| Heslá k databáze | konštanty `DB_*` v `App\Configuration`, `docker/.env` v gite | súbor `.env` v koreni projektu, ktorý nie je v gite | [Pripojenie k databázovému serveru](13-Pripojenie-k-databáze.md) |
-| Konfigurácia frameworku | konštanty v `App\Configuration` | objekt `Config` vytvorený v `App\Configuration::framework()` | [Štruktúra projektu a konvencie](03-Štruktúra-projektu-a-konvencie.md) |
-| Prístup ku kontroléru | predvolene povolený všetkým | predvolene __len prihláseným__, verejný kontrolér musí prepísať `authorize()` | [Autorizácia](26-Autorizácia.md) |
-| CSRF ochrana | nebola | __zapnutá__, každý POST formulár potrebuje `<?= $csrf->field() ?>`, `fetch()` hlavičku `X-CSRF-Token` | [Bezpečnosť](27-Bezpečnosť.md) |
-| Odhlásenie | odkaz (GET) | formulár (POST) s CSRF tokenom, GET vráti _405_ | [Autentifikácia](25-Autentifikácia.md) |
-| Oznámenia po presmerovaní | ručne cez session | `$this->flash('success', 'text')`, layout ich zobrazí (`$flash`) | [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy) |
-| Povolené HTTP metódy akcie | ručná kontrola `isPost()` | atribút `#[AllowedMethods('POST')]`, inak _405_ | [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie) |
-| Neprihlásený používateľ pri AJAX/fetch | presmerovanie na prihlásenie | chyba _401_ | [JavaScript a AJAX](29-JavaScript-a-AJAX.md) |
-| Prihlásený používateľ v session | celý objekt identity | len identifikátor (`IIdentity::getId()`), identita sa načíta pri každej žiadosti metódou `loadIdentity()` | [Autentifikácia](25-Autentifikácia.md#prečo-je-v-session-len-identifikátor) |
-| Autentifikácia v šablóne | `DummyAuthenticator` (len _admin_) | `App\Auth\DbAuthenticator` a model `User` (tabuľka `users`, skripty v `docker/sql`) | [Autentifikácia](25-Autentifikácia.md) |
-| Po prihlásení | vždy na pevne zadanú stránku | návrat na stránku, ktorú chcel používateľ otvoriť (`redirectToIntended()`) | [Autentifikácia](25-Autentifikácia.md) |
-| Presmerovanie | kód _301_ | kód _302_ | [Presmerovanie akcie](10-Presmerovanie-akcie.md) |
-| Nahrávanie súborov | len `store()` | `validate()`, `storeSafely()`, `public/uploads/.htaccess` | [Nahrávanie súborov](21-Nahrávanie-súborov.md) |
-| Viac súborov v jednom poli (`photos[]`) | nefungovalo | `$request->file('photos')` vráti pole | [Nahrávanie súborov](21-Nahrávanie-súborov.md) |
-| Názov akcie v URL | nezáležalo na veľkosti písmen | musí presne zodpovedať názvu metódy | [Vytvorenie vlastnej stránky](06-Vytvorenie-vlastnej-stránky.md) |
-| `SnakeConventions` | `BlogPost` → tabuľka `blogposts` | `BlogPost` → tabuľka `blog_posts` | [Tvorba vlastného modelu](14-Tvorba-vlastných-modelov.md) |
-| `Model::save()` pri vkladaní | vkladal aj stĺpce s hodnotou `null` | stĺpce s `null` vynechá, použijú sa `DEFAULT` hodnoty z DB | [Ukladanie dát modelu do DB](16-Ukladanie-modelu-do-DB.md) |
-| Detaily chýb | konštanta `SHOW_EXCEPTION_DETAILS` | premenná `APP_DEBUG` v `.env` (bez nej sa detaily nezobrazujú) | [Ošetrovanie chýb](23-Ošetrovanie-chýb.md) |
-| `orderBy` v `getAll()` | ľubovoľný SQL | len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka | [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md) |
-| Model v JSON | všetky atribúty | bez atribútov s `password`, `token`, `secret` v názve, ďalšie skryje `$hidden`, zoznam povolených `$visible` | [Tvorba Web API](28-Tvorba-Web-API.md) |
-| Content Security Policy | vypnutá | zapnutá v režime „len hlásenie“ (porušenia v konzole prehliadača) | [Bezpečnosť](27-Bezpečnosť.md) |
-| Bezpečnostné hlavičky | žiadne | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, na HTTPS cookie session `Secure` | [Bezpečnosť](27-Bezpečnosť.md) |
-| Presmerovanie na adresu od používateľa | len `redirect()` | `redirectLocal()` a `redirectBack()` (ochrana pred _open redirect_) | [Presmerovanie akcie](10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa) |
-| Vypršanie session | podľa nastavení PHP | po hodine nečinnosti (`sessionIdleTimeout`) | [Session a cookies](22-Session-a-cookies.md#vypršanie-session) |
-| Hádanie hesla | bez obmedzenia | po 5 zlých pokusoch na login z jednej IP adresy (a po 50 z jednej IP adresy celkovo) blokovanie na 5 minút (`loginMaxAttempts`, `loginMaxAttemptsPerIp`) | [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla) |
-| Vzorový príklad | nebol | samostatný repozitár [crud-example](https://github.com/thevajko/crud-example) (správa príspevkov s Bootstrapom) | [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky) |
+| Heslá k databáze | konštanty `DB_*` v `App\Configuration`, `docker/.env` v gite | súbor `.env` v koreni projektu, ktorý nie je v gite | [Pripojenie k databázovému serveru](docs/13-Pripojenie-k-databáze.md) |
+| Konfigurácia frameworku | konštanty v `App\Configuration` | objekt `Config` vytvorený v `App\Configuration::framework()` | [Štruktúra projektu a konvencie](docs/03-Štruktúra-projektu-a-konvencie.md) |
+| Prístup ku kontroléru | predvolene povolený všetkým | predvolene __len prihláseným__, verejný kontrolér musí prepísať `authorize()` | [Autorizácia](docs/26-Autorizácia.md) |
+| CSRF ochrana | nebola | __zapnutá__, každý POST formulár potrebuje `<?= $csrf->field() ?>`, `fetch()` hlavičku `X-CSRF-Token` | [Bezpečnosť](docs/27-Bezpečnosť.md) |
+| Odhlásenie | odkaz (GET) | formulár (POST) s CSRF tokenom, GET vráti _405_ | [Autentifikácia](docs/25-Autentifikácia.md) |
+| Oznámenia po presmerovaní | ručne cez session | `$this->flash('success', 'text')`, layout ich zobrazí (`$flash`) | [Session a cookies](docs/22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy) |
+| Povolené HTTP metódy akcie | ručná kontrola `isPost()` | atribút `#[AllowedMethods('POST')]`, inak _405_ | [Spracovanie formulárov](docs/20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie) |
+| Neprihlásený používateľ pri AJAX/fetch | presmerovanie na prihlásenie | chyba _401_ | [JavaScript a AJAX](docs/29-JavaScript-a-AJAX.md) |
+| Prihlásený používateľ v session | celý objekt identity | len identifikátor (`IIdentity::getId()`), identita sa načíta pri každej žiadosti metódou `loadIdentity()` | [Autentifikácia](docs/25-Autentifikácia.md#prečo-je-v-session-len-identifikátor) |
+| Autentifikácia v šablóne | `DummyAuthenticator` (len _admin_) | `App\Auth\DbAuthenticator` a model `User` (tabuľka `users`, skripty v `docker/sql`) | [Autentifikácia](docs/25-Autentifikácia.md) |
+| Po prihlásení | vždy na pevne zadanú stránku | návrat na stránku, ktorú chcel používateľ otvoriť (`redirectToIntended()`) | [Autentifikácia](docs/25-Autentifikácia.md) |
+| Presmerovanie | kód _301_ | kód _302_ | [Presmerovanie akcie](docs/10-Presmerovanie-akcie.md) |
+| Nahrávanie súborov | len `store()` | `validate()`, `storeSafely()`, `public/uploads/.htaccess` | [Nahrávanie súborov](docs/21-Nahrávanie-súborov.md) |
+| Viac súborov v jednom poli (`photos[]`) | nefungovalo | `$request->file('photos')` vráti pole | [Nahrávanie súborov](docs/21-Nahrávanie-súborov.md) |
+| Názov akcie v URL | nezáležalo na veľkosti písmen | musí presne zodpovedať názvu metódy | [Vytvorenie vlastnej stránky](docs/06-Vytvorenie-vlastnej-stránky.md) |
+| `SnakeConventions` | `BlogPost` → tabuľka `blogposts` | `BlogPost` → tabuľka `blog_posts` | [Tvorba vlastného modelu](docs/14-Tvorba-vlastných-modelov.md) |
+| `Model::save()` pri vkladaní | vkladal aj stĺpce s hodnotou `null` | stĺpce s `null` vynechá, použijú sa `DEFAULT` hodnoty z DB | [Ukladanie dát modelu do DB](docs/16-Ukladanie-modelu-do-DB.md) |
+| Detaily chýb | konštanta `SHOW_EXCEPTION_DETAILS` | premenná `APP_DEBUG` v `.env` (bez nej sa detaily nezobrazujú) | [Ošetrovanie chýb](docs/23-Ošetrovanie-chýb.md) |
+| `orderBy` v `getAll()` | ľubovoľný SQL | len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka | [Načítanie dát do modelu](docs/15-Načítanie-dát-do-modelu.md) |
+| Model v JSON | všetky atribúty | bez atribútov s `password`, `token`, `secret` v názve, ďalšie skryje `$hidden`, zoznam povolených `$visible` | [Tvorba Web API](docs/28-Tvorba-Web-API.md) |
+| Content Security Policy | vypnutá | zapnutá v režime „len hlásenie“ (porušenia v konzole prehliadača) | [Bezpečnosť](docs/27-Bezpečnosť.md) |
+| Bezpečnostné hlavičky | žiadne | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, na HTTPS cookie session `Secure` | [Bezpečnosť](docs/27-Bezpečnosť.md) |
+| Presmerovanie na adresu od používateľa | len `redirect()` | `redirectLocal()` a `redirectBack()` (ochrana pred _open redirect_) | [Presmerovanie akcie](docs/10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa) |
+| Vypršanie session | podľa nastavení PHP | po hodine nečinnosti (`sessionIdleTimeout`) | [Session a cookies](docs/22-Session-a-cookies.md#vypršanie-session) |
+| Hádanie hesla | bez obmedzenia | po 5 zlých pokusoch na login z jednej IP adresy (a po 50 z jednej IP adresy celkovo) blokovanie na 5 minút (`loginMaxAttempts`, `loginMaxAttemptsPerIp`) | [Autentifikácia](docs/25-Autentifikácia.md#ochrana-proti-hádaniu-hesla) |
+| Vzorový príklad | nebol | samostatný repozitár [crud-example](https://github.com/thevajko/crud-example) (správa príspevkov s Bootstrapom) | [Ako používať framework](docs/05-Ako-používať-framework.md#vzorový-príklad-príspevky) |
 | Verzia frameworku | `App\Configuration::FW_VERSION` | `Framework\Core\App::VERSION` | – |
 
 ## Postup prechodu
@@ -160,7 +162,7 @@ Kontroléry, ktoré `authorize()` už prepisujú, ostávajú bez zmeny.
 4. Odhlásenie zmeňte z odkazu na formulár s metódou POST (pozri layout `root.layout.view.php` vo verzii 4).
 5. Ak JavaScript volá akcie, ktoré vyžadujú prihlásenie, ošetrite odpoveď _401_ (session vypršala), napr. presmerovaním na prihlásenie.
    Posielajte vo `fetch()` aj hlavičku `Accept: application/json`, aby framework žiadosť rozpoznal aj mimo HTTPS a `localhost` (pozri
-   [JavaScript a AJAX](29-JavaScript-a-AJAX.md)).
+   [JavaScript a AJAX](docs/29-JavaScript-a-AJAX.md)).
 
 Odkazy (`<a href="...">`), ktoré niečo mažú alebo menia, zmeňte na formuláre s metódou POST a príslušné akcie označte atribútom
 `#[AllowedMethods('POST')]` (alebo ponechajte ručnú kontrolu `$request->isPost()`). GET požiadavky CSRF token nekontrolujú,
@@ -201,7 +203,7 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6).
   naozaj potrebuje (napr. verejný `token` na zdieľanie), vymenujte atribúty pre JSON v modeli v zozname `$visible`, alebo pole
   pre klienta zostavte v kontroléri.
 - __Content Security Policy:__ šablóna `App/Configuration.php` ju zapína v režime „len hlásenie“. Ak používate iné CDN alebo vložené stránky,
-  prehliadač v konzole nahlási porušenia, nič však nezablokuje. Doplňte servery do pravidiel (pozri [Bezpečnosť](27-Bezpečnosť.md)).
+  prehliadač v konzole nahlási porušenia, nič však nezablokuje. Doplňte servery do pravidiel (pozri [Bezpečnosť](docs/27-Bezpečnosť.md)).
 - __Názvy akcií v URL:__ akcia sa spustí len vtedy, ak názov v URL presne zodpovedá názvu metódy. Skontrolujte ručne písané odkazy
   (napr. `?a=MyPage` nespustí metódu `myPage()`). Odkazy vytvorené cez `$link->url()` sú v poriadku.
 - __Návratový typ akcií:__ akciou je len verejná metóda s návratovým typom `Response`. Ak niektorá akcia nemá uvedené `: Response`

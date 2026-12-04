@@ -6,7 +6,7 @@ pokrývali základné funkcie frameworku, ktoré predpokladáme, že môžete po
 > __Táto dokumentácia platí pre verziu frameworku 4.__ Dokumentácia je súčasťou repozitára, takže vždy zodpovedá kódu, ktorý máte
 > stiahnutý (vetva alebo verzia v Gite). Verziu frameworku vidíte na úvodnej stránke aplikácie (konštanta `Framework\Core\App::VERSION`).
 > Ak používate verziu 3.x, pozrite si [wiki stránky](https://github.com/thevajko/vaiicko/wiki). Ak prechádzate z verzie 3 na verziu 4,
-> začnite kapitolou [Prechod z verzie 3](31-Prechod-z-verzie-3.md).
+> začnite návodom [Prechod z verzie 3 na verziu 4](../UPGRADING.md).
 
 Ak nájdete v textoch nejakú chybu, alebo nepresnosť, kontaktujte nás mailom, alebo cez MS Teams.
 
@@ -63,4 +63,5 @@ Ak nájdete v textoch nejakú chybu, alebo nepresnosť, kontaktujte nás mailom,
 ### Prílohy
 
 30. [Prehľad tried Request a Response](30-Prehľad-tried-Request-a-Response.md)
-31. [Prechod z verzie 3](31-Prechod-z-verzie-3.md)
+
+Návod na prechod z verzie 3 nie je súčasťou dokumentácie, je v súbore [UPGRADING.md](../UPGRADING.md) v koreni repozitára.

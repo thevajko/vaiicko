@@ -13,8 +13,8 @@ V tejto kapitole sa dozviete:
 - čo všetko vám framework uľahčí a čo zostane na vás,
 - aké znalosti budete pri práci s ním potrebovať a ako postupovať pri čítaní tejto dokumentácie.
 
-> __Poznámka:__ Táto dokumentácia platí pre verziu frameworku 4. Ak máte projekt vytvorený vo verzii 3, prečítajte si najskôr kapitolu
-> [Prechod z verzie 3](31-Prechod-z-verzie-3.md).
+> __Poznámka:__ Táto dokumentácia platí pre verziu frameworku 4. Ak máte projekt vytvorený vo verzii 3, prečítajte si najskôr návod
+> [Prechod z verzie 3 na verziu 4](https://github.com/thevajko/vaiicko/blob/v4/UPGRADING.md) (súbor `UPGRADING.md` v koreni repozitára).
 
 ## Čo je webový framework a prečo ho používať
 
