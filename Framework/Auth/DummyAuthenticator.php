@@ -25,7 +25,7 @@ class DummyAuthenticator extends SessionAuthenticator
         parent::__construct($app);
     }
 
-    protected function authenticate(string $username, string $password): ?IIdentity
+    protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
     {
         if ($username === self::LOGIN && password_verify($password, self::PASSWORD_HASH)) {
             return new DummyUser(self::LOGIN, self::USERNAME);

@@ -158,7 +158,7 @@ use Framework\Core\IIdentity;
 
 class DbAuthenticator extends SessionAuthenticator
 {
-    protected function authenticate(string $username, string $password): ?IIdentity
+    protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
     {
         $user = User::getAll('`login` = ?', [$username])[0] ?? null;
         if ($user !== null && password_verify($password, $user->getPassword())) {
@@ -181,6 +181,9 @@ Všimnite si niekoľko detailov:
 - Metóda `getAll()` vracia pole, preto sa berie prvý prvok `[0]`. Operátor `??` zabezpečí hodnotu `null`, ak sa používateľ nenašiel.
 - Pri neexistujúcom používateľovi aj pri zlom hesle metóda vráti rovnaký výsledok (`null`). Útočník tak z odpovede nezistí, či daný login
   v aplikácii existuje.
+- Atribút `#[\SensitiveParameter]` (PHP 8.2) zabezpečí, že ak počas prihlasovania vznikne chyba (napr. nedostupná databáza), heslo sa
+  nezobrazí vo výpise zásobníka volaní na chybovej stránke ani v logu. Namiesto neho tam bude `Object(SensitiveParameterValue)`.
+  Uvádzajte ho pri každom parametri s heslom.
 - Metóda `loadIdentity()` dostane identifikátor, ktorý pri prihlásení vrátila metóda `getId()` identity, a podľa neho používateľa načíta.
 
 ### Prečo je v session len identifikátor

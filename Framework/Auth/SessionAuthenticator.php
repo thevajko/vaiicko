@@ -50,10 +50,11 @@ abstract class SessionAuthenticator implements IAuthenticator
      * This method must be implemented by subclasses to provide the actual authentication logic.
      *
      * @param string $username User's login attempt.
-     * @param string $password User's password attempt.
+     * @param string $password User's password attempt. #[\SensitiveParameter] hides it in stack traces (error pages, logs),
+     *                         implementations should mark the parameter the same way.
      * @return IIdentity|null Implementations should return an IIdentity on successful authentication, or null on failure.
      */
-    protected abstract function authenticate(string $username, string $password): ?IIdentity;
+    protected abstract function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity;
 
     /**
      * Abstract method to load the identity of the logged-in user by its identifier stored in the session.
@@ -70,7 +71,7 @@ abstract class SessionAuthenticator implements IAuthenticator
      * Logs in a user with the specified credentials.
      * @inheritdoc
      */
-    public function login(string $username, string $password): bool
+    public function login(string $username, #[\SensitiveParameter] string $password): bool
     {
         // Protection against guessing passwords: too many failed attempts block further attempts for a while
         $throttle = $this->loginThrottle();

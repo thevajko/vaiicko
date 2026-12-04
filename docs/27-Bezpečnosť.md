@@ -232,6 +232,8 @@ $posts = Post::getAll(orderBy: $orderBy);
 * Heslá nikdy neukladajte v čitateľnej podobe. Ukladajte len ich _hash_ vytvorený funkciou `password_hash()` a overujte ich funkciou `password_verify()`.
 * Nepoužívajte funkcie `md5()` ani `sha1()`, na hashovanie hesiel nie sú vhodné.
 * Pri neúspešnom prihlásení neprezrádzajte, či bol zlý login alebo heslo.
+* Parametre s heslom označte atribútom `#[\SensitiveParameter]`, aby sa heslo pri chybe nezobrazilo vo výpise zásobníka volaní
+  (pozri [Autentifikácia](25-Autentifikácia.md#overovanie-používateľov-z-databázy)).
 * Obmedzte počet pokusov o prihlásenie, inak útočník môže heslá skúšať automaticky. Framework po 5 neúspešných pokusoch prihlásenie na 5 minút
   zablokuje (pozri [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla)).
 * Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorových používateľov _admin_/_admin_ a _user_/_user_

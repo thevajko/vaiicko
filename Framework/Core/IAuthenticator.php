@@ -25,7 +25,7 @@ interface IAuthenticator
      * @param string $password The user's password.
      * @return bool True if authentication is successful; false otherwise.
      */
-    public function login(string $username, string $password): bool;
+    public function login(string $username, #[\SensitiveParameter] string $password): bool;
 
     /**
      * Logs out the currently authenticated user.

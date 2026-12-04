@@ -21,7 +21,7 @@ class DbAuthenticator extends SessionAuthenticator
      * Verifies the login and the password. Returns the same result (null) for an unknown login and a wrong password,
      * so an attacker cannot find out which logins exist.
      */
-    protected function authenticate(string $username, string $password): ?IIdentity
+    protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
     {
         // The login is sent as a parameter (?), never concatenated into the SQL (SQL injection)
         $user = User::getAll('`login` = ?', [$username])[0] ?? null;
