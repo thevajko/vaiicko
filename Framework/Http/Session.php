@@ -71,6 +71,22 @@ class Session
     }
 
     /**
+     * Retrieves a value from the session and removes it.
+     *
+     * Useful for one-time values (e.g., the URL to return to after the login), which must not be used again.
+     *
+     * @param string $key The key of the session variable to retrieve.
+     * @param mixed|null $default The value to return if the session key does not exist.
+     * @return mixed The session variable's value or the default value.
+     */
+    public function pull(string $key, mixed $default = null): mixed
+    {
+        $value = $this->get($key, $default);
+        $this->remove($key);
+        return $value;
+    }
+
+    /**
      * Removes a session variable.
      *
      * This method deletes the specified session variable from the session data. If the key does not exist, no action

@@ -110,7 +110,8 @@ abstract class BaseController
      * `return $action === 'index' || $this->user->isLoggedIn();` for some actions only.
      *
      * If the action is not authorized, an anonymous user is redirected to the login page (Configuration::LOGIN_URL),
-     * AJAX/JSON requests get 401, and a logged-in user gets 403.
+     * AJAX/JSON requests get 401, and a logged-in user gets 403. The requested page is remembered, so the login can
+     * return there (see redirectToIntended()).
      *
      * @param Request $request The current HTTP request.
      * @param string $action The name of the action to authorize.
@@ -204,6 +205,20 @@ abstract class BaseController
     protected function redirect(string $redirectUrl): RedirectResponse
     {
         return new RedirectResponse($redirectUrl);
+    }
+
+    /**
+     * Redirects to the page the user wanted to visit before being redirected to the login page.
+     *
+     * Use it after a successful login. If the user came to the login page directly (or the remembered URL has
+     * expired), the user is redirected to the default URL.
+     *
+     * @param string $defaultUrl The URL to redirect to if there is no remembered page.
+     * @return RedirectResponse The constructed RedirectResponse object.
+     */
+    protected function redirectToIntended(string $defaultUrl): RedirectResponse
+    {
+        return $this->redirect($this->app->pullIntendedUrl() ?? $defaultUrl);
     }
 
     /**

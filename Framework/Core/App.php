@@ -62,6 +62,17 @@ class App
     private ?Csrf $csrf = null;
 
     /**
+     * Session key of the URL the anonymous user wanted to visit before being redirected to the login page.
+     */
+    private const INTENDED_URL_KEY = '__intended_url';
+
+    /**
+     * How long (in seconds) the remembered URL is valid. An older one is ignored, so a user who abandoned the login
+     * and logs in much later (e.g. from the "Log in" link) is not unexpectedly redirected to a long-forgotten page.
+     */
+    private const INTENDED_URL_TTL = 1800;
+
+    /**
      * App constructor.
      *
      * Initializes the application by creating instances of the router, request, and link generator. If authentication
@@ -135,6 +146,8 @@ class App
                     // page: fetch() would silently follow the redirect and receive HTML with status 200.
                     throw new HttpException(401); // Unauthorized - client should handle re-login
                 } else {
+                    // Remember where the user wanted to go, so the login can return there (redirectToIntended())
+                    $this->rememberIntendedUrl();
                     $sentResponse = new RedirectResponse(Configuration::LOGIN_URL);
                     $sentResponse->send();
                 }
@@ -239,6 +252,89 @@ class App
     public function getCsrf(): Csrf
     {
         return $this->csrf ??= new Csrf($this->getSession());
+    }
+
+    /**
+     * Returns (and forgets) the URL the user wanted to visit before being redirected to the login page.
+     *
+     * Typically used after a successful login, see BaseController::redirectToIntended(). The URL is returned only
+     * once and only if it is not older than INTENDED_URL_TTL.
+     *
+     * @return string|null A local URL (path and query, e.g. "/?c=admin&a=index"), or null if there is none.
+     */
+    public function pullIntendedUrl(): ?string
+    {
+        $intended = $this->getSession()->pull(self::INTENDED_URL_KEY);
+        if (
+            !is_array($intended) || !is_string($intended['url'] ?? null)
+            || time() - ($intended['time'] ?? 0) > self::INTENDED_URL_TTL
+        ) {
+            return null;
+        }
+        return self::isLocalUrl($intended['url']) ? $intended['url'] : null;
+    }
+
+    /**
+     * Remembers the URL the anonymous user wanted to visit, before redirecting them to the login page.
+     *
+     * For GET requests it is the requested URL. Other requests (e.g. a form submitted after the session has expired)
+     * cannot be repeated by a redirect, so the page with the form (HTTP Referer) is remembered instead, but only if it
+     * belongs to this application. Only the path and query are stored, so the redirect always stays on this site.
+     */
+    private function rememberIntendedUrl(): void
+    {
+        if ($this->request->isGet()) {
+            $url = $this->request->server('REQUEST_URI');
+        } else {
+            $url = $this->localPartOfReferer();
+        }
+
+        if (is_string($url) && self::isLocalUrl($url)) {
+            $this->getSession()->set(self::INTENDED_URL_KEY, ['url' => $url, 'time' => time()]);
+        } else {
+            // Do not keep an older target, the user now wanted to go somewhere else
+            $this->getSession()->remove(self::INTENDED_URL_KEY);
+        }
+    }
+
+    /**
+     * Returns the path and query of the HTTP Referer, if it points to this application (the same host and port).
+     *
+     * @return string|null The local part of the referer (e.g. "/?c=post&a=edit&id=5"), or null.
+     */
+    private function localPartOfReferer(): ?string
+    {
+        $referer = $this->request->server('HTTP_REFERER');
+        if (!is_string($referer) || $referer === '') {
+            return null;
+        }
+        $parts = parse_url($referer);
+        $host = $this->request->server('HTTP_HOST');
+        if (
+            $parts === false || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            || !isset($parts['host']) || !is_string($host)
+            || strcasecmp($parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''), $host) !== 0
+        ) {
+            return null;
+        }
+        return ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
+    }
+
+    /**
+     * Checks that the URL is a local absolute path (e.g. "/?c=home"), so a redirect to it cannot lead to another site.
+     *
+     * URLs like "//evil.example" or "/\evil.example" are treated by browsers as links to another host
+     * (open redirect), and control characters could be used to inject HTTP headers.
+     *
+     * @param string $url The URL to check.
+     * @return bool True if the URL is a safe local path.
+     */
+    private static function isLocalUrl(string $url): bool
+    {
+        return str_starts_with($url, '/')
+            && !str_starts_with($url, '//')
+            && !str_starts_with($url, '/\\')
+            && !preg_match('/[\x00-\x1F\x7F]/', $url);
     }
 
     /**
