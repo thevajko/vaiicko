@@ -6,6 +6,7 @@ use Framework\Auth\DummyAuthenticator;
 use Framework\Core\Config;
 use Framework\Core\ErrorHandler;
 use Framework\DB\DefaultConventions;
+use Framework\Support\Env;
 
 /**
  * Class Configuration
@@ -53,6 +54,9 @@ class Configuration
      */
     public static function framework(): Config
     {
+        // Development mode from the .env file (APP_DEBUG=true), on a public server it must be false
+        $debug = Env::getBool('APP_DEBUG');
+
         return new Config(
             // Class of the authenticator (must implement IAuthenticator), null if authentication is not used
             authClass: DummyAuthenticator::class,
@@ -64,10 +68,10 @@ class Configuration
             dbConventionsClass: DefaultConventions::class,
             // Default layout of the views: App/Views/Layouts/<rootLayout>.layout.view.php
             rootLayout: 'root',
-            // Display all executed SQL queries after the page output (for debugging only)
+            // Display all executed SQL queries after the page output (for debugging only, e.g. "showSqlQuery: $debug")
             showSqlQuery: false,
-            // Display exception details and stack traces (for development only, disable it on a public server)
-            showExceptionDetails: true,
+            // Display exception details and stack traces (development only), set by APP_DEBUG in .env
+            showExceptionDetails: $debug,
             // Require a whitelist for Model::setFromRequest(): static::$fillable in the model, or the $fields argument
             // (protection against mass assignment)
             modelRequireFillable: true,
@@ -75,14 +79,18 @@ class Configuration
             // contain a valid token. Insert $csrf->field() into every form; fetch() requests send the token in the
             // X-CSRF-Token header (see csrfToken() in public/js/script.js).
             csrfProtection: true,
-            // Optional Content-Security-Policy header (extra protection against XSS), null = no header. Example policy
-            // that allows only own scripts and the CDN used for Bootstrap (inline scripts and onclick="..." are
-            // forbidden): "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
-            // . "style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: https:; object-src 'none'; "
-            // . "base-uri 'self'"
-            contentSecurityPolicy: null,
-            // Send the policy above in the report-only mode: the browser does not block anything, it only reports
-            // violations in the developer console. Set to false to enforce the policy.
+            // Content-Security-Policy header (extra protection against XSS), null = no header. The policy allows only own
+            // scripts and styles and the CDN used for Bootstrap; inline scripts (<script>...</script>) and event
+            // attributes (onclick="...") are forbidden. If you use another CDN or embed another page (iframe), add it.
+            contentSecurityPolicy: "default-src 'self'; "
+                . "script-src 'self' https://cdn.jsdelivr.net; "
+                . "style-src 'self' https://cdn.jsdelivr.net; "
+                . "font-src 'self' https://cdn.jsdelivr.net; "
+                . "img-src 'self' data: https:; "
+                . "frame-src https://www.openstreetmap.org; "
+                . "object-src 'none'; base-uri 'self'; form-action 'self'",
+            // Report-only mode: the browser does not block anything, it only reports violations in the developer
+            // console (F12). Check the console, fix the violations and then set it to false to enforce the policy.
             contentSecurityPolicyReportOnly: true,
         );
     }

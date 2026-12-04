@@ -32,6 +32,7 @@ V repozitári je len jeho šablóna `.env.example`. Skutočný súbor `.env` si 
 [Inštalácia](01-Inštalácia.md#prvé-spustenie)). Súbor `.env` je uvedený v `.gitignore`, a preto sa do gitu nikdy nedostane:
 
 ```ini
+APP_DEBUG=true
 DB_HOST=db
 MARIADB_DATABASE=vaiicko_db
 MARIADB_USER=vaiicko_user
@@ -51,7 +52,10 @@ Ten istý súbor používajú dve strany:
 Ak premenná chýba, aplikácia skončí chybou s návodom, napr. _Environment variable MARIADB_DATABASE is not set. Copy the file .env.example to .env
 in the project root and set the value there._ Premenné, ktoré nastaví samotné prostredie (napr. web server), majú prednosť pred hodnotami zo súboru.
 Hodnotu ľubovoľnej premennej si v aplikácii prečítate metódou `Env::get('KLUC', 'predvolená hodnota')`, povinnú premennú metódou
-`Env::require('KLUC')`.
+`Env::require('KLUC')` a logickú hodnotu (`true`/`false`) metódou `Env::getBool('KLUC')`.
+
+Premenná `APP_DEBUG` zapína vývojový režim: pri chybe sa zobrazia jej detaily (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)). Na verejnom
+serveri musí mať hodnotu `false`.
 
 Prečo heslá nepatria do kódu? Kód aj s celou históriou je uložený v gite a často aj vo verejnom repozitári. Heslo, ktoré sa raz dostalo do gitu,
 treba považovať za prezradené. Pravidlo preto znie: __heslá nikdy nepíšte do kódu ani necommitujte do gitu__ a na verejnom serveri vždy použite

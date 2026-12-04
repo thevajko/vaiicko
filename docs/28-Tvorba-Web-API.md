@@ -75,10 +75,24 @@ alebo `public`.
   return $this->json($post); // {"id":5,"text":"Ahoj","userId":2}
 ```
 
-> __Poznámka:__ Ak Vám tento spôsob vytvorenia JSON nevyhovuje (napr. niektoré atribúty chcete vynechať, alebo iné doplniť), môžete si vo svojom modeli
-> implementovať vlastnú metódu `jsonSerialize()`.
+Niektoré atribúty nesmú nikdy opustiť server, napríklad hash hesla používateľa. Framework preto do JSON predvolene __nezaradí atribúty, ktorých
+názov obsahuje `password`, `token` alebo `secret`__ (bez ohľadu na veľkosť písmen). Ak chcete vynechať iné atribúty, vymenujte ich v statickom
+atribúte `$hidden`:
 
-Vlastná metóda `jsonSerialize()` je nevyhnutná napríklad pri modeli používateľa, ktorý obsahuje hash hesla. Ten nesmie nikdy opustiť server:
+```php
+class User extends Model implements IIdentity
+{
+    protected static ?array $hidden = ['password', 'email'];   // do JSON sa nedostanú
+
+    // ... atribúty a metódy z kapitoly Autentifikácia ...
+}
+```
+
+> __Pozor!__ Ak `$hidden` uvediete, platí __len váš zoznam__ a predvolené skrývanie podľa názvu sa nepoužije. Do zoznamu preto vždy zaraďte aj
+> heslo a ďalšie citlivé atribúty. Zápis `protected static ?array $hidden = [];` znamená, že sa neskryje nič.
+
+Ak potrebujete JSON upraviť ešte viac (napr. niektoré atribúty doplniť alebo premenovať), implementujte vo svojom modeli vlastnú metódu
+`jsonSerialize()`:
 
 ```php
 class User extends Model implements IIdentity
@@ -416,4 +430,5 @@ Ako takéto API volať z JavaScriptu, je popísané v článku [JavaScript a AJA
 4. Upravte metódu `requireOwner()` tak, aby príspevok mohol upraviť alebo zmazať aj používateľ s rolou `admin` (pozri
    [Autorizácia](26-Autorizácia.md)). Overte, že bežný používateľ pri cudzom príspevku stále dostane chybu _403_.
 5. Pošlite na akciu `create` neplatný JSON (napr. `{text: "bez úvodzoviek"}`) a prázdny text. Aké stavové kódy dostanete?
-6. Prekryte v modeli `User` metódu `jsonSerialize()` tak, aby sa do JSON nedostal hash hesla, a overte to.
+6. Vráťte cez API model `User` a overte, že sa hash hesla do JSON nedostal. Potom do modelu pridajte `$hidden` so zoznamom, v ktorom heslo
+   chýba, a pozrite sa, čo sa zmení. Prečo je predvolené správanie bezpečnejšie?

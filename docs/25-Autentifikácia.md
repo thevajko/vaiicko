@@ -259,9 +259,9 @@ Ak trieda neexistuje alebo neimplementuje rozhranie `IAuthenticator`, framework 
 > len kópia stavu v čase prihlásenia. Ak sa údaje používateľa v DB zmenia (napr. rola), prejavia sa až po opätovnom prihlásení. Ak potrebujete vždy
 > aktuálne údaje, načítajte používateľa z DB podľa jeho `id`: `User::getOne($this->user->getId())`.
 
-> __Pozor!__ Model `User` obsahuje aj hash hesla. Ak by ste ho niekedy posielali klientovi vo formáte JSON (napr. `$this->json($user)`), hash by sa
-> dostal do odpovede, pretože do JSON sa zaraďujú všetky `protected` atribúty modelu. V takom prípade si v modeli prekryte metódu `jsonSerialize()`
-> (pozri [Tvorba Web API](28-Tvorba-Web-API.md)).
+> __Pozor!__ Model `User` obsahuje aj hash hesla. Ak ho posielate klientovi vo formáte JSON (napr. `$this->json($user)`), framework atribút
+> `password` do odpovede nezaradí, lebo atribúty s `password`, `token` alebo `secret` v názve predvolene skrýva. Ak v modeli nastavíte
+> vlastný zoznam `$hidden`, heslo doň nezabudnite uviesť (pozri [Tvorba Web API](28-Tvorba-Web-API.md)).
 
 ## Použitie autentifikácie v pohľadoch
 

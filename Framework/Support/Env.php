@@ -73,6 +73,28 @@ class Env
     }
 
     /**
+     * Returns the value of an environment variable as a boolean ("true", "1", "yes", "on" are true; "false", "0",
+     * "no", "off" and an empty value are false).
+     *
+     * @param string $key Name of the variable.
+     * @param bool $default Value returned if the variable is not set.
+     * @return bool The value of the variable, or the default value.
+     * @throws \RuntimeException If the value is not a boolean (e.g. a typo like "ture").
+     */
+    public static function getBool(string $key, bool $default = false): bool
+    {
+        $value = self::get($key);
+        if ($value === null) {
+            return $default;
+        }
+        $bool = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($bool === null) {
+            throw new \RuntimeException("Environment variable $key must be true or false, \"$value\" given.");
+        }
+        return $bool;
+    }
+
+    /**
      * Returns the value of an environment variable, which must be set (e.g. a password).
      *
      * @param string $key Name of the variable.

@@ -31,6 +31,11 @@ V tejto kapitole nájdete:
 | Názov akcie v URL | nezáležalo na veľkosti písmen | musí presne zodpovedať názvu metódy | [Vytvorenie vlastnej stránky](06-Vytvorenie-vlastnej-stránky.md) |
 | `SnakeConventions` | `BlogPost` → tabuľka `blogposts` | `BlogPost` → tabuľka `blog_posts` | [Tvorba vlastného modelu](14-Tvorba-vlastných-modelov.md) |
 | `Model::save()` pri vkladaní | vkladal aj stĺpce s hodnotou `null` | stĺpce s `null` vynechá, použijú sa `DEFAULT` hodnoty z DB | [Ukladanie dát modelu do DB](16-Ukladanie-modelu-do-DB.md) |
+| Detaily chýb | konštanta `SHOW_EXCEPTION_DETAILS` | premenná `APP_DEBUG` v `.env` (bez nej sa detaily nezobrazujú) | [Ošetrovanie chýb](23-Ošetrovanie-chýb.md) |
+| `orderBy` v `getAll()` | ľubovoľný SQL | len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka | [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md) |
+| Model v JSON | všetky atribúty | bez atribútov s `password`, `token`, `secret` v názve, nastaviteľné cez `$hidden` | [Tvorba Web API](28-Tvorba-Web-API.md) |
+| Content Security Policy | vypnutá | zapnutá v režime „len hlásenie“ (porušenia v konzole prehliadača) | [Bezpečnosť](27-Bezpečnosť.md) |
+| Bezpečnostné hlavičky | žiadne | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, na HTTPS cookie session `Secure` | [Bezpečnosť](27-Bezpečnosť.md) |
 | Verzia frameworku | `App\Configuration::FW_VERSION` | `Framework\Core\App::VERSION` | – |
 
 ## Postup prechodu
@@ -93,6 +98,7 @@ cp .env.example .env
 ```
 
 Ak ste v `docker/.env` alebo v `App/Configuration.php` (konštanty `DB_*`) mali iné hodnoty ako predvolené, prepíšte ich do `.env`.
+Premenná `APP_DEBUG=true` v `.env` zapína zobrazovanie detailov chýb (nahrádza konštantu `SHOW_EXCEPTION_DETAILS`).
 Potom súbor `docker/.env` zmažte a spustite kontajnery verzie 4 (`docker compose up -d` v adresári `docker`).
 
 Zálohu databázy obnovíte v _Admineri_ cez _Import_, alebo príkazom:
@@ -112,11 +118,11 @@ Konštanty frameworku nahraďte metódou `framework()`. Najjednoduchšie je prev
 | `LOGIN_URL` | zostáva konštanta, do frameworku ju odovzdá `loginUrl: self::LOGIN_URL` |
 | `ROOT_LAYOUT` | `rootLayout:` |
 | `SHOW_SQL_QUERY` | `showSqlQuery:` |
-| `SHOW_EXCEPTION_DETAILS` | `showExceptionDetails:` |
+| `SHOW_EXCEPTION_DETAILS` | `showExceptionDetails: $debug` (podľa `APP_DEBUG` v `.env`) |
 | `DB_CONVENTIONS_CLASS` | `dbConventionsClass:` |
 | `ERROR_HANDLER_CLASS` | `errorHandlerClass:` |
 | `MODEL_REQUIRE_FILLABLE` | `modelRequireFillable:` |
-| `CONTENT_SECURITY_POLICY`, `..._REPORT_ONLY` | `contentSecurityPolicy:`, `contentSecurityPolicyReportOnly:` |
+| `CONTENT_SECURITY_POLICY`, `..._REPORT_ONLY` | `contentSecurityPolicy:`, `contentSecurityPolicyReportOnly:` (šablóna ich má zapnuté) |
 | `IDENTITY_SESSION_KEY` | odstrániť (je súčasťou frameworku) |
 | `FW_VERSION` | odstrániť, v pohľadoch použiť `Framework\Core\App::VERSION` |
 | `APP_NAME`, `UPLOAD_DIR`, `UPLOAD_URL` | zostávajú bez zmeny |
@@ -166,6 +172,12 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6).
   bezpečný názov.
 - __`SnakeConventions`:__ ak ich používate a máte model s názvom z viacerých slov (napr. `BlogPost`), framework teraz hľadá tabuľku
   `blog_posts` namiesto `blogposts`. Premenujte tabuľku, alebo v modeli nastavte `protected static ?string $tableName = 'blogposts';`.
+- __Zoradenie (`orderBy`):__ ak `getAll()` dostáva v `orderBy` niečo iné ako stĺpce tabuľky s `ASC`/`DESC` (napr. `LENGTH(title)`),
+  skončí výnimkou _Invalid orderBy_. Zložitejšie zoradenie napíšte ako vlastný dopyt cez `executeRawSQL()`.
+- __JSON z modelov:__ atribúty, ktorých názov obsahuje `password`, `token` alebo `secret`, sa do JSON nedostanú. Ak niektorý z nich klient
+  naozaj potrebuje (napr. verejný `token` na zdieľanie), nastavte v modeli vlastný zoznam `$hidden`.
+- __Content Security Policy:__ šablóna `App/Configuration.php` ju zapína v režime „len hlásenie“. Ak používate iné CDN alebo vložené stránky,
+  prehliadač v konzole nahlási porušenia, nič však nezablokuje. Doplňte servery do pravidiel (pozri [Bezpečnosť](27-Bezpečnosť.md)).
 - __Názvy akcií v URL:__ akcia sa spustí len vtedy, ak názov v URL presne zodpovedá názvu metódy. Skontrolujte ručne písané odkazy
   (napr. `?a=MyPage` nespustí metódu `myPage()`). Odkazy vytvorené cez `$link->url()` sú v poriadku.
 
@@ -181,6 +193,8 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6).
 | _Access denied for user_ | iné heslo v `.env`, ako s akým sa vytvorila databáza | opravte heslo v `.env` (alebo `docker compose down -v`, čo zmaže dáta) |
 | `docker compose up` hlási _port is already allocated_ | bežia kontajnery verzie 3 | `docker compose -p vaiicko_fw_v3 down` (krok 2) |
 | Po prechode je databáza prázdna | nový názov _Docker_ projektu vytvoril novú databázu | obnovte zálohu (kroky 2 a 3) |
+| _Invalid orderBy ..._ | `orderBy` obsahuje funkciu alebo neexistujúci stĺpec | použite stĺpce tabuľky, inak `executeRawSQL()` |
+| Pri chybe sa nezobrazujú detaily | v `.env` chýba `APP_DEBUG=true` | doplňte riadok `APP_DEBUG=true` do `.env` |
 | Odhlásenie končí chybou _405_ | odhlásenie je odkaz (GET) | použite formulár s metódou POST a CSRF tokenom |
 | _Configuration authClass: class ... does not exist or does not implement ..._ | v `framework()` je zlá trieda | skontrolujte názov triedy a `use` na začiatku súboru |
 | _Database table ... doesn't exist_ pri modeli s názvom z viacerých slov | zmena `SnakeConventions` | premenujte tabuľku alebo nastavte `$tableName` |

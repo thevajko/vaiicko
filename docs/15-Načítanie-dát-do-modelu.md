@@ -127,9 +127,12 @@ podľa viacerých stĺpcov, napr. `` orderBy: '`userId` asc, `id` desc' ``.
 > __Poznámka:__ V rámci jedného volania metódy `getAll()` môžete súčasne uviesť aj podmienku, aj spôsob zoradenia dát, napr.
 > `` Post::getAll('`userId` = ?', [$userId], orderBy: '`id` desc') ``.
 
-> __Poznámka:__ Hodnota parametra `orderBy` sa vkladá priamo do SQL dopytu, je potrebné zabezpečiť správne escapovanie hodnôt. Ak má používateľ
-> možnosť vybrať si spôsob zoradenia (napr. kliknutím na hlavičku tabuľky), nikdy neposielajte jeho vstup priamo, ale porovnajte ho so zoznamom
-> povolených hodnôt (pozri príklad nižšie).
+> __Poznámka:__ Zoradenie sa na rozdiel od hodnôt v podmienke nedá poslať ako parameter `?`, preto framework hodnotu `orderBy` kontroluje sám.
+> Povolí len názvy stĺpcov tabuľky (aj v spätných apostrofoch), každý voliteľne s `ASC` alebo `DESC` (na veľkosti písmen nezáleží), oddelené
+> čiarkou, a `RAND()` pre náhodné poradie. Čokoľvek iné, napr. funkcia alebo ďalší SQL príkaz, skončí výnimkou so zoznamom stĺpcov tabuľky.
+> Ak má používateľ možnosť vybrať si spôsob zoradenia (napr. kliknutím na hlavičku tabuľky), neposielajte jeho vstup priamo, ale preložte ho
+> podľa zoznamu povolených hodnôt (pozri príklad nižšie). Používateľ tak nevidí názvy stĺpcov databázy a nemôže zoradiť podľa stĺpca, ktorý
+> nemá vidieť (napr. podľa hesla).
 
 ```php
 $allowed = ['text' => '`text` asc', 'newest' => '`id` desc'];
@@ -304,4 +307,5 @@ Spolu teda vzniknú len dva dopyty bez ohľadu na počet príspevkov. Rovnako fu
 3. Implementujte stránkovanie podľa príkladu v tejto kapitole a doplňte doň odkazy „Predchádzajúca“ a „Nasledujúca“.
 4. Vysvetlite, čo je problém N+1 dopytov. Koľko dopytov vznikne pri výpise 20 príspevkov s autorom a počtom komentárov, ak použijete
    `getOneRelated()` a `getAllRelated()`?
-5. Prečo je nebezpečné odovzdať metóde `getAll()` parameter `orderBy` priamo z URL adresy, aj keď podmienka `WHERE` používa parametre?
+5. Framework kontroluje, že `orderBy` obsahuje len stĺpce tabuľky. Prečo napriek tomu nie je vhodné odovzdať mu hodnotu priamo z URL adresy?
+   Vyskúšajte, čo sa stane, ak do `orderBy` zadáte napr. `` `id` DESC LIMIT 1 ``.

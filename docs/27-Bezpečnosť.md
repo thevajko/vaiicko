@@ -74,20 +74,37 @@ Ako ďalšiu, voliteľnú vrstvu ochrany proti XSS môže framework s HTML strá
 prehliadaču oznamuje, odkiaľ smie stránka načítať skripty, štýly, obrázky a ďalšie zdroje. Aj keby sa útočníkovi podarilo vložiť do stránky vlastný
 skript, prehliadač ho nespustí.
 
-Ochrana je __štandardne vypnutá__: parameter `contentSecurityPolicy` v metóde `framework()` súboru `App/Configuration.php` má hodnotu `null`
-a framework hlavičku neposiela. Zapnete ju tak, že do parametra zapíšete pravidlá. Vzorové pravidlá, ktoré nájdete aj v komentári v konfigurácii,
-povoľujú len vlastné skripty a štýly a súbory z CDN, z ktorého sa načítava Bootstrap:
+Šablóna aplikácie CSP __zapína v režime „len hlásenie“__ (pozri nižšie): parameter `contentSecurityPolicy` v metóde `framework()` súboru
+`App/Configuration.php` obsahuje vzorové pravidlá, ktoré povoľujú len vlastné skripty a štýly, súbory z CDN, z ktorého sa načítava Bootstrap,
+a mapu z OpenStreetMap na stránke Kontakt:
 
 ```php
 contentSecurityPolicy: "default-src 'self'; "
     . "script-src 'self' https://cdn.jsdelivr.net; "
     . "style-src 'self' https://cdn.jsdelivr.net; "
+    . "font-src 'self' https://cdn.jsdelivr.net; "
     . "img-src 'self' data: https:; "
-    . "object-src 'none'; "
-    . "base-uri 'self'",
+    . "frame-src https://www.openstreetmap.org; "
+    . "object-src 'none'; base-uri 'self'; form-action 'self'",
 ```
 
+Ak vo svojej aplikácii použijete ďalší server (iné CDN, fonty, vložené video), doplňte ho do príslušného pravidla. Hodnota `null` ochranu
+úplne vypne.
+
 Hlavička sa posiela len s odpoveďami, ktoré zobrazujú pohľad (metóda `html()`). Odpovede vo formáte JSON a presmerovania ju neobsahujú.
+
+## Ďalšie bezpečnostné hlavičky
+
+Framework pri každej odpovedi posiela aj ďalšie hlavičky, ktoré zapínajú ochrany zabudované v prehliadači. Nemusíte ich nastavovať:
+
+| Hlavička | Čo zabezpečí |
+|---|---|
+| `X-Content-Type-Options: nosniff` | Prehliadač nehádá typ súboru podľa jeho obsahu. Napríklad nahraný textový súbor so skriptom nespustí ako JavaScript. |
+| `X-Frame-Options: SAMEORIGIN` | Cudzí web nemôže zobraziť vaše stránky v rámci (`<iframe>`). Bráni útoku _clickjacking_, pri ktorom útočník prekryje vašu stránku neviditeľnou vrstvou a používateľ nevedomky klikne na tlačidlo vo vašej aplikácii. |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Pri prechode odkazom na cudzí web sa mu pošle len doména vašej stránky, nie celá adresa s parametrami (tie môžu obsahovať napr. identifikátory alebo hľadané výrazy). |
+
+Ak aplikácia beží cez HTTPS, framework navyše nastaví cookie session príznak `Secure`, takže ju prehliadač nikdy nepošle nešifrovaným
+spojením.
 
 ### Režim „len hlásenie“ a vynútenie pravidiel
 
@@ -98,9 +115,9 @@ Zapnutá CSP môže fungovať v dvoch režimoch, ktoré určuje parameter `conte
 | `true` (predvolené) | `Content-Security-Policy-Report-Only` | Nič neblokuje, porušenie pravidiel len vypíše do konzoly vo vývojárskych nástrojoch (F12) s označením `[Report Only]`. |
 | `false` | `Content-Security-Policy` | Zdroje, ktoré porušujú pravidlá, zablokuje. Stránka je skutočne chránená. |
 
-Odporúčame postupovať takto: aplikáciu od začiatku píšte tak, aby pravidlá neporušovala (JavaScript a štýly len v samostatných súboroch). Potom
-CSP zapnite v režime „len hlásenie“, prejdite všetky stránky aplikácie a opravte všetko, čo prehliadač v konzole nahlási ako
-`[Report Only] Refused to ...`. Keď už žiadne hlásenia nie sú, nastavte `contentSecurityPolicyReportOnly` na `false`:
+Odporúčame postupovať takto: aplikáciu od začiatku píšte tak, aby pravidlá neporušovala (JavaScript a štýly len v samostatných súboroch).
+Počas vývoja majte otvorenú konzolu prehliadača (F12) a opravte všetko, čo nahlási ako `[Report Only] Refused to ...`. Pred odovzdaním
+prejdite všetky stránky aplikácie, a keď už žiadne hlásenia nie sú, nastavte `contentSecurityPolicyReportOnly` na `false`:
 
 ```php
 contentSecurityPolicyReportOnly: false, // pravidlá sa vynucujú
@@ -168,8 +185,10 @@ emulované prepared statements) knižnica PDO pred odoslaním správne ošetrí.
 hľadá v texte. Vy sa o žiadne ošetrovanie starať nemusíte – stačí hodnoty nevkladať do SQL príkazu ručne. Framework Vaííčko parametre podporuje vo všetkých metódach modelu, ktoré prijímajú podmienku (`getAll()`, `getCount()`,
 `getAllRelated()`) aj v metóde `executeRawSQL()`.
 
-__Ochrana:__ Hodnoty od používateľa posielajte vždy ako parametre (znak `?` v podmienke). Pozor na parameter `orderBy` metódy `getAll()`, ten sa do SQL
-príkazu vkladá priamo. Ak má používateľ možnosť zvoliť zoradenie, povoľte len hodnoty zo zoznamu:
+__Ochrana:__ Hodnoty od používateľa posielajte vždy ako parametre (znak `?` v podmienke). Parameter `orderBy` metódy `getAll()` sa ako parameter
+poslať nedá (databáza nedovoľuje použiť `?` namiesto názvu stĺpca). Framework ho preto kontroluje sám: povolí len názvy stĺpcov tabuľky
+s `ASC` alebo `DESC` a `RAND()`, inak vyhodí výnimku. Ak má používateľ možnosť zvoliť zoradenie, aj tak mu neponúkajte názvy stĺpcov
+databázy, ale vlastné hodnoty, ktoré preložíte podľa zoznamu:
 
 ```php
 $allowed = ['newest' => '`id` desc', 'oldest' => '`id` asc', 'text' => '`text` asc'];
@@ -339,16 +358,15 @@ s nebezpečnými príponami (`.php`, `.html`, `.svg`, `.js` a pod.). Podrobnosti
 
 ## Zobrazovanie chýb
 
-Detaily chýb (súbor, riadok, zásobník volaní, SQL dopyty) pomáhajú pri vývoji, ale útočníkovi prezrádzajú informácie o aplikácii. Pred nasadením
-(odovzdaním) aplikácie na server v metóde `framework()` súboru `App/Configuration.php` nastavte:
+Detaily chýb (súbor, riadok, zásobník volaní, SQL dopyty) pomáhajú pri vývoji, ale útočníkovi prezrádzajú informácie o aplikácii. Detaily
+zapína premenná `APP_DEBUG` v súbore `.env`. Pri vývoji je `true`, na serveri nastavte:
 
-```php
-showExceptionDetails: false,
-showSqlQuery: false,
+```dotenv
+APP_DEBUG=false
 ```
 
-> __Poznámka:__ Ak parameter `showExceptionDetails` v konfigurácii neuvediete vôbec, framework detaily chýb nezobrazuje (predvolená hodnota je
-> `false`). Šablóna aplikácie ho pre pohodlie pri vývoji nastavuje na `true`.
+Kód aplikácie pri nasadení meniť nemusíte, mení sa len súbor `.env` na serveri. Ak premenná `APP_DEBUG` chýba, detaily sa nezobrazujú.
+Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `false`.
 
 ## Kontrolný zoznam
 
@@ -364,14 +382,17 @@ showSqlQuery: false,
       `fetch()` meniaci dáta posiela hlavičku `X-CSRF-Token`. CSRF ochrana nie je vypnutá.
 - [ ] Heslá k databáze sú v súbore `.env`, nie v kóde ani v gite.
 - [ ] Nahrané súbory majú overený typ a náhodný názov (`storeSafely()`).
-- [ ] Na serveri sú `showExceptionDetails` a `showSqlQuery` vypnuté.
+- [ ] Na serveri je v `.env` nastavené `APP_DEBUG=false` a `showSqlQuery` je `false`.
+- [ ] API nevracia citlivé atribúty modelov (hash hesla, tokeny), pozri `$hidden` v článku [Tvorba Web API](28-Tvorba-Web-API.md).
 
 ## Čo robí framework a čo vy
 
 | Oblasť | Čo zabezpečí Vaííčko | Čo musíte urobiť vy |
 |---|---|---|
-| XSS | Poskytuje funkciu `e()`, voliteľne posiela hlavičku CSP. | Ošetriť každý výpis v pohľadoch, nepoužívať `innerHTML` s dátami od používateľa. |
-| SQL injection | Metódy modelu podporujú parametre `?`. | Hodnoty posielať ako parametre, `orderBy` brať len zo zoznamu povolených hodnôt. |
+| XSS | Poskytuje funkciu `e()`, posiela hlavičku CSP (v šablóne v režime „len hlásenie“). | Ošetriť každý výpis v pohľadoch, nepoužívať `innerHTML` s dátami od používateľa, opraviť hlásenia CSP a zapnúť jej vynucovanie. |
+| SQL injection | Metódy modelu podporujú parametre `?`, `orderBy` povolí len stĺpce tabuľky. | Hodnoty posielať ako parametre, zoradenie od používateľa prekladať podľa zoznamu povolených hodnôt. |
+| Únik údajov cez API | Do JSON nezaradí atribúty s `password`, `token` alebo `secret` v názve (`$hidden`). | Skryť ďalšie citlivé atribúty v `$hidden`. |
+| Clickjacking, MIME sniffing | Posiela hlavičky `X-Frame-Options`, `X-Content-Type-Options` a `Referrer-Policy`. | – |
 | Heslá | Vzorový autentifikátor overuje heslo cez `password_verify()`. | Pri registrácii ukladať len `password_hash()`. |
 | Autorizácia | Volá `authorize()` pred každou akciou, predvolene povolí len prihlásených. | Povoliť verejné akcie, kontrolovať vlastníka záznamu a roly. |
 | Mass assignment | `setFromRequest()` vyžaduje zoznam povolených atribútov. | Do `$fillable` nezaradiť citlivé atribúty. |
@@ -379,7 +400,7 @@ showSqlQuery: false,
 | Nahrávanie súborov | `storeSafely()` overí typ a zvolí náhodný názov, `.htaccess` v `public/uploads` vypína PHP. | Ukladať súbory cez `storeSafely()`. |
 | Heslá k DB | Načíta ich zo súboru `.env` (trieda `Env`). | Nedávať heslá do kódu ani do gitu. |
 | Session fixation | Po prihlásení vygeneruje nový identifikátor session (`SessionAuthenticator`). | Pri vlastnej implementácii `IAuthenticator` volať `regenerateId()` po prihlásení. |
-| Chybové hlásenia | Detaily sa dajú vypnúť v konfigurácii. | Na serveri vypnúť `showExceptionDetails` a `showSqlQuery`. |
+| Chybové hlásenia | Detaily zobrazí len pri `APP_DEBUG=true` v `.env`. | Na serveri nastaviť `APP_DEBUG=false`. |
 
 ## Zhrnutie
 

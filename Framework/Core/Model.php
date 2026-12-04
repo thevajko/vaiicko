@@ -23,6 +23,7 @@ use PDOException;
  * - To set a custom primary key: define `protected static ?string $primaryKey = 'my_pk';`
  * - To map DB columns to properties: define `protected static array $columnsMap = ['db_column' => 'propertyName'];`
  * - To allow only some properties to be set from a request: define `protected static ?array $fillable = ['title'];`
+ * - To leave properties out of JSON (json_encode, $this->json()): define `protected static ?array $hidden = ['password'];`
  *
  * @package App\Core\Storage
  */
@@ -34,12 +35,15 @@ abstract class Model implements \JsonSerializable
      * - $primaryKey: custom primary key column
      * - $columnsMap: map of DB column => property name
      * - $fillable: names of properties that can be set by setFromRequest() (null = all properties)
+     * - $hidden: names of properties left out of JSON (null = properties named like password, token or secret)
      */
     protected static ?string $tableName = null;
     protected static ?string $primaryKey = null;
     protected static array $columnsMap = [];
     /** @var string[]|null */
     protected static ?array $fillable = null;
+    /** @var string[]|null */
+    protected static ?array $hidden = null;
 
     private static array $dbColumns = []; // Cache for database column names
     private static array $modelProperties = []; // Cache for model property names
@@ -134,11 +138,13 @@ abstract class Model implements \JsonSerializable
      *
      * @param string|null $whereClause Optional WHERE clause for filtering results.
      * @param array $whereParams Optional parameters for the WHERE clause.
-     * @param string|null $orderBy Optional ORDER BY clause for sorting results.
+     * @param string|null $orderBy Optional sorting: column names of the table, each optionally followed by ASC or DESC,
+     *                             separated by commas (e.g. "`createdAt` DESC, `id`"), or RAND() for a random order. Other
+     *                             SQL is not allowed, so a value from the user cannot cause SQL injection.
      * @param int|null $limit Optional limit on the number of results.
      * @param int|null $offset Optional offset for paginating results.
      * @return static[] An array of model instances retrieved from the database.
-     * @throws Exception If there is an error executing the SQL query.
+     * @throws Exception If there is an error executing the SQL query or $orderBy is not valid.
      */
     public static function getAll(
         ?string $whereClause = null,
@@ -154,7 +160,7 @@ abstract class Model implements \JsonSerializable
                 $sql .= " WHERE $whereClause";
             }
             if ($orderBy !== null) {
-                $sql .= " ORDER BY $orderBy";
+                $sql .= " ORDER BY " . static::buildOrderBy($orderBy);
             }
             if ($limit !== null) {
                 $sql .= " LIMIT $limit";
@@ -415,7 +421,11 @@ abstract class Model implements \JsonSerializable
 
     /**
      * Default implementation of the JSON serialize method. Converts the model's properties to an array for JSON
-     * serialization, excluding the internal `_dbId` property.
+     * serialization (e.g. `$this->json($post)` in a controller), excluding the internal properties and the hidden ones.
+     *
+     * Hidden properties are listed in `static::$hidden`. If the model does not define it, properties whose name contains
+     * "password", "token" or "secret" are hidden, so e.g. a password hash never leaks to an API response by mistake.
+     * Define `protected static ?array $hidden = [];` to hide nothing.
      *
      * @return array An associative array of the model's properties for JSON output.
      */
@@ -424,7 +434,53 @@ abstract class Model implements \JsonSerializable
         $properties = get_object_vars($this);
         unset($properties["_dbId"]); // Remove internal object ID
         unset($properties["_resultSet"]); //Remove resultset
+        foreach (array_keys($properties) as $name) {
+            $hidden = static::$hidden === null
+                ? preg_match('/password|token|secret/i', $name) === 1
+                : in_array($name, static::$hidden, true);
+            if ($hidden) {
+                unset($properties[$name]);
+            }
+        }
         return $properties;
+    }
+
+    /**
+     * Validates the ORDER BY clause and returns it with quoted column names.
+     *
+     * Only columns of the table (optionally followed by ASC or DESC) and RAND() are allowed. The ORDER BY clause cannot
+     * be passed as a parameter (?) of a prepared statement, so without this check a value from the user (e.g. a sort
+     * column from the URL) could inject any SQL.
+     *
+     * @param string $orderBy The ORDER BY clause, e.g. "`createdAt` DESC, `id`".
+     * @return string The validated clause, e.g. "`createdAt` DESC, `id` ASC".
+     * @throws Exception If the clause contains anything other than columns of the table, ASC/DESC and RAND().
+     */
+    private static function buildOrderBy(string $orderBy): string
+    {
+        $columns = static::getDbColumns();
+        $parts = [];
+        foreach (explode(',', $orderBy) as $part) {
+            $part = trim($part);
+            if (strcasecmp($part, 'RAND()') === 0) {
+                $parts[] = 'RAND()';
+                continue;
+            }
+            if (!preg_match('/^`?([A-Za-z_][A-Za-z0-9_]*)`?(?:\s+(ASC|DESC))?$/i', $part, $matches)
+                || !in_array($matches[1], $columns, true)
+            ) {
+                throw new Exception(sprintf(
+                    'Invalid orderBy "%s" for table `%s`. Use column names of the table, each optionally followed by ' .
+                    'ASC or DESC, separated by commas (e.g. "`id` DESC"), or RAND(). Columns: %s. If the sort order ' .
+                    'comes from the user, map it to an allowed value: $allowed = [\'newest\' => \'`id` DESC\', ...].',
+                    $orderBy,
+                    static::getTableName(),
+                    implode(', ', $columns)
+                ));
+            }
+            $parts[] = '`' . $matches[1] . '` ' . strtoupper($matches[2] ?? 'ASC');
+        }
+        return implode(', ', $parts);
     }
 
     /**
@@ -440,7 +496,7 @@ abstract class Model implements \JsonSerializable
             return self::$dbColumns[static::class];
         }
         try {
-            $sql = "DESCRIBE " . static::getTableName();
+            $sql = "DESCRIBE `" . static::getTableName() . "`";
             $stmt = Connection::getInstance()->prepare($sql);
             $stmt->execute([]);
             self::$dbColumns[static::class] = array_column($stmt->fetchAll(), 'Field');
@@ -516,10 +572,11 @@ abstract class Model implements \JsonSerializable
                 continue;
             }
             
+            // Names are always quoted, so columns named like SQL keywords (e.g. `order`, `key`) work too
             if ($propertyName != $columnName) {
-                $dbColumns[] = "`$columnName` AS {$propertyName}";
+                $dbColumns[] = "`$columnName` AS `$propertyName`";
             } else {
-                $dbColumns[] = $columnName;
+                $dbColumns[] = "`$columnName`";
             }
         }
         

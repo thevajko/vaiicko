@@ -275,7 +275,8 @@ class App
     public function getSession(): Session
     {
         if (!isset($this->session)) {
-            return $this->session = new Session(); // Create a new session if not already created.
+            // Create a new session if not already created (on HTTPS with the Secure cookie)
+            return $this->session = new Session($this->request->isHttps());
         } else {
             return $this->session; // Return the existing session.
         }

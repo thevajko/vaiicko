@@ -61,6 +61,7 @@ cp .env.example .env
 Obsah súboru `.env` vyzerá takto:
 
 ```dotenv
+APP_DEBUG=true
 DB_HOST=db
 MARIADB_DATABASE=vaiicko_db
 MARIADB_USER=vaiicko_user
@@ -70,6 +71,7 @@ MARIADB_ROOT_PASSWORD=dtb456
 
 | Premenná | Význam |
 |---|---|
+| `APP_DEBUG` | Vývojový režim: `true` zobrazí pri chybe jej detaily, na serveri musí byť `false` (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)). |
 | `DB_HOST` | Hostiteľ databázového servera. V Dockeri `db` (názov služby, pozri nižšie), bez Dockera zvyčajne `localhost`. Ak chýba, použije sa `localhost`. |
 | `MARIADB_DATABASE` | Názov databázy. |
 | `MARIADB_USER` | Meno používateľa, ktorým sa aplikácia prihlasuje. |
@@ -93,7 +95,8 @@ neexistuje, a aplikácia pri prvom pokuse o prácu s databázou vyhodí výnimku
 > [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
 
 Premenné prostredia si môžete prečítať aj vo vlastnom kóde metódami triedy `Framework\Support\Env`: `Env::get('KLUC', 'predvolená')` vráti
-hodnotu alebo predvolenú hodnotu (prípadne `null`) a `Env::require('KLUC')` vyhodí výnimku, ak premenná nie je nastavená. Premenné nastavené
+hodnotu alebo predvolenú hodnotu (prípadne `null`), `Env::getBool('KLUC')` vráti logickú hodnotu (`true`, `false`, `1`, `0` a pod.)
+a `Env::require('KLUC')` vyhodí výnimku, ak premenná nie je nastavená. Premenné nastavené
 priamo prostredím (napr. web serverom alebo Dockerom) majú prednosť pred hodnotami zo súboru `.env`.
 
 ### Prečo heslá nepatria do kódu ani do gitu

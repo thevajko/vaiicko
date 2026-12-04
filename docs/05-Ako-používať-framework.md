@@ -155,8 +155,8 @@ z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedos
 3. Ktorý súbor s kontrolérom a ktorý pohľad bude framework hľadať pre adresu `?c=article&a=list`?
 4. Pridajte do kontroléra `HomeController` verejnú pomocnú metódu (napr. `helper()`), ktorá vráti reťazec, a zavolajte ju cez URL adresu
    `?a=helper`. Čo sa stane? Potom metódu zmeňte na `private` a skúste to znova.
-5. Zapnite a vypnite v metóde `Configuration::framework()` nastavenie `showExceptionDetails` a porovnajte, ako vyzerá chyba _404_ v oboch
-   prípadoch.
+5. Zmeňte v súbore `.env` hodnotu `APP_DEBUG` na `false` a potom späť na `true` a porovnajte, ako vyzerá chyba _404_ v oboch prípadoch.
+   Ktoré nastavenie v `App\Configuration::framework()` sa touto premennou riadi?
 6. Zakomentujte v kontroléri `HomeController` metódu `authorize()` a otvorte úvodnú stránku ako neprihlásený používateľ. Čo sa stane a prečo?
    Potom metódu vráťte späť.
 

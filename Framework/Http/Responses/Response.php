@@ -32,13 +32,35 @@ abstract class Response
             );
         }
         http_response_code($this->statusCode);
+        self::sendSecurityHeaders();
         $this->generate();
     }
 
     /**
-     * Sets the HTTP status code for the response.
+     * Sends HTTP headers that switch on protections built into the browser:
+     * - X-Content-Type-Options: nosniff - the browser does not guess the type of a file (e.g. an uploaded text file
+     *   is not run as a script),
+     * - X-Frame-Options: SAMEORIGIN - other websites cannot show the pages in a frame (protection against
+     *   clickjacking, where a user clicks on a button of an invisible page),
+     * - Referrer-Policy: strict-origin-when-cross-origin - other websites get only the domain of the page with a link,
+     *   not the full URL with its parameters.
      *
-     * @return void Returns the current instance for method chaining
+     * @return void
+     */
+    private static function sendSecurityHeaders(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+    }
+
+    /**
+     * Generates the content of the response (headers and body).
+     *
+     * @return void
      */
     abstract protected function generate(): void;
 

@@ -158,12 +158,14 @@ Konfigurácia sa nachádza v triede `App\Configuration` (súbor `App/Configurati
 ```php
 public static function framework(): Config
 {
+    $debug = Env::getBool('APP_DEBUG');   // vývojový režim zo súboru .env
+
     return new Config(
         authClass: DummyAuthenticator::class,
         loginUrl: self::LOGIN_URL,
         rootLayout: 'root',
         showSqlQuery: false,
-        showExceptionDetails: true,
+        showExceptionDetails: $debug,
         // ...
     );
 }
@@ -194,10 +196,10 @@ Nastavenia frameworku (parametre `Config` v metóde `framework()`):
 | `dbConventionsClass` | `DefaultConventions::class` | Trieda s konvenciami pomenovania tabuliek a stĺpcov (`DefaultConventions` alebo `SnakeConventions`). |
 | `rootLayout` | `'root'` | Názov predvoleného rozloženia stránky. |
 | `showSqlQuery` | `false` | Ak je `true`, na konci stránky sa zobrazia vykonané SQL dopyty. |
-| `showExceptionDetails` | `false` | Ak je `true`, pri chybe sa zobrazia jej detaily (súbor, riadok, zásobník volaní). Šablóna aplikácie ho nastavuje na `true`, na verejnom serveri ho vypnite. |
+| `showExceptionDetails` | `false` | Ak je `true`, pri chybe sa zobrazia jej detaily (súbor, riadok, zásobník volaní). Šablóna aplikácie ho nastavuje podľa premennej `APP_DEBUG` v súbore `.env`, na verejnom serveri musí byť `APP_DEBUG=false`. |
 | `modelRequireFillable` | `true` | Ak je `true`, metóda `setFromRequest()` vyžaduje zoznam povolených atribútov (`$fillable`). Pozri [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md). |
 | `csrfProtection` | `true` | Ochrana proti útoku CSRF: každá požiadavka POST (aj PUT, PATCH, DELETE) musí obsahovať platný token, preto každý formulár musí obsahovať `<?= $csrf->field() ?>`. Pozri [Bezpečnosť](27-Bezpečnosť.md). |
-| `contentSecurityPolicy` | `null` | Voliteľné pravidlá _Content-Security-Policy_, ktoré sa posielajú s HTML stránkami a určujú, odkiaľ môže stránka načítať skripty, štýly, obrázky a pod. Hodnota `null` znamená, že ochrana je vypnutá. Pozri [Bezpečnosť](27-Bezpečnosť.md). |
+| `contentSecurityPolicy` | `null` | Pravidlá _Content-Security-Policy_, ktoré sa posielajú s HTML stránkami a určujú, odkiaľ môže stránka načítať skripty, štýly, obrázky a pod. Hodnota `null` znamená, že ochrana je vypnutá. Šablóna aplikácie ju zapína so vzorovými pravidlami. Pozri [Bezpečnosť](27-Bezpečnosť.md). |
 | `contentSecurityPolicyReportOnly` | `true` | Platí len pri zapnutej CSP. Ak je `true`, prehliadač pravidlá nevynucuje, porušenia len hlási v konzole. Ak je `false`, pravidlá sa vynucujú. |
 | `controllerNamespace` | `'App\\Controllers'` | Menný priestor, v ktorom framework hľadá kontroléry. |
 | `viewsPath` | `App/Views` | Adresár s pohľadmi. |

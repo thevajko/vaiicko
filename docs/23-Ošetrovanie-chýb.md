@@ -115,17 +115,21 @@ informáciami o tom, kde chyba vznikla:
 ![500 - Internal server error](images/chyba_500.png)
 
 > __Poznámka:__ Zobrazovanie detailov výnimky (napr. v ktorom súbore a na ktorom riadku nastala) určuje parameter `showExceptionDetails`
-> v metóde `framework()` triedy `App\Configuration`. Ak ho nastavíte na `false`, zobrazí sa len chyba, ale jej detaily nebudú zobrazené:
+> v metóde `framework()` triedy `App\Configuration`. Šablóna aplikácie ho nastavuje podľa premennej `APP_DEBUG` v súbore `.env`:
 >
 > ```php
 > public static function framework(): Config
 > {
+>     $debug = Env::getBool('APP_DEBUG');
 >     return new Config(
 >         // ...
->         showExceptionDetails: false,
+>         showExceptionDetails: $debug,
 >     );
 > }
 > ```
+>
+> Pri vývoji máte v `.env` riadok `APP_DEBUG=true` a detaily vidíte. Na verejnom serveri nastavte `APP_DEBUG=false`, zobrazí sa len chyba
+> bez detailov. Ak premenná v `.env` chýba, detaily sa nezobrazujú. Výhodou je, že pri nasadení meníte len `.env` na serveri, nie kód.
 >
 > Samotný framework má predvolenú hodnotu `false` (bezpečnú voľbu pre server). Šablóna aplikácie ju však pre pohodlie pri vývoji nastavuje na
 > `true`. Na serveri, kde aplikáciu používajú skutoční používatelia, musí byť nastavená na `false` (pozri [Bezpečnosť](27-Bezpečnosť.md)).
@@ -280,7 +284,7 @@ dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 ## Časté chyby
 
 - __Zapnuté detaily chýb na produkčnom serveri.__ Výpis súborov, riadkov a zásobníka volaní pomáha útočníkovi spoznať aplikáciu. Pred nasadením
-  nastavte v `App\Configuration::framework()` parameter `showExceptionDetails: false`. Šablóna aplikácie ho má nastavený na `true`.
+  nastavte v súbore `.env` na serveri `APP_DEBUG=false`. Šablóna `.env.example` má pre vývoj `APP_DEBUG=true`.
 - __Prázdny blok `catch`.__ Zachytená a ignorovaná výnimka skryje chybu. Výnimku buď skutočne ošetrite, alebo ju vyhoďte znova.
 - __Zachytávanie všetkého.__ Blok `try`/`catch` okolo celej akcie, ktorý pri akejkoľvek chybe zobrazí „Niečo sa pokazilo“, vám zoberie všetky
   informácie potrebné na opravu. Framework to robí lepšie.
@@ -297,7 +301,7 @@ dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 - Chybu spôsobenú používateľom ohláste príkazom `throw new HttpException(kód, 'správa')` so správnym stavovým kódom (404, 403, 405...).
 - Výnimku zachytávajte sami len vtedy, ak na ňu viete rozumne zareagovať. Ostatné nechajte frameworku.
 - Framework sám vracia chyby 401, 403 (aj pri chýbajúcom CSRF tokene), 404, 413 a 500.
-- Detaily chýb zapína a vypína parameter `showExceptionDetails` v `App\Configuration::framework()` (na serveri vždy `false`), vzhľad chybovej
+- Detaily chýb zapína a vypína premenná `APP_DEBUG` v súbore `.env` (na serveri vždy `false`), vzhľad chybovej
   stránky určuje pohľad `App/Views/_Error/error.view.php`.
 
 ## Otázky a úlohy na precvičenie
@@ -305,7 +309,7 @@ dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 1. Zadajte do prehliadača adresu s neexistujúcim kontrolérom a potom s neexistujúcou akciou. Aký stavový kód vráti server? Overte ho
    v záložke _Network_ vývojárskych nástrojov.
 2. Upravte akciu, ktorá zobrazuje detail príspevku, tak, aby pri neexistujúcom `id` vrátila chybu 404 s textom „Príspevok neexistuje“.
-3. Nastavte v konfigurácii `showExceptionDetails: false` a porovnajte, čo uvidí používateľ pri chybe 404 a pri chybe 500.
+3. Nastavte v súbore `.env` `APP_DEBUG=false` a porovnajte, čo uvidí používateľ pri chybe 404 a pri chybe 500.
 4. Upravte pohľad `App/Views/_Error/error.view.php` tak, aby chybová stránka používala rozloženie a štýly vašej aplikácie a obsahovala odkaz na
    úvodnú stránku.
 5. Pošlite žiadosť na neexistujúcu akciu s hlavičkou `Accept: application/json` (napr. pomocou `curl -H "Accept: application/json" ...`).

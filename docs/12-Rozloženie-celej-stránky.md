@@ -137,9 +137,10 @@ v súbore `public/js/script.js` a posiela ho v hlavičke `X-CSRF-Token` pri vola
 [JavaScript a AJAX](29-JavaScript-a-AJAX.md)). Odhlásenie mení stav aplikácie, preto nie je obyčajným odkazom, ale formulárom odosielaným
 metódou POST s CSRF tokenom (`<?= $csrf->field() ?>`). Takto je odhlásenie urobené aj v rozložení `root.layout.view.php`.
 
-> __Pozor!__ Ak máte v aplikácii zapnutú ochranu _Content Security Policy_ (nastavenie `contentSecurityPolicy` v `Configuration::framework()`)
-> a v rozložení načítavate skripty, štýly alebo fonty z iného servera ako `cdn.jsdelivr.net` (napr. Google Fonts), musíte tento server
-> v pravidlách povoliť, inak ich prehliadač zablokuje. Pozri [Bezpečnosť](27-Bezpečnosť.md).
+> __Pozor!__ Šablóna aplikácie má zapnutú ochranu _Content Security Policy_ (nastavenie `contentSecurityPolicy` v `Configuration::framework()`).
+> Ak v rozložení načítavate skripty, štýly alebo fonty z iného servera ako `cdn.jsdelivr.net` (napr. Google Fonts), musíte tento server
+> v pravidlách povoliť. Inak prehliadač v konzole (F12) nahlási porušenie a po zapnutí vynucovania ich zablokuje. Pozri
+> [Bezpečnosť](27-Bezpečnosť.md).
 
 Pohľady, ktoré majú toto rozloženie použiť, ho nastavia volaním `$view->setLayout('admin');`. Ak chcete nové rozloženie použiť ako predvolené pre všetky
 pohľady, zmeňte nastavenie `rootLayout` v metóde `Configuration::framework()`, napr. `rootLayout: 'admin'`.

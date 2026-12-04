@@ -28,7 +28,9 @@ is ignored by git, so it is never committed. The committed file `.env.example` i
 - The database container reads `.env` using `env_file` (see `docker/docker-compose.yml`), the application reads it
   itself (`Framework\Support\Env::load()` in `public/index.php`), so it works also without Docker.
 - Variables already set in the environment (e.g. by the web server) take precedence over the file.
-- In the application, read the values using `Env::get('KEY', 'default')`, or `Env::require('KEY')` for required ones.
+- In the application, read the values using `Env::get('KEY', 'default')`, `Env::getBool('KEY')`, or `Env::require('KEY')`
+  for required ones.
+- `APP_DEBUG=true` shows exception details on the error page (development only), on a public server set `APP_DEBUG=false`.
 - The database connection uses `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` and `MARIADB_PASSWORD`.
 - Never commit `.env`, and always use different passwords on a public server than the ones in `.env.example`.
 - MariaDB creates the database and the user only when it is started for the first time. If you change them in `.env`
@@ -40,7 +42,7 @@ is ignored by git, so it is never committed. The committed file `.env.example` i
   settings of the framework: the method `framework()` returns a `Framework\Core\Config` object, which is passed to
   the `App` constructor in `public/index.php`. The framework itself does not depend on any class of the application.
 - All framework settings have default values (see `Framework\Core\Config`), so only the ones that differ have to be
-  set, using named arguments, e.g. `new Config(authClass: DummyAuthenticator::class, showExceptionDetails: true)`.
+  set, using named arguments, e.g. `new Config(authClass: DummyAuthenticator::class, showExceptionDetails: $debug)`.
 - Passwords are not stored in the configuration, see [Environment configuration](#environment-configuration-passwords).
 
 # CSRF protection

@@ -38,15 +38,20 @@ class JsonResponse extends Response
      * This method sets the Content-Type header to 'application/json' and outputs the JSON-encoded data to the client.
      * It is called when the response is sent, ensuring that the data is properly formatted for JSON communication.
      *
+     * Slovak characters are not escaped (readable in the browser developer tools). If the data cannot be encoded (e.g.
+     * an invalid UTF-8 string from the database), an exception is thrown, so the client gets an error (500) instead
+     * of an empty response with the status 200.
+     *
      * @return void
+     * @throws \JsonException If the data cannot be encoded to JSON.
      */
     protected function generate(): void
     {
-        // Set the content type header to indicate that the response body will contain JSON data.
-        header('Content-Type: application/json');
+        // Encode first: if it fails, no header has been sent yet and the error page can be shown
+        $json = json_encode($this->data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        // Encode the data as JSON and output it. The json_encode function converts the data into a JSON string.
-        // Any errors in encoding can be handled externally if needed.
-        echo json_encode($this->data);
+        // Set the content type header to indicate that the response body will contain JSON data.
+        header('Content-Type: application/json; charset=utf-8');
+        echo $json;
     }
 }

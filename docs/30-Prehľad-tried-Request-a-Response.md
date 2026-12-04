@@ -87,7 +87,7 @@ Každá akcia musí vrátiť inštanciu niektorého potomka triedy `Framework\Ht
 | Trieda | Vytvorenie v kontroléri | Použitie |
 |---|---|---|
 | `ViewResponse` | `$this->html($dáta, $pohľad)` | HTML stránka vytvorená z pohľadu a rozloženia. |
-| `JsonResponse` | `$this->json($dáta)` | Dáta vo formáte JSON. |
+| `JsonResponse` | `$this->json($dáta)` | Dáta vo formáte JSON (slovenské znaky sa neescapujú). Ak sa dáta nedajú zakódovať, napr. kvôli neplatnému UTF-8, vznikne chyba _500_. Modely vynechajú atribúty z `$hidden`. |
 | `RedirectResponse` | `$this->redirect($url)`, `$this->redirectToIntended($url)` | Presmerovanie na inú URL adresu (stavový kód _302_). Cieľovú adresu vráti metóda `getRedirectUrl()`. |
 | `EmptyResponse` | `new EmptyResponse()` | Prázdna odpoveď so stavovým kódom _204 No Content_. |
 
@@ -103,6 +103,7 @@ Metódy spoločné pre všetky odpovede:
 
 > __Poznámka:__ Chyby nevracajte ako odpoveď, ale vyhoďte výnimku `Framework\Http\HttpException` s HTTP stavovým kódom, napr.
 > `throw new HttpException(404);`. Framework z nej vytvorí chybovú stránku alebo JSON (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)).
+> Pre známe kódy doplní štandardný text (napr. _Not Found_), vlastný text uvediete druhým parametrom: `throw new HttpException(404, 'Príspevok neexistuje');`.
 
 ## Pomocné metódy kontroléra
 

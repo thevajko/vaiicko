@@ -92,13 +92,13 @@ class HttpException extends Exception
      * Constructs a new HttpException.
      *
      * @param int $statusCode The HTTP status code associated with the exception
-     * @param null $message Custom error message (if not provided, a standard message is used)
+     * @param string|null $message Custom error message (if not provided, a standard message is used)
      * @param Throwable|null $previous Optional previous exception for exception chaining
      */
-    public function __construct(int $statusCode, $message = null, ?Throwable $previous = null)
+    public function __construct(int $statusCode, ?string $message = null, ?Throwable $previous = null)
     {
         parent::__construct(
-            $message ? $message : self::$statusCodeMessages[$statusCode],
+            $message ?: (self::$statusCodeMessages[$statusCode] ?? "HTTP Error $statusCode"),
             $statusCode,
             $previous
         );
