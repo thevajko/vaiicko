@@ -27,14 +27,15 @@ class RedirectResponse extends Response
      * RedirectResponse constructor.
      *
      * Initializes a new instance of RedirectResponse with the specified URL.
-     * The HTTP status code is set to 301 (Moved Permanently) by default.
+     * The HTTP status code is set to 302 (Found) by default. A 301 (Moved Permanently) must not be used here,
+     * because browsers cache it and would keep redirecting (e.g. to the login page) even after the situation changed.
      *
      * @param string $redirectUrl The URL to which the client should be redirected.
      */
     public function __construct(string $redirectUrl)
     {
         $this->redirectUrl = $redirectUrl;
-        $this->setStatusCode(301);
+        $this->setStatusCode(302);
     }
 
     /**
