@@ -113,6 +113,10 @@ class App
                 // If authorization fails, check if the user is logged in or redirect to the login page.
                 if (($this->auth?->getUser()?->isLoggedIn()) || !defined('\\App\\Configuration::LOGIN_URL')) {
                     throw new HttpException(403); // Forbidden access
+                } elseif ($this->request->isAjax() || $this->request->wantsJson() || $this->request->isJson()) {
+                    // AJAX/fetch requests (e.g. after the session has expired) must not be redirected to the login
+                    // page: fetch() would silently follow the redirect and receive HTML with status 200.
+                    throw new HttpException(401); // Unauthorized - client should handle re-login
                 } else {
                     (new RedirectResponse(Configuration::LOGIN_URL))->send();
                 }

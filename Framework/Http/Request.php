@@ -76,7 +76,8 @@ class Request
      */
     public function isJson(): bool
     {
-        return $this->server('CONTENT_TYPE') === "application/json";
+        // Content-Type may contain parameters, e.g. "application/json; charset=utf-8"
+        return str_starts_with(strtolower(trim($this->server('CONTENT_TYPE') ?? '')), 'application/json');
     }
 
     /**
@@ -88,7 +89,8 @@ class Request
      */
     public function wantsJson(): bool
     {
-        return $this->server('HTTP_ACCEPT') === "application/json";
+        // Accept may list several types, e.g. "application/json, text/plain, */*"
+        return str_contains(strtolower($this->server('HTTP_ACCEPT') ?? ''), 'application/json');
     }
 
     /**
