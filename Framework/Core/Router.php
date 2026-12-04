@@ -152,7 +152,16 @@ class Router
         return $attributes === [] ? null : $attributes[0]->newInstance()->methods;
     }
 
-    private static function isAction(object $controller, string $action): bool
+    /**
+     * Tells whether the method of the controller is an action, i.e. it can be called from the URL: a public, not static
+     * method of the controller (not of the framework's BaseController) that declares the return type Response.
+     * The same rule is used by tools/routes.php to list the actions of the application.
+     *
+     * @param object|string $controller The controller or its class name.
+     * @param string $action Name of the method.
+     * @return bool True if the method is an action.
+     */
+    public static function isAction(object|string $controller, string $action): bool
     {
         if (!method_exists($controller, $action)) {
             return false;

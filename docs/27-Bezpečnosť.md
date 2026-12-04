@@ -285,6 +285,30 @@ Akcie, ktoré menia dáta (uloženie, zmazanie a pod.), vykonávajte len metódo
 metóde framework vráti chybu _405_ (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)). Odkaz
 (metóda _GET_) môže otvoriť aj iná stránka, napr. pomocou obrázka `<img src="http://localhost/?c=post&a=delete&id=5">`.
 
+### Prehľad akcií aplikácie
+
+Každá verejná metóda kontroléra s návratovým typom `Response` je akcia, ktorú ktokoľvek zavolá cez URL adresu. Skript `tools/routes.php`
+vypíše všetky akcie aplikácie na jednom mieste, s URL adresou a povolenými HTTP metódami:
+
+```bash
+docker compose exec web php tools/routes.php
+```
+
+```text
+URL                Action                     HTTP methods
+?c=auth&a=logout   AuthController::logout()   POST
+?c=post            PostController::index()    any
+?c=post&a=delete   PostController::delete()   any           !
+...
+```
+
+Hodnota _any_ znamená, že akcia nemá atribút `#[AllowedMethods(...)]` a prijme akúkoľvek metódu. Znak `!` upozorňuje na akciu, ktorá prijme
+_GET_, hoci jej názov naznačuje zmenu dát (`save`, `delete`, `logout` a pod.) – doplňte jej `#[AllowedMethods('POST')]`. Upozornenie je len
+odhad podľa názvu. Prezrite si celý zoznam: nie je v ňom metóda, ktorá mala byť pomocná (`private`)? Skript nevie, či akcia vyžaduje
+prihlásenie, to rozhoduje až metóda `authorize()` pri behu aplikácie.
+
+### CSRF
+
 Iná stránka však môže prehliadač prinútiť odoslať aj formulár metódou _POST_. Prehliadač k žiadosti pripojí cookie so _session_ a aplikácia ju vykoná
 v mene prihláseného používateľa. Tento útok sa nazýva __CSRF__ (_Cross-Site Request Forgery_).
 
@@ -439,7 +463,8 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 - [ ] Všetky SQL dopyty používajú parametre, `orderBy` obsahuje len povolené hodnoty.
 - [ ] Heslá sú uložené ako hash z `password_hash()`.
 - [ ] Na serveri nie je vzorový používateľ _admin_/_admin_ ani iné účty so známym heslom.
-- [ ] Verejné sú len kontroléry a akcie, ktoré verejné byť majú. Metóda `authorize()` kontroluje aj vlastníka záznamu a rolu.
+- [ ] Verejné sú len kontroléry a akcie, ktoré verejné byť majú (pozri výpis `php tools/routes.php`). Metóda `authorize()` kontroluje
+      aj vlastníka záznamu a rolu.
 - [ ] Všetky vstupy sú validované na serveri, nie len v HTML formulári.
 - [ ] `setFromRequest()` nastavuje len atribúty uvedené v `$fillable`, citlivé atribúty v zozname nie sú.
 - [ ] Akcie meniace dáta sú dostupné len metódou _POST_, každý formulár s `method="post"` obsahuje `<?= $csrf->field() ?>` a každý

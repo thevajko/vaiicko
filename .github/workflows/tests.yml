@@ -48,3 +48,6 @@ jobs:
 
       - name: Escaping of values in the views (XSS)
         run: php tools/check-views.php
+
+      - name: Actions of the application (informative)
+        run: php tools/routes.php

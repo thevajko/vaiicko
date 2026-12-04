@@ -180,6 +180,7 @@ sequenceDiagram
    zdedené od predka `BaseController` (napr. `authorize()`) – výsledkom je opäť chyba 404. Akciou je len metóda, ktorá má uvedený
    __návratový typ `Response`__ (alebo jeho potomka, napr. `ViewResponse`). Verejná pomocná metóda bez neho, napr.
    `public function formatPrice(): string`, sa tak z URL adresy omylom zavolať nedá. Pomocné metódy však aj tak píšte ako `private`.
+   Všetky akcie aplikácie vypíše príkaz `php tools/routes.php` (pozri [Bezpečnosť](27-Bezpečnosť.md#prehľad-akcií-aplikácie)).
 4. Framework zavolá `authorize()` a ak vráti `true`, spustí samotnú akciu. Ak vráti `false`, neprihláseného používateľa presmeruje na
    prihlásenie a prihlásenému zobrazí chybu 403.
 5. Metóda `html()` zostaví názov pohľadu z __názvu kontroléra a akcie tak, ako sú zapísané v URL adrese__, a vytvorí odpoveď
