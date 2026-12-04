@@ -30,7 +30,7 @@ naplnené, je možné model uložiť do DB. Na to slúži metóda `save()`. Met�
 
 ```php
 $post = new Post();
-$post->setText($request->value('text'));
+$post->setText($request->postString('text'));
 $post->save();
 ```
 
@@ -114,9 +114,9 @@ naplnili jeho atribúty hodnotami z DB. Potom zmeníte atribúty, ktoré potrebu
 nového modelu. Teraz však metóda použije SQL príkaz `UPDATE`. Tu je ukážka kódu:
 
 ```php
-$id = (int)$request->value('id'); // pre istotu pretypujte vstup od používateľa na int
+$id = $request->postInt('id', min: 1); // celé číslo od 1, iný vstup (napr. "5abc") skončí chybou 400
 $post = Post::getOne($id);
-$post->setText($request->value('text'));
+$post->setText($request->postString('text'));
 $post->save();
 ```
 
@@ -199,8 +199,8 @@ Zjednodušená akcia (kompletnú verziu aj s validáciou a pohľadom nájdete v 
 ```php
     public function save(Request $request): Response
     {
-        $id = (int)$request->post('id');
-        if ($id > 0) {
+        $id = $request->postInt('id', min: 1);  // prázdne pole id (nový príspevok) → null
+        if ($id !== null) {
             $post = Post::getOne($id);          // úprava existujúceho príspevku
             if ($post === null) {
                 throw new HttpException(404);
@@ -209,7 +209,7 @@ Zjednodušená akcia (kompletnú verziu aj s validáciou a pohľadom nájdete v 
             $post = new Post();                 // nový príspevok
         }
 
-        $post->setText(trim((string)$request->post('text')));
+        $post->setText(trim($request->postString('text')));
         // ... validácia ...
         $post->save();                          // INSERT alebo UPDATE
 

@@ -136,7 +136,7 @@ podľa viacerých stĺpcov, napr. `` orderBy: '`userId` asc, `id` desc' ``.
 
 ```php
 $allowed = ['text' => '`text` asc', 'newest' => '`id` desc'];
-$orderBy = $allowed[$request->value('sort')] ?? '`id` desc';
+$orderBy = $allowed[$request->getString('sort')] ?? '`id` desc';
 $posts = Post::getAll(orderBy: $orderBy);
 ```
 
@@ -171,7 +171,7 @@ Spojením oboch metód získate stránkovanie, ktoré môžete priamo použiť v
         $perPage = 10;
         $count = Post::getCount();
         $pages = max(1, (int)ceil($count / $perPage));
-        $page = min(max(1, (int)$request->value('page')), $pages); // strana v rozsahu 1 .. $pages
+        $page = min(max(1, $request->getInt('page', 1)), $pages); // strana v rozsahu 1 .. $pages
 
         $posts = Post::getAll(orderBy: '`id` desc', limit: $perPage, offset: ($page - 1) * $perPage);
 
@@ -205,7 +205,7 @@ Typické použitie je akcia, ktorá zobrazí detail záznamu. Keďže identifik�
 ```php
     public function detail(Request $request): Response
     {
-        $post = Post::getOne((int)$request->value('id'));
+        $post = Post::getOne($request->getInt('id', min: 1));
         if ($post === null) {
             throw new HttpException(404); // záznam neexistuje
         }

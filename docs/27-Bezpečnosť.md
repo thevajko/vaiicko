@@ -206,7 +206,7 @@ Ak hodnotu od používateľa vložíte priamo do textu SQL príkazu, útočník 
 $posts = Post::getAll("`text` LIKE '%" . $request->value('search') . "%'");
 
 // SPRÁVNE – hodnota sa posiela ako parameter
-$posts = Post::getAll('`text` LIKE ?', ['%' . $request->value('search') . '%']);
+$posts = Post::getAll('`text` LIKE ?', ['%' . $request->getString('search') . '%']);
 ```
 
 Prečo je prvý zápis nebezpečný? Predstavte si, že používateľ do vyhľadávania zadá text `' OR '1'='1`. Spojením reťazcov vznikne podmienka:
@@ -232,7 +232,7 @@ databázy, ale vlastné hodnoty, ktoré preložíte podľa zoznamu:
 
 ```php
 $allowed = ['newest' => '`id` desc', 'oldest' => '`id` asc', 'text' => '`text` asc'];
-$orderBy = $allowed[$request->value('sort')] ?? $allowed['newest'];
+$orderBy = $allowed[$request->getString('sort')] ?? $allowed['newest'];
 $posts = Post::getAll(orderBy: $orderBy);
 ```
 
@@ -465,7 +465,8 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 - [ ] Na serveri nie je vzorový používateľ _admin_/_admin_ ani iné účty so známym heslom.
 - [ ] Verejné sú len kontroléry a akcie, ktoré verejné byť majú (pozri výpis `php tools/routes.php`). Metóda `authorize()` kontroluje
       aj vlastníka záznamu a rolu.
-- [ ] Všetky vstupy sú validované na serveri, nie len v HTML formulári.
+- [ ] Všetky vstupy sú validované na serveri, nie len v HTML formulári: najskôr typ (`getInt()`, `postString()`, nie pretypovanie `(int)`),
+      potom formát a rozsah.
 - [ ] `setFromRequest()` nastavuje len atribúty uvedené v `$fillable`, citlivé atribúty v zozname nie sú.
 - [ ] Akcie meniace dáta sú dostupné len metódou _POST_, každý formulár s `method="post"` obsahuje `<?= $csrf->field() ?>` a každý
       `fetch()` meniaci dáta posiela hlavičku `X-CSRF-Token`. CSRF ochrana nie je vypnutá.

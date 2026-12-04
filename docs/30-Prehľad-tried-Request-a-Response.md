@@ -48,6 +48,10 @@ Inštanciu triedy `Framework\Http\Request` dostane každá akcia kontroléra ako
 
 | Metóda | Návratová hodnota |
 |---|---|
+| `getString($kľúč, $default = '')` | GET parameter ako text. Ak chýba, `$default`. Ak to nie je text (napr. pole z `?q[]=x`), chyba 400. |
+| `postString($kľúč, $default = '')` | POST parameter ako text, inak rovnako ako `getString()`. |
+| `getInt($kľúč, $default = null, $min = null, $max = null)` | GET parameter ako celé číslo. Ak chýba alebo je prázdny, `$default`. Ak to nie je celé číslo (`"abc"`, `"5abc"`, `"1.5"`, pole) alebo je mimo rozsahu `$min`..`$max`, chyba 400. |
+| `postInt($kľúč, $default = null, $min = null, $max = null)` | POST parameter ako celé číslo, inak rovnako ako `getInt()`. |
 | `value($kľúč)` | Hodnota parametra z POST, ak neexistuje, tak z GET. `null`, ak parameter neexistuje. |
 | `hasValue($kľúč)` | `true`, ak parameter existuje v POST alebo GET. |
 | `get($kľúč)` | Hodnota GET parametra (z URL adresy). Bez parametra vráti pole všetkých GET parametrov. |
@@ -78,8 +82,9 @@ Zistenie inej HTTP metódy (PUT, DELETE, ...): `$request->server('REQUEST_METHOD
 > sa potom omylom nepoužije. Ak parameter s rovnakým názvom existuje v POST aj v GET, `value()` vráti hodnotu z POST.
 
 > __Pozor!__ Všetky hodnoty z `get()`, `post()` a `value()` sú reťazce (alebo `null`, prípadne pole pri názvoch parametrov typu `tags[]`).
-> Číselné identifikátory preto pretypujte, napr. `(int)$request->value('id')`, a textové vstupy pred uložením overte (pozri
-> [Spracovanie formulárov](20-Spracovanie-formulárov.md)).
+> Najskôr overte typ – metódy `getString()`, `postString()`, `getInt()` a `postInt()` nesprávny typ odmietnu chybou 400 –, potom formát
+> a rozsah (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)). Pretypovanie `(int)` vstup neoverí: `"5abc"` zmení na `5`, pole
+> na `1`.
 
 ## Response
 

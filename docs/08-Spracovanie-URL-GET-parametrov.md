@@ -42,8 +42,8 @@ Používateľ môže spolu so žiadosťou poslať v URL adrese aj ďalšie dáta
 ```php
     public function greeting(Request $request): Response
     {
-        // získanie premennej z GET časti žiadosti
-        $name = $request->value('name');
+        // získanie parametra z GET časti žiadosti (z URL adresy) ako textu
+        $name = $request->getString('name');
         
         return $this->html(
             [
@@ -53,9 +53,10 @@ Používateľ môže spolu so žiadosťou poslať v URL adrese aj ďalšie dáta
     }
 ```
 
-> __Poznámka:__ Metóda `value()` vráti hodnotu parametra bez ohľadu na to, či bol poslaný metódou _GET_ alebo _POST_ (ak existujú oba, prednosť má _POST_).
-> Ak parameter neexistuje, vráti `null`. Ak potrebujete čítať len _GET_ parametre, použite metódu `get()`, pre _POST_ parametre metódu `post()`.
-> Existenciu parametra overíte metódou `hasValue()`.
+> __Poznámka:__ Metóda `getString()` vráti hodnotu parametra z URL adresy ako text. Ak parameter chýba, vráti prázdny reťazec (alebo
+> predvolenú hodnotu z druhého parametra, napr. `getString('name', 'návštevník')`). Ak namiesto textu príde niečo iné – používateľ môže
+> v adrese napísať `?name[]=x` a PHP z toho vytvorí pole –, ukončí spracovanie chybou _400 Bad Request_. Bez tejto kontroly by výpis poľa
+> skončil chybou 500. Ďalšie metódy na čítanie parametrov sú v prehľade nižšie.
 
 2. Pohľad `greeting.view.php` vyzerá takto:
 
@@ -84,6 +85,9 @@ Používateľ môže spolu so žiadosťou poslať v URL adrese aj ďalšie dáta
 
 | Metóda | Čo vráti |
 |--------|----------|
+| `$request->getString('name')` | Parameter z URL adresy ako text, ak chýba, tak `''`. Ak to nie je text (napr. pole), chyba 400. |
+| `$request->getInt('id', min: 1)` | Parameter z URL adresy ako celé číslo, ak chýba alebo je prázdny, tak `null`. Ak to nie je celé číslo v rozsahu, chyba 400. |
+| `$request->postString('text')`, `postInt('id')` | To isté pre parametre z tela žiadosti POST (formulár). |
 | `$request->value('name')` | Hodnotu parametra z POST, ak tam nie je, tak z GET. Ak chýba v oboch, `null`. |
 | `$request->get('name')` | Hodnotu parametra len z URL adresy (GET), alebo `null`. |
 | `$request->get()` | Všetky GET parametre ako asociatívne pole. |
@@ -97,30 +101,28 @@ Používateľ môže spolu so žiadosťou poslať v URL adrese aj ďalšie dáta
 
 ## Hodnoty parametrov sú vždy reťazce
 
-Protokol HTTP prenáša len text. Aj keď v adrese `?id=5` vidíte číslo, metóda `value('id')` vráti __reťazec__ `"5"`. Ak s hodnotou potrebujete
-pracovať ako s číslom (napr. ju použiť ako identifikátor záznamu v databáze), musíte ju previesť:
+Protokol HTTP prenáša len text. Aj keď v adrese `?id=5` vidíte číslo, metóda `get('id')` vráti __reťazec__ `"5"`. A ani to nie je isté:
+používateľ môže poslať `?id=abc`, `?id=5abc` alebo `?id[]=5` a metóda vráti iný reťazec alebo pole. Hodnotu preto najskôr __overte__
+(je to celé číslo? je v povolenom rozsahu?) a až potom s ňou pracujte. Presne to robí metóda `getInt()`:
 
 ```php
     public function detail(Request $request): Response
     {
-        $id = (int)$request->value('id');     // "5" → 5, "abc" → 0, chýbajúci parameter (null) → 0
-        $page = (int)($request->value('page') ?? 1);  // predvolená hodnota, ak parameter chýba
+        $id = $request->getInt('id', min: 1);       // "5" → 5, chýbajúci parameter → null, "abc" alebo "0" → chyba 400
+        $page = $request->getInt('page', 1);         // predvolená hodnota 1, ak parameter chýba alebo je prázdny
         // ...
     }
 ```
 
-Pretypovanie `(int)` je jednoduché a bezpečné – výsledkom je vždy celé číslo. Neplatný vstup však ticho zmení na `0`. Ak potrebujete
-neplatnú hodnotu rozpoznať, použite PHP funkciu `filter_var()`, ktorá v takom prípade vráti `false`:
+Metóda prijme len zápis celého čísla (`"5"`, `"-3"`), pri inom vstupe aj pri čísle mimo rozsahu `min`/`max` ukončí akciu chybou
+_400 Bad Request_ – žiadosť je chybná a nemá zmysel ju spracovať ďalej.
 
-```php
-        $id = filter_var($request->value('id'), FILTER_VALIDATE_INT);
-        if ($id === false) {
-            throw new HttpException(400, 'Neplatný identifikátor.');
-        }
-```
+> __Prečo nie `(int)`?__ Pretypovanie `(int)$request->get('id')` neplatný vstup neodmietne, ale __zmení ho na iné platné číslo__: `"abc"` na `0`,
+> `"5abc"` na `5` a pole `["x"]` dokonca na `1`. Akcia potom pokojne pracuje so záznamom, ktorý nikto nežiadal. Pretypovanie preto
+> nepoužívajte na overenie vstupu.
 
-Trieda `HttpException` (z menného priestoru `Framework\Http`) ukončí spracovanie akcie a zobrazí chybovú stránku s daným stavovým kódom.
-Viac o nej v kapitole [Ošetrovanie chýb](23-Ošetrovanie-chýb.md).
+Trieda `HttpException` (z menného priestoru `Framework\Http`), ktorú `getInt()` pri chybe vyhodí, ukončí spracovanie akcie a zobrazí chybovú
+stránku s daným stavovým kódom. Môžete ju vyhodiť aj sami, viac v kapitole [Ošetrovanie chýb](23-Ošetrovanie-chýb.md).
 
 ### Viac hodnôt jedného parametra
 
@@ -160,7 +162,8 @@ metódou GET, pretože by sa uložili do histórie prehliadača.
 ## Časté chyby
 
 - __Rozdielny názov parametra.__ V URL adrese je `?Name=Peter`, v kóde `value('name')`. Názvy parametrov rozlišujú veľké a malé písmená.
-- __Porovnanie s číslom bez pretypovania.__ Výraz `$request->value('id') === 5` je vždy `false`, pretože hodnota je reťazec `"5"`.
+- __Porovnanie s číslom.__ Výraz `$request->get('id') === 5` je vždy `false`, pretože hodnota je reťazec `"5"`. Použite `getInt('id')`.
+- __Pretypovanie namiesto overenia.__ `(int)$request->get('id')` zmení neplatný vstup na iné číslo (`"5abc"` na `5`, pole na `1`). Použite `getInt()`.
 - __Chýbajúci parameter.__ Ak parameter v adrese nie je, `value()` vráti `null`. Počítajte s tým, napr. predvolenou hodnotou cez operátor `??`.
 - __Vlastný parameter s názvom `c` alebo `a`.__ Framework ho použije na výber kontroléra alebo akcie.
 - __Výpis bez `e()`.__ Adresa `?a=greeting&name=<script>alert(1)</script>` je klasický test, či je stránka zraniteľná útokom XSS.
@@ -168,8 +171,10 @@ metódou GET, pretože by sa uložili do histórie prehliadača.
 ## Zhrnutie
 
 - GET parametre sú dvojice _názov=hodnota_ v časti URL adresy za znakom `?`, oddelené znakom `&`.
-- V akcii ich čítate z objektu `Request` metódami `value()`, `get()`, `post()` a existenciu overíte metódou `hasValue()`.
-- Hodnoty sú vždy reťazce (prípadne polia). Čísla prevádzajte pretypovaním `(int)` alebo funkciou `filter_var()`.
+- V akcii ich čítate z objektu `Request`: text metódou `getString()`, celé číslo metódou `getInt()`, surovú hodnotu metódami `get()`,
+  `post()` a `value()`. Existenciu overíte metódou `hasValue()`.
+- Hodnoty sú vždy reťazce (prípadne polia). Najskôr overte typ a rozsah (`getInt('id', min: 1)`), pretypovanie `(int)` neplatný vstup
+  neodmietne, ale zmení na iné číslo.
 - Parametre môže používateľ ľubovoľne zmeniť – vždy ich overte a pri výpise ošetrite funkciou `e()`.
 - GET slúži na čítanie dát, na ich zmenu používajte POST.
 

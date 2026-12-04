@@ -66,7 +66,7 @@ Prečo je toľko dôležité posielať hodnoty ako parametre? Pozrite sa, čo by
 
 ```php
 // ZLE! Nikdy takto nepíšte.
-$login = $request->value('login');
+$login = $request->getString('login');
 $rows = User::executeRawSQL("SELECT * FROM `users` WHERE `login` = '$login'");
 ```
 
@@ -80,7 +80,7 @@ s týmto podivným textom:
 
 ```php
 // SPRÁVNE
-$rows = User::executeRawSQL('SELECT * FROM `users` WHERE `login` = ?', [$request->value('login')]);
+$rows = User::executeRawSQL('SELECT * FROM `users` WHERE `login` = ?', [$request->getString('login')]);
 ```
 
 > __Pozor!__ Parametrami možno nahradiť len __hodnoty__, nie názvy tabuliek, stĺpcov ani kľúčové slová (napr. `ASC`/`DESC`). Ak potrebujete
@@ -168,10 +168,11 @@ $topPosts = count($ids) > 0
 
 Framework pracuje s PDO v režime emulovaných pripravených príkazov, v ktorom sa hodnoty odovzdané v poli parametrov vkladajú do dopytu ako
 __reťazce__. Zápis `LIMIT ?` s hodnotou `[10]` preto vytvorí `LIMIT '10'`, čo MariaDB odmietne ako syntaktickú chybu. Číslo pre `LIMIT` a `OFFSET`
-preto pretypujte na `int` a vložte priamo do textu dopytu – po pretypovaní už nemôže obsahovať nič nebezpečné:
+preto prečítajte ako celé číslo (metódou `getInt()`, ktorá iný vstup odmietne chybou 400) a vložte priamo do textu dopytu – typ `int`
+už nemôže obsahovať nič nebezpečné:
 
 ```php
-$limit = (int)$request->value('limit');
+$limit = $request->getInt('limit', 10, min: 1, max: 100);
 $rows = Post::executeRawSQL('SELECT * FROM `posts` ORDER BY `id` DESC LIMIT ' . $limit);
 ```
 

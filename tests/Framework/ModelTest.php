@@ -3,6 +3,7 @@
 namespace Tests\Framework;
 
 use Framework\Core\Model;
+use Framework\Http\Request;
 use PHPUnit\Framework\TestCase;
 
 class ModelUser extends Model
@@ -24,6 +25,15 @@ class ModelUserHideLogin extends ModelUser
     protected static ?array $hidden = ['login'];
 }
 
+class ModelProduct extends Model
+{
+    public ?int $id = null;
+    public ?string $name = null;
+    public ?int $count = null;
+    public ?float $price = null;
+    public bool $active = false;
+}
+
 /**
  * Tests of Model that do not need the database (see ModelDatabaseTest for the others).
  */
@@ -43,5 +53,31 @@ class ModelTest extends TestCase
     public function testCustomHiddenIsAddedToDefault(): void
     {
         $this->assertSame(['id' => 1], (new ModelUserHideLogin())->jsonSerialize());
+    }
+
+    public function testSetFromRequestConvertsByType(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['id' => '9', 'name' => 'Pen', 'count' => '', 'price' => '1.5', 'active' => 'on'];
+        try {
+            $product = new ModelProduct();
+            $invalid = $product->setFromRequest(new Request(), ['id', 'name', 'count', 'price', 'active']);
+            $this->assertSame([], $invalid);
+            $this->assertNull($product->id, 'the primary key is never set');
+            $this->assertSame('Pen', $product->name);
+            $this->assertNull($product->count, 'an empty number field is null');
+            $this->assertSame(1.5, $product->price);
+            $this->assertTrue($product->active);
+
+            $_POST = ['name' => ['x'], 'count' => '5abc', 'price' => 'abc', 'active' => 'maybe'];
+            $product = new ModelProduct();
+            $invalid = $product->setFromRequest(new Request(), ['name', 'count', 'price', 'active']);
+            $this->assertSame(['name', 'count', 'price', 'active'], $invalid);
+            $this->assertNull($product->name, 'an invalid value is not set');
+            $this->assertNull($product->count);
+        } finally {
+            $_POST = [];
+            unset($_SERVER['REQUEST_METHOD']);
+        }
     }
 }

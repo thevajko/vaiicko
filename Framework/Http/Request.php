@@ -197,6 +197,95 @@ class Request
     }
 
     /**
+     * Returns a GET parameter (from the URL) as a string.
+     *
+     * The contract: a missing parameter returns $default; a parameter that is not a string (e.g. an array sent as
+     * ?name[]=x) ends with the error 400 Bad Request. The value is not trimmed or validated otherwise, check its length
+     * and format yourself (and show an error in the form).
+     *
+     * @param string $key Name of the parameter.
+     * @param string $default Value returned if the parameter is missing.
+     * @return string The value of the parameter.
+     * @throws HttpException 400 if the parameter is not a string.
+     */
+    public function getString(string $key, string $default = ''): string
+    {
+        return self::toString($this->get[$key] ?? null, $key, $default);
+    }
+
+    /**
+     * Returns a POST parameter (from a form) as a string, see getString() for the contract.
+     *
+     * @param string $key Name of the parameter.
+     * @param string $default Value returned if the parameter is missing.
+     * @return string The value of the parameter.
+     * @throws HttpException 400 if the parameter is not a string.
+     */
+    public function postString(string $key, string $default = ''): string
+    {
+        return self::toString($this->post[$key] ?? null, $key, $default);
+    }
+
+    /**
+     * Returns a GET parameter (from the URL) as an integer, e.g. the ID of a record.
+     *
+     * The contract: a missing or empty parameter returns $default; a value that is not a whole number ("abc", "5abc",
+     * "1.5", an array) or is out of the range $min..$max ends with the error 400 Bad Request. Unlike the cast (int),
+     * which turns "5abc" into 5 and an array into 1, an invalid value never becomes another valid number.
+     *
+     * @param string $key Name of the parameter.
+     * @param int|null $default Value returned if the parameter is missing or empty.
+     * @param int|null $min The smallest allowed value (null = no limit), e.g. 1 for an ID.
+     * @param int|null $max The largest allowed value (null = no limit).
+     * @return int|null The value of the parameter, or $default.
+     * @throws HttpException 400 if the value is not a whole number in the range.
+     */
+    public function getInt(string $key, ?int $default = null, ?int $min = null, ?int $max = null): ?int
+    {
+        return self::toInt($this->get[$key] ?? null, $key, $default, $min, $max);
+    }
+
+    /**
+     * Returns a POST parameter (from a form) as an integer, see getInt() for the contract.
+     *
+     * @param string $key Name of the parameter.
+     * @param int|null $default Value returned if the parameter is missing or empty.
+     * @param int|null $min The smallest allowed value (null = no limit), e.g. 1 for an ID.
+     * @param int|null $max The largest allowed value (null = no limit).
+     * @return int|null The value of the parameter, or $default.
+     * @throws HttpException 400 if the value is not a whole number in the range.
+     */
+    public function postInt(string $key, ?int $default = null, ?int $min = null, ?int $max = null): ?int
+    {
+        return self::toInt($this->post[$key] ?? null, $key, $default, $min, $max);
+    }
+
+    private static function toString(mixed $value, string $key, string $default): string
+    {
+        if ($value === null) {
+            return $default;
+        }
+        if (!is_string($value)) {
+            throw new HttpException(400, "Parameter \"$key\" must be a text.");
+        }
+        return $value;
+    }
+
+    private static function toInt(mixed $value, string $key, ?int $default, ?int $min, ?int $max): ?int
+    {
+        if ($value === null || $value === '') {
+            return $default;
+        }
+        $options = array_filter(['min_range' => $min, 'max_range' => $max], fn($limit) => $limit !== null);
+        $int = is_string($value) ? filter_var($value, FILTER_VALIDATE_INT, ['options' => $options]) : false;
+        if ($int === false) {
+            $range = $min !== null || $max !== null ? ' in the range ' . ($min ?? '…') . ' to ' . ($max ?? '…') : '';
+            throw new HttpException(400, "Parameter \"$key\" must be a whole number$range.");
+        }
+        return $int;
+    }
+
+    /**
      * Retrieves a SERVER variable from the request.
      *
      * If a specific key is provided, it returns the corresponding value; if no key is specified, it returns all server

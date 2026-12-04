@@ -127,8 +127,8 @@ public function authorize(Request $request, string $action): bool
             if (!$this->user->isLoggedIn()) {
                 return false;
             }
-            $id = (int)$request->value('id');
-            if ($id === 0) {
+            $id = $request->postInt('id', min: 1);   // prázdne pole id → null, neplatná hodnota → chyba 400
+            if ($id === null) {
                 return $action === 'save'; // ukladanie nového príspevku
             }
             $post = Post::getOne($id);

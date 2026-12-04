@@ -97,7 +97,7 @@ adresy a cieľová akcia si ich prečíta z objektu `Request`, rovnako ako pri a
 ```php
     public function update(Request $request): Response
     {
-        $id = (int)$request->value('id');
+        $id = $request->postInt('id', min: 1);
         // ... uloženie zmien záznamu s identifikátorom $id ...
 
         return $this->redirect($this->url('post.detail', ['id' => $id]));
@@ -105,7 +105,7 @@ adresy a cieľová akcia si ich prečíta z objektu `Request`, rovnako ako pri a
 
     public function detail(Request $request): Response
     {
-        $id = (int)$request->value('id');
+        $id = $request->getInt('id', min: 1);
         // ... načítanie a zobrazenie záznamu ...
     }
 ```
@@ -184,7 +184,7 @@ V kóde to vyzerá takto (zjednodušene, kompletný príklad aj s overením vstu
     public function save(Request $request): Response
     {
         $post = new Post();
-        $post->setText($request->post('text'));
+        $post->setText($request->postString('text'));
         $post->save();
 
         return $this->redirect($this->url('post.index'))->setStatusCode(303);

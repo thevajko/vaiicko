@@ -112,7 +112,7 @@ používateľ nevykoná odkazom (GET), ale tlačidlom vo formulári s metódou P
     #[AllowedMethods('POST')] // akcia mení stav, preto prijíma len POST (pri GET by CSRF ochrana nefungovala)
     public function addToCart(Request $request): Response
     {
-        $productId = (int)$request->post('id');
+        $productId = $request->postInt('id', min: 1) ?? throw new HttpException(400);
         $session = $this->app->getSession();
 
         $cart = $session->get('cart', []);

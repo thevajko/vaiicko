@@ -66,8 +66,9 @@ class AuthController extends BaseController
         $logged = null;
         // Only a POST request (form submission) can log in, the credentials must not be sent in the URL (GET)
         if ($request->isPost() && $request->hasValue('submit')) {
-            $username = (string)$request->post('username');
-            $password = (string)$request->post('password');
+            // postString(): a missing field is '', a value that is not a text (e.g. username[]=x) ends with 400
+            $username = $request->postString('username');
+            $password = $request->postString('password');
             try {
                 $logged = $this->app->getAuthenticator()->login($username, $password);
             } catch (TooManyLoginAttemptsException $e) {

@@ -94,17 +94,22 @@ abstract class Model implements \JsonSerializable
      *
      * This method matches property names with corresponding request parameters. To prevent mass assignment (e.g. a user
      * adding `userId` or `role` field to the form), list the allowed properties in `$fields` or in `static::$fillable`.
-     * The primary key, static properties and array values are never set. If `Config::$modelRequireFillable`
-     * is true, the whitelist is required.
+     * The primary key and static properties are never set. If `Config::$modelRequireFillable` is true, the whitelist
+     * is required.
      *
-     * Example: `$post->setFromRequest($request, ['title', 'text']);`
+     * The values are converted by the declared type of the property: an empty field sets null to a nullable number
+     * (`?int`, `?float`), a number is accepted only as a whole valid number ("5", not "5abc"). A value that does not
+     * fit the type (or an array, e.g. title[]=x) is not set, and the name of the property is returned, so the form can
+     * show an error at the field. The values are not validated otherwise (length, range...), check them yourself.
+     *
+     * Example: `$invalid = $post->setFromRequest($request, ['title', 'price']);`
      *
      * @param Request $request The incoming HTTP request containing parameters.
      * @param string[]|null $fields Names of properties allowed to be set; null uses `static::$fillable` (null = all).
-     * @return void
+     * @return string[] Names of the properties not set because their value does not fit the type (empty if all fit).
      * @throws Exception If the whitelist is required but neither `$fields` nor `static::$fillable` is defined.
      */
-    public function setFromRequest(Request $request, ?array $fields = null): void
+    public function setFromRequest(Request $request, ?array $fields = null): array
     {
         $allowed = $fields ?? static::$fillable;
         if ($allowed === null && self::$requireFillable) {
@@ -119,6 +124,7 @@ abstract class Model implements \JsonSerializable
         $properties = static::getModelProperties();
         $pkProperty = static::toPropertyName(static::getPkColumnName());
 
+        $invalid = [];
         foreach ($data as $key => $value) {
             if ($allowed !== null && !in_array($key, $allowed, true)) {
                 continue;
@@ -127,12 +133,44 @@ abstract class Model implements \JsonSerializable
             if (!array_key_exists($key, $properties) || $key === $pkProperty) {
                 continue;
             }
-            // DB columns are scalar, an array (e.g. title[]=x) would only cause a TypeError
-            if (is_array($value)) {
+            $converted = self::convertToPropertyType(new \ReflectionProperty($this, $key), $value);
+            if ($converted === self::class) {
+                $invalid[] = $key;
                 continue;
             }
-            $this->{$key} = $value;
+            $this->{$key} = $converted;
         }
+        return $invalid;
+    }
+
+    /**
+     * Converts a value from the request (a string) to the declared type of the property.
+     *
+     * @param \ReflectionProperty $property The property.
+     * @param mixed $value The value from the request.
+     * @return mixed The converted value, or self::class if the value does not fit the type.
+     */
+    private static function convertToPropertyType(\ReflectionProperty $property, mixed $value): mixed
+    {
+        // DB columns are scalar, an array (e.g. title[]=x) never fits
+        if (!is_string($value)) {
+            return self::class;
+        }
+        $type = $property->getType();
+        if (!$type instanceof \ReflectionNamedType) {
+            return $value;  // no type or a union type: the value is set as it is
+        }
+        if ($value === '' && $type->allowsNull() && $type->getName() !== 'string') {
+            return null;    // an empty field of a nullable number, date, ...
+        }
+        $converted = match ($type->getName()) {
+            'string', 'mixed' => $value,
+            'int' => filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE),
+            'float' => filter_var($value, FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE),
+            'bool' => filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE),
+            default => self::class,     // e.g. a class type, set it yourself
+        };
+        return $converted ?? self::class;
     }
 
     /**

@@ -103,7 +103,7 @@ prvok poľa bude v pohľade dostupný ako samostatná premenná:
 ```php
     public function detail(Request $request): Response
     {
-        $post = Post::getOne((int)$request->value('id'));
+        $post = Post::getOne($request->getInt('id', min: 1));
         if ($post === null) {
             throw new HttpException(404);
         }
@@ -140,7 +140,7 @@ asociatívne pole, v ktorom sú kľúčmi názvy premenných a hodnotami ich obs
 ```php
     public function detail(Request $request): Response
     {
-        $post = Post::getOne((int)$request->value('id'));
+        $post = Post::getOne($request->getInt('id', min: 1));
         if ($post === null) {
             throw new HttpException(404);
         }

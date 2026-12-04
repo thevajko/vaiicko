@@ -345,10 +345,10 @@ sa heslo overí funkciou `password_verify()` (pozri triedu `DbAuthenticator` vy�
     public function register(Request $request): Response
     {
         $errors = [];
-        $login = trim((string)$request->post('login'));
+        $login = trim($request->postString('login'));
 
         if ($request->isPost()) {
-            $password = (string)$request->post('password');
+            $password = $request->postString('password');
             if (!preg_match('/^[a-zA-Z0-9_]{3,50}$/', $login)) {
                 $errors[] = 'Login musí mať 3 až 50 znakov a môže obsahovať len písmená bez diakritiky, číslice a podčiarnik.';
             } elseif (User::getCount('`login` = ?', [$login]) > 0) {
@@ -356,7 +356,7 @@ sa heslo overí funkciou `password_verify()` (pozri triedu `DbAuthenticator` vy�
             }
             if (mb_strlen($password) < 8) {
                 $errors[] = 'Heslo musí mať aspoň 8 znakov.';
-            } elseif ($password !== $request->post('password2')) {
+            } elseif ($password !== $request->postString('password2')) {
                 $errors[] = 'Heslá sa nezhodujú.';
             }
 

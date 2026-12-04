@@ -18,7 +18,7 @@ Zmazanie modelu, resp. zodpovedajúceho záznamu z DB tabuľky, je veľmi jednod
 metódu `delete()`. Metóda použije SQL príkaz `DELETE`. Celý postup je znázornený na tomto príklade:
 
 ```php
-$id = (int)$request->value('id');
+$id = $request->postInt('id', min: 1);
 $post = Post::getOne($id);
 if (is_null($post)) {
     throw new HttpException(404); // Not found
@@ -88,7 +88,7 @@ use Framework\Http\HttpException;
     #[AllowedMethods('POST')] // pri inej metóde (napr. odkaz) vráti framework chybu 405
     public function delete(Request $request): Response
     {
-        $post = Post::getOne((int)$request->post('id'));
+        $post = Post::getOne($request->postInt('id', min: 1));
         if ($post === null) {
             throw new HttpException(404); // Not Found
         }

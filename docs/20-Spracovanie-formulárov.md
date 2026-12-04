@@ -49,6 +49,9 @@ metóda GET „bezpečná“, teda nemá nič meniť.
 
 | Metóda | Význam |
 |---|---|
+| `$request->postString('text')` | Text z tela žiadosti POST, ak pole neprišlo, tak `''`. Ak to nie je text (napr. pole), chyba 400. |
+| `$request->postInt('id', min: 1)` | Celé číslo z tela žiadosti POST, ak pole chýba alebo je prázdne, tak `null`. Iná hodnota alebo číslo mimo rozsahu: chyba 400. |
+| `$request->getString('q')`, `getInt('id')` | To isté pre parametre z URL adresy (GET). |
 | `$request->post('text')` | Hodnota z tela žiadosti POST, alebo `null`, ak taký parameter neprišiel. |
 | `$request->get('q')` | Hodnota z URL adresy (GET parameter), alebo `null`. |
 | `$request->value('id')` | Hodnota z POST, a ak tam nie je, tak z GET. Hodí sa, ak môže parameter prísť oboma spôsobmi. |
@@ -58,8 +61,11 @@ metóda GET „bezpečná“, teda nemá nič meniť.
 
 Prehľad všetkých metód nájdete v článku [Prehľad tried Request a Response](30-Prehľad-tried-Request-a-Response.md).
 
-> __Pozor!__ Všetky hodnoty z formulára sú __reťazce__ (alebo polia, pozri nižšie), aj keď do poľa používateľ písal číslo. Ak potrebujete číslo,
-> hodnotu pretypujte (`(int)$request->post('id')`) alebo overte funkciou `filter_var()`. Prázdne textové pole pošle prázdny reťazec `''`, nie `null`.
+> __Pozor!__ Všetky hodnoty z formulára sú __reťazce__ (alebo polia, pozri nižšie), aj keď do poľa používateľ písal číslo. Postup je vždy
+> rovnaký: najskôr overte __typ__ (je to text? celé číslo?), potom __formát a rozsah__ (dĺžka textu, povolené hodnoty). Typ overia metódy
+> `postString()` a `postInt()` – žiadosť s nesprávnym typom ukončia chybou 400, lebo bežný formulár ju poslať nemôže. Formát a rozsah
+> kontroluje validácia v akcii a chyby zobrazí vo formulári (pozri nižšie). Pretypovanie `(int)` na overenie nestačí: `"5abc"` zmení na `5`
+> a pole na `1`. Prázdne textové pole pošle prázdny reťazec `''`, nie `null`.
 
 ## Postup spracovania formulára
 
@@ -124,17 +130,17 @@ class PostController extends BaseController
 
     public function edit(Request $request): Response
     {
-        $post = $this->getPostOr404((int)$request->value('id'));
+        $post = $this->getPostOr404($request->getInt('id', min: 1));
         return $this->html(['post' => $post, 'errors' => []], 'form');
     }
 
     #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
-        // nový príspevok, alebo úprava existujúceho?
-        $id = (int)$request->post('id');
-        $post = $id > 0 ? $this->getPostOr404($id) : new Post();
-        $post->setText(trim((string)$request->post('text')));
+        // nový príspevok (pole id je prázdne), alebo úprava existujúceho?
+        $id = $request->postInt('id', min: 1);
+        $post = $id !== null ? $this->getPostOr404($id) : new Post();
+        $post->setText(trim($request->postString('text')));
 
         $errors = $this->validate($post);
         if (count($errors) > 0) {
@@ -149,14 +155,14 @@ class PostController extends BaseController
     #[AllowedMethods('POST')]
     public function delete(Request $request): Response
     {
-        $post = $this->getPostOr404((int)$request->post('id'));
+        $post = $this->getPostOr404($request->postInt('id', min: 1));
         $post->delete();
         return $this->redirect($this->url('post.index'));
     }
 
-    private function getPostOr404(int $id): Post
+    private function getPostOr404(?int $id): Post
     {
-        $post = Post::getOne($id);
+        $post = $id === null ? null : Post::getOne($id);
         if ($post === null) {
             throw new HttpException(404);
         }
@@ -373,8 +379,9 @@ Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámeni
   aj z cudzej stránky.
 - __Dôvera v skryté pole `id`.__ Skryté pole môže používateľ zmeniť rovnako ako ktorékoľvek iné. Pri úprave záznamu preto overte, či záznam
   existuje (metóda `getPostOr404()`) a ak má aplikácia používateľov, aj to, či ho daný používateľ smie meniť (pozri [Autorizácia](26-Autorizácia.md)).
-- __Neočakávaný typ hodnoty.__ Útočník môže namiesto `text=...` poslať `text[]=...` a `$request->post('text')` potom vráti pole. Pretypovanie poľa
-  na reťazec `(string)` vyvolá varovanie PHP, ktoré framework premení na chybu 500. Pri citlivých vstupoch preto typ overte, napr. `is_string()`.
+- __Pretypovanie namiesto overenia.__ Útočník môže namiesto `text=...` poslať `text[]=...` a `$request->post('text')` potom vráti pole.
+  Pretypovanie poľa na reťazec `(string)` vyvolá varovanie PHP, ktoré framework premení na chybu 500, a `(int)` z neho urobí číslo `1`.
+  Čítajte preto hodnoty metódami `postString()` a `postInt()`, ktoré nesprávny typ odmietnu chybou 400.
 - __Chýbajúci CSRF token.__ Formulár bez `<?= $csrf->field() ?>` skončí po odoslaní chybou 403 („Invalid or missing CSRF token“) a akcia sa
   vôbec nezavolá. Token potrebuje každý formulár s `method="post"`, aj malý formulár s jediným tlačidlom (zmazanie, odhlásenie).
 - __Chyba 413 pri odoslaní formulára.__ Odoslané údaje (najčastejšie nahrávaný súbor) sú väčšie ako limit `post_max_size` v nastaveniach PHP.

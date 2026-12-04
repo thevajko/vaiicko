@@ -139,9 +139,11 @@ Prečo nestačí metóda `post()`? PHP automaticky spracuje do poľa `$_POST` (a
 formulára (`application/x-www-form-urlencoded` alebo `multipart/form-data`). Telo vo formáte JSON nechá nespracované a framework ho preto číta
 priamo zo vstupu (`php://input`).
 
-> __Pozor!__ Dáta z JSON tela žiadosti sú rovnako nedôveryhodné ako dáta z formulára. Atribút, ktorý očakávate, nemusí existovať (`$data->text`
-> potom vyvolá varovanie, ktoré framework zmení na chybu), alebo môže mať iný typ (číslo, pole, objekt). Hodnoty preto vždy overte, napr.
-> pomocou operátora `??` a pretypovania, ako v metóde `fillFromJson()` v príklade nižšie.
+> __Pozor!__ Dáta z JSON tela žiadosti sú rovnako nedôveryhodné ako dáta z formulára. Celé telo nemusí byť objekt (napr. `5` alebo `[]`),
+> atribút, ktorý očakávate, nemusí existovať (`$data->text` potom vyvolá varovanie, ktoré framework zmení na chybu 500), alebo môže mať iný
+> typ (číslo, pole, objekt). Pretypovanie `(string)` to nevyrieši – pole by skončilo chybou 500 a číslo `5` by sa ticho stalo textom `"5"`.
+> Najskôr overte __typ__ (`is_object()`, `is_string()`, `is_int()`), potom __formát a rozsah__ a pri chybe vráťte stavový kód 400 alebo 422,
+> ako v metóde `fillFromJson()` v príklade nižšie.
 
 ## Chyby vo Web API
 
@@ -299,7 +301,8 @@ class PostApiController extends BaseController
 
     private function getPostOr404(Request $request): Post
     {
-        $post = Post::getOne((int)$request->get('id'));
+        // getInt(): len celé číslo od 1, inak chyba 400 (nie pretypovanie, ktoré by z "5abc" urobilo 5)
+        $post = Post::getOne($request->getInt('id', min: 1));
         if ($post === null) {
             throw new HttpException(404);
         }
@@ -313,7 +316,12 @@ class PostApiController extends BaseController
         } catch (\JsonException $e) {
             throw new HttpException(400, 'Invalid JSON');
         }
-        $text = trim((string)($data->text ?? ''));
+        // najskôr typ: telo musí byť objekt a text reťazec, inak je žiadosť chybná (400)
+        if (!is_object($data) || !is_string($data->text ?? null)) {
+            throw new HttpException(400, 'Expected a JSON object with the string "text"');
+        }
+        // potom formát a rozsah: neplatnú hodnotu klient opraví (422)
+        $text = trim($data->text);
         if ($text === '' || mb_strlen($text) > 1000) {
             throw new HttpException(422, 'Text must have 1 to 1000 characters');
         }

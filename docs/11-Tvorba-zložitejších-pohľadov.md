@@ -137,7 +137,7 @@ alebo existujúci model, a obe použijú ten istý pohľad `form.view.php`:
 
     public function edit(Request $request): Response
     {
-        $post = Post::getOne((int)$request->value('id'));
+        $post = Post::getOne($request->getInt('id', min: 1));
         return $this->html(['post' => $post], 'form');
     }
 ```
