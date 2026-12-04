@@ -98,9 +98,12 @@ class Configuration
             // Log the user out after this number of seconds of inactivity (0 = no limit)
             sessionIdleTimeout: 3600,
             // Protection against guessing passwords: after 5 failed attempts (per login and IP address) the login is
-            // blocked for 300 seconds (loginMaxAttempts: 0 = no limit)
+            // blocked for 300 seconds (0 = no limit). At most 50 failed attempts from one IP address to any accounts.
+            // A limit per account (from any IP address) is off, because anybody could then block the login of a user.
             loginMaxAttempts: 5,
             loginLockoutSeconds: 300,
+            loginMaxAttemptsPerIp: 50,
+            loginMaxAttemptsPerAccount: 0,
         );
     }
 }

@@ -73,16 +73,19 @@ abstract class SessionAuthenticator implements IAuthenticator
      */
     public function login(string $username, #[\SensitiveParameter] string $password): bool
     {
-        // Protection against guessing passwords: too many failed attempts block further attempts for a while
+        // Protection against guessing passwords: the attempt is counted before the password is checked, too many
+        // attempts block further attempts for a while
         $throttle = $this->loginThrottle();
-        $key = LoginThrottle::key($username, $this->app->getRequest()->server('REMOTE_ADDR'));
-        if ($throttle !== null && ($wait = $throttle->availableIn($key)) > 0) {
+        $ip = (string)($this->app->getRequest()->server('REMOTE_ADDR') ?? 'unknown');
+        $limits = $this->loginLimits($username, $ip);
+        if ($throttle !== null && ($wait = $throttle->attempt($limits)) > 0) {
             throw new TooManyLoginAttemptsException($wait);
         }
 
         $identity = $this->authenticate($username, $password);
         if ($identity instanceof IIdentity) {
-            $throttle?->clear($key);
+            // A successful login is not counted, and the own mistakes of the user (this login and IP) are forgiven
+            $throttle?->forgive(array_keys($limits), [LoginThrottle::key('login-ip', $username, $ip)]);
             // A new session ID after login prevents the session fixation attack
             $this->session->regenerateId();
             // A new CSRF token for the logged-in user (a token known before the login cannot be used)
@@ -99,21 +102,41 @@ abstract class SessionAuthenticator implements IAuthenticator
         elseif ($identity !== null) {
             throw new \RuntimeException('Authenticated identity must implement IIdentity interface.');
         }
-        $throttle?->hit($key);
         return false;
     }
 
     /**
-     * Returns the limiter of failed login attempts, or null if it is disabled (Config::$loginMaxAttempts = 0).
+     * Returns the limiter of login attempts, or null if all limits are disabled (set to 0 in Config).
      *
      * @return LoginThrottle|null The limiter.
      */
     protected function loginThrottle(): ?LoginThrottle
     {
         $config = $this->app->getConfig();
-        return $config->loginMaxAttempts > 0
-            ? new LoginThrottle($config->loginMaxAttempts, $config->loginLockoutSeconds)
+        return $config->loginMaxAttempts > 0 || $config->loginMaxAttemptsPerIp > 0 || $config->loginMaxAttemptsPerAccount > 0
+            ? new LoginThrottle($config->loginLockoutSeconds)
             : null;
+    }
+
+    /**
+     * Returns the counters of login attempts and their limits (see Config::$loginMaxAttempts and the next settings):
+     * - per login and IP address: guessing the password of one account from one computer,
+     * - per IP address: trying many accounts from one computer,
+     * - per account: guessing the password of one account from many computers (disabled by default, because anybody
+     *   could then block the login of any user by entering a wrong password).
+     *
+     * @param string $username The login entered by the user.
+     * @param string $ip IP address of the client.
+     * @return array<string, int> Keys of the counters and their limits.
+     */
+    protected function loginLimits(string $username, string $ip): array
+    {
+        $config = $this->app->getConfig();
+        return array_filter([
+            LoginThrottle::key('login-ip', $username, $ip) => $config->loginMaxAttempts,
+            LoginThrottle::key('ip', $ip) => $config->loginMaxAttemptsPerIp,
+            LoginThrottle::key('login', $username) => $config->loginMaxAttemptsPerAccount,
+        ], fn(int $limit) => $limit > 0);
     }
 
     /**

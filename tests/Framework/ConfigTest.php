@@ -56,6 +56,8 @@ class ConfigTest extends TestCase
         $config = new Config();
         $this->assertSame(5, $config->loginMaxAttempts);
         $this->assertSame(300, $config->loginLockoutSeconds);
+        $this->assertSame(50, $config->loginMaxAttemptsPerIp);
+        $this->assertSame(0, $config->loginMaxAttemptsPerAccount);
         $this->expectException(\InvalidArgumentException::class);
         new Config(loginLockoutSeconds: 0);
     }

@@ -421,9 +421,25 @@ pokusy o prihlásenie. Po __5 neúspešných pokusoch__ na rovnaký login z rovn
 správnym heslom. Prihlasovací formulár vtedy zobrazí správu _Too many failed login attempts. Try again in … seconds._ (stavový kód
 _429 Too Many Requests_). Úspešné prihlásenie počítadlo vynuluje.
 
-Počítadlo je pre dvojicu login + IP adresa. Študenti v jednej učebni, ktorí majú navonok spoločnú IP adresu, si tak navzájom neblokujú účty, a útočník
-z inej IP adresy nemôže zablokovať účet obete. Počet pokusov a čas nastavíte v `App\Configuration::framework()` parametrami `loginMaxAttempts`
-(hodnota `0` ochranu vypne) a `loginLockoutSeconds`. Ochranu zabezpečuje trieda `SessionAuthenticator` (pomocou triedy
+Framework vedie tri počítadlá. Prihlásenie sa zablokuje, keď ktorékoľvek z nich dosiahne svoj limit:
+
+| Počítadlo | Parameter (predvolene) | Proti čomu chráni |
+|---|---|---|
+| login + IP adresa | `loginMaxAttempts` (5) | hádanie hesla jedného účtu z jedného počítača |
+| IP adresa | `loginMaxAttemptsPerIp` (50) | skúšanie mnohých účtov z jedného počítača (napr. jedno časté heslo na všetky loginy) |
+| login | `loginMaxAttemptsPerAccount` (0 = vypnuté) | hádanie hesla jedného účtu z mnohých počítačov |
+
+Prvé počítadlo je prísne, ale týka sa len jednej dvojice login + IP adresa. Študenti v jednej učebni, ktorí majú navonok spoločnú IP adresu, si
+tak navzájom neblokujú účty, a útočník z inej IP adresy nemôže zablokovať účet obete. Limit pre IP adresu je preto vyšší, učebňa sa
+s ním bežne nestretne. Limit pre účet je vypnutý zámerne: zastavil by útočníka s mnohými IP adresami, ale ktokoľvek by mohol zadávaním
+zlých hesiel zablokovať prihlásenie ľubovoľnému používateľovi. Na verejnom serveri zvážte jeho zapnutie s vyššou hodnotou (napr. 20),
+skutočnú ochranu pred útokom z mnohých adries však poskytujú až nástroje mimo aplikácie (firewall, CAPTCHA, dvojfaktorové overenie).
+
+Pokus sa započíta ešte pred overením hesla a úspešné prihlásenie ho vráti späť, takže ani veľa súbežných požiadaviek naraz limit neobíde.
+Počítadlá sú v malých súboroch v dočasnom adresári servera. Každé sa číta a mení pod zámkom súboru, takže súbežné pokusy sa nestratia,
+a staré súbory sa priebežne mažú. Ak sa počítadlá nedajú uložiť (napr. adresár nie je zapisovateľný), prihlásenie funguje ďalej bez
+obmedzenia a problém sa zapíše do logu web servera. Hodnota `0` v parametri počítadlo vypne, čas blokovania nastavíte parametrom
+`loginLockoutSeconds`. Ochranu zabezpečuje trieda `SessionAuthenticator` (pomocou triedy
 `Framework\Auth\LoginThrottle`), takže ju má každý autentifikátor odvodený od nej, aj váš vlastný.
 
 > __Poznámka:__ Ak si pri vývoji účet zablokujete, počkajte 5 minút, alebo zmažte počítadlá v dočasnom adresári servera:

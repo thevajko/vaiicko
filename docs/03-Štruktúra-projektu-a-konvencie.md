@@ -208,6 +208,8 @@ Nastavenia frameworku (parametre `Config` v metóde `framework()`):
 | `sessionIdleTimeout` | `3600` | Po koľkých sekundách nečinnosti session vyprší a používateľ je odhlásený. Hodnota `0` limit vypne. Pozri [Session a cookies](22-Session-a-cookies.md#vypršanie-session). |
 | `loginMaxAttempts` | `5` | Po koľkých neúspešných pokusoch o prihlásenie (pre login a IP adresu) sa prihlásenie zablokuje. Hodnota `0` ochranu vypne. Pozri [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla). |
 | `loginLockoutSeconds` | `300` | Na koľko sekúnd sa prihlásenie zablokuje. |
+| `loginMaxAttemptsPerIp` | `50` | Po koľkých neúspešných pokusoch z jednej IP adresy (na akékoľvek loginy) sa prihlásenie z nej zablokuje. Hodnota `0` limit vypne. |
+| `loginMaxAttemptsPerAccount` | `0` | Po koľkých neúspešných pokusoch na jeden login (z akýchkoľvek IP adries) sa zablokuje. Predvolene vypnuté, lebo by ktokoľvek mohol zablokovať účet obete. |
 
 Prihlasovacie údaje k databáze v konfigurácii nie sú – sú v súbore `.env` (pozri
 [Heslá a súbor `.env`](02-Práca-s-Dockerom-a-databázou.md#heslá-a-súbor-env)). Verziu frameworku obsahuje konštanta

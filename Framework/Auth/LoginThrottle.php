@@ -5,90 +5,178 @@ namespace Framework\Auth;
 /**
  * Class LoginThrottle
  *
- * Limits the number of failed login attempts (protection against guessing passwords). After $maxAttempts failed
- * attempts within $lockoutSeconds, further attempts are refused until $lockoutSeconds from the first failed attempt
- * pass. A successful login clears the counter.
+ * Limits the number of login attempts (protection against guessing passwords). Every attempt is counted in one or more
+ * counters, e.g. per login and IP address, per IP address and per account (see SessionAuthenticator::loginLimits()).
+ * If any counter reaches its limit within $windowSeconds, further attempts are refused until $windowSeconds from the
+ * first counted attempt pass.
  *
- * The counter is kept per login and IP address of the client, so students behind one classroom IP address do not block
- * each other, and an attacker from another IP address cannot block the account of a user. The counters are stored in
- * small files in a temporary directory, no database is needed.
+ * An attempt is counted before the password is checked (attempt()), so many parallel requests cannot all pass the
+ * check before the first failure is recorded. A successful login takes its attempt back (forgive()).
+ *
+ * The counters are stored in small files in a temporary directory, no database is needed. Every counter is read,
+ * changed and written while the file is locked (flock), so parallel requests do not lose attempts. Expired files are
+ * deleted from time to time. If the counters cannot be stored (e.g. the directory is not writable), the login still
+ * works, but the problem is written to the server log.
  */
 class LoginThrottle
 {
+    /** Probability (1 : N) that an attempt also deletes the expired counters. */
+    private const CLEANUP_CHANCE = 50;
+
     private string $directory;
-    private int $maxAttempts;
-    private int $lockoutSeconds;
+    private int $windowSeconds;
 
     /**
-     * @param int $maxAttempts Number of failed attempts allowed within $lockoutSeconds.
-     * @param int $lockoutSeconds Length of the time window (and of the lockout) in seconds.
+     * @param int $windowSeconds Length of the time window (and of the lockout) in seconds.
      * @param string|null $directory Directory for the counters (default: a subdirectory of the system temp directory).
      */
-    public function __construct(int $maxAttempts, int $lockoutSeconds, ?string $directory = null)
+    public function __construct(int $windowSeconds, ?string $directory = null)
     {
-        $this->maxAttempts = $maxAttempts;
-        $this->lockoutSeconds = $lockoutSeconds;
+        $this->windowSeconds = $windowSeconds;
         $this->directory = $directory ?? sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'vaiicko-login-throttle';
     }
 
     /**
-     * Creates the key of the counter from the login and the IP address of the client.
+     * Creates the key of a counter from its type and values, e.g. key('login-ip', 'admin', '10.0.0.1').
      */
-    public static function key(string $login, ?string $ip): string
+    public static function key(string $type, string ...$values): string
     {
-        return mb_strtolower(trim($login)) . '|' . ($ip ?? 'unknown');
+        return $type . ':' . implode('|', array_map(fn($value) => mb_strtolower(trim($value)), $values));
     }
 
     /**
-     * Returns the number of seconds until the next attempt is allowed (0 if it is allowed now).
-     */
-    public function availableIn(string $key): int
-    {
-        $record = $this->read($key);
-        if ($record === null || $record['count'] < $this->maxAttempts) {
-            return 0;
-        }
-        return max(0, $record['first'] + $this->lockoutSeconds - time());
-    }
-
-    /**
-     * Records a failed attempt.
-     */
-    public function hit(string $key): void
-    {
-        $record = $this->read($key) ?? ['count' => 0, 'first' => time()];
-        $record['count']++;
-        if (!is_dir($this->directory)) {
-            @mkdir($this->directory, 0700, true);
-        }
-        @file_put_contents($this->file($key), json_encode($record), LOCK_EX);
-    }
-
-    /**
-     * Clears the counter (after a successful login).
-     */
-    public function clear(string $key): void
-    {
-        @unlink($this->file($key));
-    }
-
-    /**
-     * Reads the counter, or returns null if there is none or its time window has passed.
+     * Counts a login attempt in all the counters, if none of them has reached its limit.
      *
-     * @return array{count: int, first: int}|null
+     * @param array<string, int> $limits Maximum number of attempts within the window for every counter (key => limit).
+     * @return int 0 if the attempt is allowed (and counted), otherwise the number of seconds to wait (nothing is counted).
      */
-    private function read(string $key): ?array
+    public function attempt(array $limits): int
     {
-        $file = $this->file($key);
-        $data = is_file($file) ? json_decode((string)@file_get_contents($file), true) : null;
-        if (!is_array($data) || !isset($data['count'], $data['first'])) {
-            return null;
+        if (random_int(1, self::CLEANUP_CHANCE) === 1) {
+            $this->deleteExpired();
         }
-        if (time() - $data['first'] >= $this->lockoutSeconds) {
-            $this->clear($key);
-            return null;
+        return $this->update(array_keys($limits), function (array $records) use ($limits): array {
+            $wait = 0;
+            foreach ($records as $key => $record) {
+                if ($record['count'] >= $limits[$key]) {
+                    $wait = max($wait, $record['first'] + $this->windowSeconds - time(), 1);
+                }
+            }
+            if ($wait > 0) {
+                return [$records, $wait];
+            }
+            foreach ($records as $key => $record) {
+                $records[$key]['count']++;
+            }
+            return [$records, 0];
+        });
+    }
+
+    /**
+     * Takes one attempt back in the counters (after a successful login), and clears the counters in $clear completely.
+     *
+     * @param string[] $keys Keys of the counters to decrease by one.
+     * @param string[] $clear Keys of the counters to clear.
+     */
+    public function forgive(array $keys, array $clear = []): void
+    {
+        $this->update(array_unique([...$keys, ...$clear]), function (array $records) use ($keys, $clear): array {
+            foreach ($records as $key => $record) {
+                if (in_array($key, $clear, true)) {
+                    $records[$key]['count'] = 0;
+                } elseif (in_array($key, $keys, true)) {
+                    $records[$key]['count'] = max(0, $record['count'] - 1);
+                }
+            }
+            return [$records, 0];
+        });
+    }
+
+    /**
+     * Opens and locks the files of the counters, passes the records to $change and writes the changed records.
+     *
+     * @param string[] $keys Keys of the counters.
+     * @param callable $change function(array $records): array{0: array $records, 1: int $result}
+     * @return int The result returned by $change.
+     */
+    private function update(array $keys, callable $change): int
+    {
+        if (!is_dir($this->directory) && !@mkdir($this->directory, 0700, true) && !is_dir($this->directory)) {
+            return $this->storageFailed("cannot create the directory {$this->directory}");
+        }
+        // The files are locked always in the same order, so two requests cannot wait for each other (deadlock)
+        $files = [];
+        foreach ($keys as $key) {
+            $files[$key] = $this->file($key);
+        }
+        asort($files);
+
+        $handles = [];
+        try {
+            $records = [];
+            foreach ($files as $key => $file) {
+                $handle = @fopen($file, 'c+');
+                if ($handle === false || !flock($handle, LOCK_EX)) {
+                    return $this->storageFailed("cannot open or lock the file $file");
+                }
+                $handles[$key] = $handle;
+                $records[$key] = $this->read($handle);
+            }
+
+            [$records, $result] = $change($records);
+
+            foreach ($records as $key => $record) {
+                $handle = $handles[$key];
+                $data = $record['count'] > 0 ? json_encode($record) : '';
+                if (!ftruncate($handle, 0) || !rewind($handle) || fwrite($handle, $data) !== strlen($data)) {
+                    $this->storageFailed("cannot write the file {$files[$key]}");
+                }
+                fflush($handle);
+            }
+            return $result;
+        } finally {
+            foreach ($handles as $handle) {
+                flock($handle, LOCK_UN);
+                fclose($handle);
+            }
+        }
+    }
+
+    /**
+     * Reads a counter from a locked file. A counter whose time window has passed starts again from zero.
+     *
+     * @return array{count: int, first: int}
+     */
+    private function read($handle): array
+    {
+        $data = json_decode((string)stream_get_contents($handle), true);
+        if (!is_array($data) || !isset($data['count'], $data['first']) || time() - $data['first'] >= $this->windowSeconds) {
+            return ['count' => 0, 'first' => time()];
         }
         return ['count' => (int)$data['count'], 'first' => (int)$data['first']];
+    }
+
+    /**
+     * Deletes the counters not changed for longer than the time window (they have expired).
+     */
+    private function deleteExpired(): void
+    {
+        foreach (glob($this->directory . DIRECTORY_SEPARATOR . '*.json') ?: [] as $file) {
+            if (@filemtime($file) < time() - $this->windowSeconds) {
+                @unlink($file);
+            }
+        }
+    }
+
+    /**
+     * Writes a storage problem to the server log. The login is not blocked, it would block all users.
+     *
+     * @return int 0 (the attempt is allowed).
+     */
+    private function storageFailed(string $problem): int
+    {
+        error_log("Vaiicko: LoginThrottle $problem, failed logins are not limited.");
+        return 0;
     }
 
     private function file(string $key): string
