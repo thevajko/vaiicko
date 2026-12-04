@@ -1,7 +1,7 @@
 # Passwords and other secrets are not stored here, they are in the .env file in the project root (not in git).
 # Before the first start, copy .env.example to .env (in the project root) and adjust the values.
 # The database service reads the file using env_file, the PHP application reads it itself (Framework\Support\Env).
-name: vaiicko_fw_v3
+name: vaiicko_fw_v4
 
 services:
   web:

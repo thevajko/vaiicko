@@ -61,19 +61,47 @@ public/uploads/*
 !public/uploads/.htaccess
 ```
 
-### 2. Heslá do súboru `.env`
+### 2. Záloha databázy
+
+Vo verzii 4 sa _Docker_ projekt volá `vaiicko_fw_v4` (vo verzii 3 `vaiicko_fw_v3`). Docker preto po prechode vytvorí __nové kontajnery
+s prázdnou databázou__. Ak máte v databáze dáta, ktoré chcete zachovať, zálohujte ich ešte pred prechodom, kým bežia kontajnery verzie 3:
+
+- v aplikácii _Adminer_ ([http://localhost:8080/](http://localhost:8080/)) cez _Export_ (výstup _uložiť_, formát _SQL_), alebo
+- príkazom (`dtb456` je predvolené heslo používateľa `root`, ak ste ho v `.env` zmenili, použite svoje; medzi `-p` a heslom nie je medzera):
+
+  ```bash
+  docker exec vaiicko_fw_v3-db-1 mariadb-dump -u root -pdtb456 vaiicko_db > zaloha.sql
+  ```
+
+Ak máte skript na vytvorenie tabuliek v adresári `docker/sql`, databáza sa vytvorí znova automaticky a zálohu potrebujete len pre dáta,
+ktoré ste zadali ručne.
+
+Potom kontajnery verzie 3 zastavte a odstráňte, inak by obsadzovali porty 80 a 3306 a nové kontajnery by sa nespustili (chyba
+_port is already allocated_). Príkaz spustite v adresári `docker`:
+
+```bash
+docker compose -p vaiicko_fw_v3 down
+```
+
+> __Poznámka:__ Príkaz `down` bez prepínača `-v` dáta starej databázy nezmaže, len ich odpojí. Zmazať ich môžete neskôr, keď overíte,
+> že v novej verzii máte všetko, napr. v aplikácii _Docker Desktop_ (záložka _Volumes_) alebo príkazom `docker volume prune`.
+
+### 3. Heslá do súboru `.env`
 
 ```bash
 cp .env.example .env
 ```
 
 Ak ste v `docker/.env` alebo v `App/Configuration.php` (konštanty `DB_*`) mali iné hodnoty ako predvolené, prepíšte ich do `.env`.
-Potom súbor `docker/.env` zmažte a reštartujte kontajnery (`docker compose up -d` v adresári `docker`).
+Potom súbor `docker/.env` zmažte a spustite kontajnery verzie 4 (`docker compose up -d` v adresári `docker`).
 
-Názov _Docker_ projektu (`vaiicko_fw_v3`) zostal rovnaký, takže kontajner databázy si ponechá vaše dáta. Ak by sa aplikácia nevedela
-pripojiť (_Access denied for user_), skontrolujte, či sú meno a heslo v `.env` rovnaké, s akými sa databáza pôvodne vytvorila.
+Zálohu databázy obnovíte v _Admineri_ cez _Import_, alebo príkazom:
 
-### 3. Konfigurácia `App/Configuration.php`
+```bash
+docker exec -i vaiicko_fw_v4-db-1 mariadb -u root -pdtb456 vaiicko_db < zaloha.sql
+```
+
+### 4. Konfigurácia `App/Configuration.php`
 
 Konštanty frameworku nahraďte metódou `framework()`. Najjednoduchšie je prevziať súbor z verzie 4 a preniesť doň svoje hodnoty:
 
@@ -95,7 +123,7 @@ Konštanty frameworku nahraďte metódou `framework()`. Najjednoduchšie je prev
 
 Vlastné konštanty, ktoré ste do `Configuration` pridali, môžete ponechať. Framework ich nečíta, používa ich len vaša aplikácia.
 
-### 4. Verejné kontroléry
+### 5. Verejné kontroléry
 
 Každý kontrolér, ktorého stránky má vidieť aj neprihlásený používateľ, musí prepísať metódu `authorize()`:
 
@@ -109,7 +137,7 @@ public function authorize(Request $request, string $action): bool
 Ak má byť verejná len časť akcií, povoľte ich podľa názvu, napr. `return $action === 'index' || $this->user->isLoggedIn();`.
 Kontroléry, ktoré `authorize()` už prepisujú, ostávajú bez zmeny.
 
-### 5. Formuláre a AJAX
+### 6. Formuláre a AJAX
 
 1. Do každého formulára s `method="post"` vložte `<?= $csrf->field() ?>`.
 2. Do hlavičky layoutu vložte `<?= $csrf->meta() ?>`. Ak layout preberáte z verzie 4, už ho obsahuje.
@@ -122,7 +150,7 @@ Kontroléry, ktoré `authorize()` už prepisujú, ostávajú bez zmeny.
 Odkazy (`<a href="...">`), ktoré niečo mažú alebo menia, zmeňte na formuláre s metódou POST. GET požiadavky CSRF token nekontrolujú,
 takže takýto odkaz by mohol zneužiť ktorýkoľvek cudzí web.
 
-### 6. Prihlásenie
+### 7. Prihlásenie
 
 V akcii `login` vášho `AuthController` nahraďte presmerovanie po úspešnom prihlásení:
 
@@ -130,9 +158,9 @@ V akcii `login` vášho `AuthController` nahraďte presmerovanie po úspešnom p
 return $this->redirectToIntended($this->url('admin.index'));
 ```
 
-Prihlasovací formulár musí obsahovať CSRF token (bod 5).
+Prihlasovací formulár musí obsahovať CSRF token (krok 6).
 
-### 7. Ostatné zmeny
+### 8. Ostatné zmeny
 
 - __Nahrané súbory:__ ak ukladáte súbory metódou `store()`, zvážte prechod na `storeSafely()`, ktorá skontroluje typ súboru a vygeneruje
   bezpečný názov.
@@ -151,6 +179,8 @@ Prihlasovací formulár musí obsahovať CSRF token (bod 5).
 | _Environment variable MARIADB_DATABASE is not set_ | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |
 | `docker compose up` hlási, že `../.env` neexistuje | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |
 | _Access denied for user_ | iné heslo v `.env`, ako s akým sa vytvorila databáza | opravte heslo v `.env` (alebo `docker compose down -v`, čo zmaže dáta) |
+| `docker compose up` hlási _port is already allocated_ | bežia kontajnery verzie 3 | `docker compose -p vaiicko_fw_v3 down` (krok 2) |
+| Po prechode je databáza prázdna | nový názov _Docker_ projektu vytvoril novú databázu | obnovte zálohu (kroky 2 a 3) |
 | Odhlásenie končí chybou _405_ | odhlásenie je odkaz (GET) | použite formulár s metódou POST a CSRF tokenom |
 | _Configuration authClass: class ... does not exist or does not implement ..._ | v `framework()` je zlá trieda | skontrolujte názov triedy a `use` na začiatku súboru |
 | _Database table ... doesn't exist_ pri modeli s názvom z viacerých slov | zmena `SnakeConventions` | premenujte tabuľku alebo nastavte `$tableName` |
@@ -158,5 +188,6 @@ Prihlasovací formulár musí obsahovať CSRF token (bod 5).
 ## Zhrnutie
 
 - Verzia 4 zapína bezpečnostné ochrany predvolene: CSRF tokeny, prístup len pre prihlásených a heslá mimo kódu.
-- Pri prechode nahraďte adresár `Framework/` a súbory uvedené v kroku 1, vytvorte `.env` a prepíšte `App\Configuration`.
+- Pri prechode zálohujte databázu, nahraďte adresár `Framework/` a súbory uvedené v kroku 1, vytvorte `.env` a prepíšte
+  `App\Configuration`.
 - Vo vlastnom kóde doplňte CSRF token do formulárov a `fetch()`, metódu `authorize()` do verejných kontrolérov a odhlásenie cez POST.

@@ -60,11 +60,13 @@ sequenceDiagram
     participant P as Prehliadač
     participant S as Server (PHP)
     participant F as Úložisko session
-    P->>S: GET ?c=cart&a=addToCart&id=7 (bez cookie)
+    P->>S: GET ?c=product (bez cookie)
     S->>F: vytvor session s ID "a3f9..."
-    S->>F: ulož cart = [7 => 1]
-    S-->>P: odpoveď + Set-Cookie: PHPSESSID=a3f9...
-    P->>S: GET ?c=cart&a=index, Cookie: PHPSESSID=a3f9...
+    S-->>P: zoznam produktov + Set-Cookie: PHPSESSID=a3f9...
+    P->>S: POST ?c=cart&a=addToCart (id=7), Cookie: PHPSESSID=a3f9...
+    S->>F: načítaj session "a3f9...", ulož cart = [7 => 1]
+    S-->>P: presmerovanie na ?c=cart
+    P->>S: GET ?c=cart, Cookie: PHPSESSID=a3f9...
     S->>F: načítaj session "a3f9..."
     F-->>S: cart = [7 => 1]
     S-->>P: stránka s obsahom košíka
@@ -95,12 +97,25 @@ Objekt na prácu so _session_ získate v kontroléri volaním `$this->app->getSe
 Cookie session (`PHPSESSID`) framework nastavuje ako `httponly` (JavaScript ju neprečíta) a so `samesite=Lax` (prehliadač ju nepošle pri žiadosti
 POST z cudzej stránky). PHP navyše odmietne identifikátor session, ktorý nevygeneroval server.
 
-Príklad: nákupný košík, do ktorého sa ukladajú identifikátory produktov a ich počet:
+Príklad: nákupný košík, do ktorého sa ukladajú identifikátory produktov a ich počet. Pridanie do košíka mení stav aplikácie, preto ho
+používateľ nevykoná odkazom (GET), ale tlačidlom vo formulári s metódou POST a CSRF tokenom:
+
+```php
+<form method="post" action="<?= $link->url('cart.addToCart') ?>">
+    <?= $csrf->field() ?>
+    <input type="hidden" name="id" value="<?= $product->getId() ?>">
+    <button type="submit" class="btn btn-primary">Do košíka</button>
+</form>
+```
 
 ```php
     public function addToCart(Request $request): Response
     {
-        $productId = (int)$request->value('id');
+        // Akcia mení stav, preto prijíma len POST (pri GET by CSRF ochrana nefungovala)
+        if (!$request->isPost()) {
+            throw new HttpException(405);
+        }
+        $productId = (int)$request->post('id');
         $session = $this->app->getSession();
 
         $cart = $session->get('cart', []);
@@ -110,6 +125,11 @@ Príklad: nákupný košík, do ktorého sa ukladajú identifikátory produktov 
         return $this->redirect($this->url('cart.index'));
     }
 ```
+
+Prečo nie odkaz `<a href="?c=cart&a=addToCart&id=7">`? Framework kontroluje CSRF token len pri žiadostiach, ktoré menia dáta (POST,
+PUT, PATCH, DELETE). Odkaz by teda mohol vložiť ktorýkoľvek cudzí web napr. do obrázka `<img src="...">` a prehliadač návštevníka by
+mu potichu pridal tovar do košíka. Navyše odkazy predbežne načítavajú niektoré prehliadače a vyhľadávače, takže by sa akcia mohla vykonať
+aj bez kliknutia (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)).
 
 > __Pozor!__ V pohľadoch _session_ dostupná nie je. Údaje, ktoré potrebujete zobraziť, načítajte v kontroléri a pošlite ich do pohľadu.
 
@@ -250,7 +270,9 @@ Všimnite si, že v príklade sa hodnota cookie neprenáša do aplikácie ako ta
 ## Otázky a úlohy na precvičenie
 
 1. Prihláste sa do aplikácie a vo vývojárskych nástrojoch nájdite cookie `PHPSESSID`. Zmažte ju a obnovte stránku. Čo sa stalo a prečo?
-2. Implementujte nákupný košík z príkladu: akciu na pridanie produktu, akciu na zobrazenie košíka a akciu na jeho vyprázdnenie.
+2. Implementujte nákupný košík z príkladu: akciu na pridanie produktu, akciu na zobrazenie košíka a akciu na jeho vyprázdnenie. Akcie,
+   ktoré košík menia, volajte formulárom s metódou POST. Overte, že pri pokuse o pridanie produktu cez adresu v prehliadači (GET) dostanete
+   chybu _405_.
 3. Doplňte do správy príspevkov flash správy „Príspevok bol uložený“ a „Príspevok bol zmazaný“ a zobrazte ich na stránke so zoznamom príspevkov.
    Kód na zobrazenie správy vložte do samostatného pohľadu, aby ste ho mohli použiť aj na iných stránkach
    (pozri [Tvorba zložitejších pohľadov](11-Tvorba-zložitejších-pohľadov.md)).

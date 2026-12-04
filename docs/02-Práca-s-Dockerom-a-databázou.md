@@ -58,7 +58,7 @@ treba považovať za prezradené. Pravidlo preto znie: __heslá nikdy nepíšte 
 iné heslá ako tie zo šablóny `.env.example`. Súbor `.env` nie je dostupný ani z prehliadača, pretože verejný je len adresár `public`.
 
 Názov celej skupiny kontajnerov (zobrazí sa napr. v aplikácii _Docker Desktop_ a je súčasťou názvov kontajnerov) určuje kľúč `name:` na začiatku
-súboru `docker-compose.yml` (`vaiicko_fw_v3`).
+súboru `docker-compose.yml` (`vaiicko_fw_v4`).
 
 > __Pozor!__ Databázový kontajner používa údaje zo súboru `.env` len pri __prvej inicializácii__ databázy. Ak neskôr zmeníte heslo alebo názov
 > databázy v `.env`, existujúca databáza sa nezmení a aplikácia sa k nej s novým heslom nepripojí. Databázu musíte vytvoriť znova príkazom
