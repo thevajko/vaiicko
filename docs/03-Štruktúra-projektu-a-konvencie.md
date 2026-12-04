@@ -117,7 +117,7 @@ use App\Helpers\Formatter;
 | Čo | Konvencia | Príklad |
 |---|---|---|
 | Kontrolér | `App\Controllers\<Názov>Controller`, súbor `App/Controllers/<Názov>Controller.php` | `PostController` |
-| Akcia | verejná metóda kontroléra s parametrom `Request $request` a návratovou hodnotou `Response` | `public function edit(Request $request): Response` |
+| Akcia | verejná metóda kontroléra s parametrom `Request $request` a návratovým typom `Response` (bez neho metóda nie je akcia) | `public function edit(Request $request): Response` |
 | URL adresa akcie | `?c=<názov kontroléra>&a=<názov akcie>` | `?c=post&a=edit&id=5` |
 | Pohľad | `App/Views/<Názov kontroléra>/<akcia>.view.php` | `App/Views/Post/edit.view.php` |
 | Rozloženie | `App/Views/Layouts/<názov>.layout.view.php` | `root.layout.view.php` |

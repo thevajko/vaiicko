@@ -71,7 +71,7 @@ Funkcia `e()` nestačí v týchto situáciách:
 ### Kontrola pohľadov nástrojom
 
 Zabudnuté `e()` v jednom z desiatok pohľadov sa ľahko prehliadne. Skript `tools/check-views.php` prejde všetky pohľady v adresári `App/Views`
-a vypíše každý výpis `<?= ... ?>`, ktorý nie je ošetrený funkciou `e()`:
+a vypíše každý výpis – skratku `<?= ... ?>` aj príkazy `echo` a `print` –, ktorý nie je ošetrený funkciou `e()`:
 
 ```bash
 docker compose exec web php tools/check-views.php
@@ -83,11 +83,20 @@ docker compose exec web php tools/check-views.php
 1 unescaped value(s) found. Print values with e(), e.g. <?= e($post->getText()) ?>.
 ```
 
-Za bezpečné považuje len hodnoty, ktoré vytvára framework (`$link->url()`, `$link->asset()`, `$csrf->field()`, `$contentHTML`), konštanty
-tried, pretypovanie na celé číslo `(int)` a výber medzi dvoma textovými konštantami (`$x ? 'Áno' : 'Nie'`). Ak je výpis bezpečný z iného
+Skript číta výraz po častiach (tokenoch PHP), nie len jeho začiatok. Časti spojené operátorom `.`, obe vetvy podmienky `? :` a obe strany
+operátora `??` kontroluje samostatne, takže napr. `<?= e($title) . $raw ?>` nahlási kvôli premennej `$raw`. Za bezpečné považuje len hodnoty
+ošetrené funkciou `e()` (aj `nl2br(e(...))`), hodnoty, ktoré vytvára framework (`$link->url()`, `$link->asset()`, `$csrf->field()`,
+`$contentHTML`), textové a číselné konštanty bez premenných, konštanty tried a pretypovanie na číslo `(int)`. URL adresy z `$link->url()`
+a `$link->asset()` neobsahujú úvodzovky ani znaky `<` a `>` – framework ich zakóduje (napr. medzeru ako `%20`), takže ich možno vložiť do
+atribútu `href` alebo `src` aj vtedy, keď cesta obsahuje názov súboru od používateľa. Ak je výpis bezpečný z iného
 dôvodu (napr. HTML, ktoré zostavil váš kód z ošetrených hodnôt), označte ho komentárom `/* safe */`: `<?= $html /* safe */ ?>`. Robte to len
 vtedy, ak ste si naozaj istí, že hodnota neobsahuje dáta od používateľa. Skript kontroluje aj automatický test frameworku na GitHube
 (_GitHub Actions_) pri každom odoslaní zmien.
+
+> __Pozor!__ Skript je len pomocník, ktorý nájde najčastejšiu chybu – zabudnuté `e()`. __Nedokazuje, že v aplikácii nie je XSS.__ Nevie,
+> kam sa hodnota vypisuje: `e()` stačí v texte stránky a v atribúte v úvodzovkách, ale nie v kóde JavaScriptu, v atribúte bez úvodzoviek ani
+> v odkaze `href` s adresou od používateľa (`javascript:...`, pozri vyššie). Nekontroluje ani výpis cez `printf()` či HTML zostavené
+> v kontroléri. Ak skript nič nenahlási, ešte stále platia pravidlá z tejto kapitoly.
 
 ## Content Security Policy
 

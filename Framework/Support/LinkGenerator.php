@@ -104,7 +104,7 @@ class LinkGenerator
         }
 
         // Construct and return the final URL
-        return $basePath . "?" . http_build_query($args);
+        return self::encodeUnsafeCharacters($basePath . "?" . http_build_query($args));
     }
 
     /**
@@ -115,6 +115,9 @@ class LinkGenerator
      * - asset('/css/styl.css')              // leading slash is normalized
      * - asset('favicons/favicon-32x32.png') // favicon path
      * - asset('js/app.js', true)            // absolute URL with scheme and host
+     *
+     * Characters that are not allowed in a URL (e.g. a space, quotes, < and >) are percent-encoded, so the URL can be
+     * printed into an HTML attribute also if the path contains data from a user (e.g. a file name).
      */
     public function asset(string $path, bool $absolute = false): string
     {
@@ -122,15 +125,32 @@ class LinkGenerator
         $assetPath = '/' . ltrim($path, '/');
 
         if ($absolute && $this->appUrl !== null) {
-            return $this->appUrl . $assetPath;
+            return self::encodeUnsafeCharacters($this->appUrl . $assetPath);
         }
         if ($absolute) {
             $protocol = $this->request->isHttps() ? 'https' : 'http';
             $host = $this->request->server('HTTP_HOST') ?? '';
-            return $protocol . '://' . $host . $dir . $assetPath;
+            return self::encodeUnsafeCharacters($protocol . '://' . $host . $dir . $assetPath);
         }
 
-        return ($dir ?: '') . $assetPath;
+        return self::encodeUnsafeCharacters(($dir ?: '') . $assetPath);
+    }
+
+    /**
+     * Percent-encodes the characters that are not allowed in a URL (RFC 3986) and the apostrophe. The result contains
+     * no HTML special characters except "&" (harmless in an attribute), so it is safe to print it into a quoted HTML
+     * attribute (href="...", src='...') without escaping. Characters with a meaning in a URL (/ ? # & = % ...) are kept.
+     *
+     * @param string $url The URL.
+     * @return string The URL with the unsafe characters encoded.
+     */
+    private static function encodeUnsafeCharacters(string $url): string
+    {
+        return preg_replace_callback(
+            "~[^A-Za-z0-9\\-._\\~!$&()*+,;=:@/?#%\\[\\]]~",
+            fn(array $match) => rawurlencode($match[0]),
+            $url
+        );
     }
 
     /**

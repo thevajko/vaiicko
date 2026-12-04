@@ -203,6 +203,9 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6).
   prehliadač v konzole nahlási porušenia, nič však nezablokuje. Doplňte servery do pravidiel (pozri [Bezpečnosť](27-Bezpečnosť.md)).
 - __Názvy akcií v URL:__ akcia sa spustí len vtedy, ak názov v URL presne zodpovedá názvu metódy. Skontrolujte ručne písané odkazy
   (napr. `?a=MyPage` nespustí metódu `myPage()`). Odkazy vytvorené cez `$link->url()` sú v poriadku.
+- __Návratový typ akcií:__ akciou je len verejná metóda s návratovým typom `Response`. Ak niektorá akcia nemá uvedené `: Response`
+  (napr. `public function index(Request $request)`), skončí chybou 404 – doplňte ho. Verejné pomocné metódy kontroléra bez neho už z URL
+  zavolať nemožno, čo je zámer.
 
 ## Časté problémy po prechode
 

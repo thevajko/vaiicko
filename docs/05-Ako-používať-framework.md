@@ -113,6 +113,7 @@ na niektoré z nich:
 | `http://localhost/?a=html` | chyba _404 Not Found_ – metóda `html()` nie je verejná, nie je to akcia |
 | `http://localhost/?a=Contact` | chyba _404 Not Found_ – názov akcie sa musí s názvom metódy `contact()` zhodovať presne, vrátane veľkosti písmen |
 | `http://localhost/?a=authorize` | chyba _404 Not Found_ – verejná metóda predka `BaseController` nie je akcia |
+| `http://localhost/?a=helper` | chyba _404 Not Found_, ak by `HomeController` mal verejnú metódu `helper()` bez návratového typu `Response` – nie je to akcia |
 
 ## Čo sa stane, ak kontrolér alebo akcia neexistuje?
 
@@ -162,7 +163,7 @@ sú podrobne vysvetlené v ďalších kapitolách. Do svojho projektu z neho pre
 ## Zhrnutie
 
 - URL adresa `?c=<kontrolér>&a=<akcia>` určuje, ktorý kontrolér a ktorá jeho metóda (akcia) sa vykoná. Predvolené hodnoty sú `Home` a `index`.
-- Akcia je verejná metóda kontroléra, ktorá prijme objekt `Request` a vráti objekt `Response`.
+- Akcia je verejná metóda kontroléra, ktorá prijme objekt `Request` a má návratový typ `Response`. Iné verejné metódy z URL adresy zavolať nemožno.
 - Ak akcia vráti `$this->html()`, zobrazí sa pohľad `App/Views/<Kontrolér>/<akcia>.view.php` vložený do rozloženia stránky.
 - Neexistujúci kontrolér alebo akcia vedie k chybe _404 Not Found_.
 

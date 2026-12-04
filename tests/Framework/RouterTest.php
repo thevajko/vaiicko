@@ -2,9 +2,37 @@
 
 namespace Tests\Framework;
 
+use Framework\Core\BaseController;
 use Framework\Core\Router;
 use Framework\Http\HttpException;
+use Framework\Http\Request;
+use Framework\Http\Responses\Response;
+use Framework\Http\Responses\ViewResponse;
 use PHPUnit\Framework\TestCase;
+
+/** A controller for the tests of the actions. */
+class RouterFixtureController extends BaseController
+{
+    public function index(Request $request): Response
+    {
+        throw new \LogicException('not called');
+    }
+
+    public function show(Request $request): ViewResponse
+    {
+        throw new \LogicException('not called');
+    }
+
+    public function helper(): string
+    {
+        return 'not an action';
+    }
+
+    public function untyped(Request $request)
+    {
+        return null;
+    }
+}
 
 class RouterTest extends TestCase
 {
@@ -47,5 +75,19 @@ class RouterTest extends TestCase
         $this->expectException(HttpException::class);
         $this->expectExceptionCode(404);
         (new Router())->processURL();
+    }
+
+    public function testOnlyMethodsReturningResponseAreActions(): void
+    {
+        foreach (['index' => true, 'show' => true, 'helper' => false, 'untyped' => false, 'authorize' => false] as $action => $isAction) {
+            $_GET = ['c' => 'routerFixture', 'a' => $action];
+            try {
+                (new Router('Tests\\Framework\\'))->processURL();
+                $this->assertTrue($isAction, "$action must not be an action");
+            } catch (HttpException $e) {
+                $this->assertFalse($isAction, "$action must be an action");
+                $this->assertSame(404, $e->getCode());
+            }
+        }
     }
 }

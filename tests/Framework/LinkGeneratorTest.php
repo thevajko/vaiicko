@@ -38,6 +38,16 @@ class LinkGeneratorTest extends TestCase
         $this->assertSame('/css/styl.css', $this->link()->asset('css/styl.css'));
     }
 
+    public function testAssetEncodesHtmlSpecialCharacters(): void
+    {
+        $this->assertSame(
+            '/uploads/a%22%3E%3Cscript%3Ex%3C/script%3E%27%20b.png',
+            $this->link()->asset('uploads/a"><script>x</script>\' b.png')
+        );
+        $this->assertSame('/css/styl.css?v=2&x=1#top', $this->link()->asset('css/styl.css?v=2&x=1#top'));
+        $this->assertSame('/uploads/%C5%BEaba.png', $this->link()->asset('uploads/žaba.png'));
+    }
+
     public function testPathInfoFromClientIsNotUsed(): void
     {
         // PHP_SELF contains the path after index.php chosen by the client (cross-site scripting in every link)

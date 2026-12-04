@@ -3,6 +3,7 @@
 namespace Framework\Core;
 
 use Framework\Http\HttpException;
+use Framework\Http\Responses\Response;
 
 /**
  * Class Router
@@ -58,9 +59,16 @@ class Router
         }
         $this->controller = new $fullControllerName();
 
-        // The action must be a public method of the controller (not of the framework's BaseController)
+        // The action must be a public method of the controller (not of the framework's BaseController) that declares
+        // the return type Response, so a public helper method cannot be called from the URL by mistake
         if (!self::isAction($this->controller, $this->getAction())) {
-            throw self::notFound("Action {$this->getAction()} was not found in controller {$fullControllerName}.");
+            $detail = "Action {$this->getAction()} was not found in controller {$fullControllerName}.";
+            if (method_exists($this->controller, $this->getAction())
+                && (new \ReflectionMethod($this->controller, $this->getAction()))->isPublic()) {
+                $detail .= " The public method {$this->getAction()}() is not an action, because it does not declare the"
+                    . " return type Response (public function {$this->getAction()}(Request \$request): Response).";
+            }
+            throw self::notFound($detail);
         }
 
         $this->controllerName = $this->getControllerName();
@@ -156,7 +164,28 @@ class Router
             && !$method->isConstructor()
             && !str_starts_with($action, '__')
             && (!method_exists(BaseController::class, $action)
-                || (new \ReflectionMethod(BaseController::class, $action))->isAbstract());
+                || (new \ReflectionMethod(BaseController::class, $action))->isAbstract())
+            && self::returnsResponse($method);
+    }
+
+    /**
+     * Tells whether the method declares the return type Response (or its subclass, e.g. ViewResponse). Only such
+     * a method is an action, other public methods of a controller cannot be called from the URL.
+     *
+     * @param \ReflectionMethod $method The method.
+     * @return bool True if the declared return type is Response or its subclass.
+     */
+    private static function returnsResponse(\ReflectionMethod $method): bool
+    {
+        $type = $method->getReturnType();
+        $types = $type instanceof \ReflectionUnionType ? $type->getTypes() : [$type];
+        foreach ($types as $type) {
+            if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()
+                || !is_a($type->getName(), Response::class, true)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

@@ -72,8 +72,9 @@ root with PHPUnit 11 (e.g. the phar from [phpunit.de](https://phpunit.de)): `php
 (`tests/Framework/ModelDatabaseTest.php`) use the database from `.env` and only a temporary table; without a database they
 are skipped. GitHub Actions (`.github/workflows/tests.yml`) run the tests with MariaDB on every push.
 
-`php tools/check-views.php` checks that the views escape every printed value with `e()` (protection against XSS). It is
-also run by GitHub Actions.
+`php tools/check-views.php` finds values printed in the views without `e()` (protection against XSS). It is also run by
+GitHub Actions. It is a helper lint, not a proof that the views are safe (it does not know the context of the output, see
+the chapter about security in `docs`).
 
 # Docker configuration
 

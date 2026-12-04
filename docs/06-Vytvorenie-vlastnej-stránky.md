@@ -19,7 +19,7 @@ Každá stránka vo frameworku Vaííčko vzniká spoluprácou troch častí, kt
 | Časť | Kde sa nachádza | Príklad |
 |------|-----------------|---------|
 | __URL adresa__ | parametre `c` (kontrolér) a `a` (akcia) | `?c=Home&a=myPage` |
-| __Akcia__ | verejná metóda triedy kontroléra v adresári `App/Controllers` | `HomeController::myPage()` |
+| __Akcia__ | verejná metóda triedy kontroléra v adresári `App/Controllers`, ktorá vracia `Response` | `HomeController::myPage()` |
 | __Pohľad__ | súbor v adresári `App/Views/<Kontrolér>/` | `App/Views/Home/myPage.view.php` |
 
 Framework si tieto väzby __odvodzuje z názvov__ – nikde ich nekonfigurujete. Tomuto prístupu sa hovorí _konvencia pred konfiguráciou_
@@ -177,7 +177,9 @@ sequenceDiagram
    `App/Controllers/MyFirstController.php`. Ak súbor neexistuje, výsledkom je chyba 404.
 3. Smerovač overí, že trieda je potomkom `BaseController` a má __verejnú__ metódu s názvom akcie, ktorý sa zhoduje __presne, vrátane
    veľkých a malých písmen__. Súkromná (`private`), chránená (`protected`) ani statická metóda akciou byť nemôže, rovnako ako verejné metódy
-   zdedené od predka `BaseController` (napr. `authorize()`) – výsledkom je opäť chyba 404.
+   zdedené od predka `BaseController` (napr. `authorize()`) – výsledkom je opäť chyba 404. Akciou je len metóda, ktorá má uvedený
+   __návratový typ `Response`__ (alebo jeho potomka, napr. `ViewResponse`). Verejná pomocná metóda bez neho, napr.
+   `public function formatPrice(): string`, sa tak z URL adresy omylom zavolať nedá. Pomocné metódy však aj tak píšte ako `private`.
 4. Framework zavolá `authorize()` a ak vráti `true`, spustí samotnú akciu. Ak vráti `false`, neprihláseného používateľa presmeruje na
    prihlásenie a prihlásenému zobrazí chybu 403.
 5. Metóda `html()` zostaví názov pohľadu z __názvu kontroléra a akcie tak, ako sú zapísané v URL adrese__, a vytvorí odpoveď
@@ -209,7 +211,8 @@ ručne, ale necháte ich vygenerovať metódou `url()` (pozri [Vytváranie URL a
 - Stránku tvorí trojica: URL adresa (`?c=...&a=...`), akcia (verejná metóda kontroléra) a pohľad (`App/Views/<Kontrolér>/<akcia>.view.php`).
 - Kontrolér je trieda v mennom priestore `App\Controllers`, jeho názov končí na `Controller`, dedí od `BaseController` a musí mať akciu `index()`.
 - Bez prepísania metódy `authorize()` je kontrolér dostupný len prihláseným používateľom. Verejný kontrolér musí v `authorize()` vrátiť `true`.
-- Akcia je verejná metóda s parametrom `Request $request`, ktorá vracia `Response`, napr. `return $this->html();`.
+- Akcia je verejná metóda s parametrom `Request $request` a návratovým typom `Response`, napr. `return $this->html();`. Bez uvedeného
+  návratového typu `: Response` metóda akciou nie je (chyba 404).
 - Pohľad obsahuje len fragment HTML, celú stránku dotvorí rozloženie.
 - Pri názvoch súborov, tried a akcií záleží na veľkých a malých písmenách, aj keď vo Windows sa to nemusí prejaviť.
 
