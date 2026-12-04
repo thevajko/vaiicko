@@ -1,0 +1,84 @@
+<?php
+
+namespace Framework\Core;
+
+use Framework\DB\DefaultConventions;
+use Framework\DB\IDbConvention;
+
+/**
+ * Class Config
+ *
+ * The configuration of the framework. The application creates it (see App\Configuration::framework()) and passes it
+ * to the App constructor in public/index.php, so the framework does not depend on any class of the application.
+ *
+ * All settings have default values, so only the ones that differ have to be set, using named arguments:
+ *
+ *     new Config(authClass: DummyAuthenticator::class, loginUrl: '?c=auth&a=login', showExceptionDetails: true)
+ *
+ * Passwords and other secrets do not belong here, they are read from the environment (see .env.example and
+ * Framework\Support\Env).
+ */
+final class Config
+{
+    /**
+     * @param string|null $authClass Class of the authenticator (must implement IAuthenticator), or null if the
+     *                               application does not use authentication.
+     * @param string|null $loginUrl URL of the login page. An anonymous user is redirected there if an action requires
+     *                              the login. If null, the error 403 is returned instead.
+     * @param string $errorHandlerClass Class of the error handler (must implement IHandleError).
+     * @param string $dbConventionsClass Class of the database naming conventions (must implement IDbConvention).
+     * @param string $rootLayout Default layout of the views: the file <rootLayout>.layout.view.php in Views/Layouts.
+     * @param bool $showSqlQuery Display all executed SQL queries after the page output (for debugging only).
+     * @param bool $showExceptionDetails Display exception details and stack traces on the error page. Intended for
+     *                                   development only, it must be disabled on a public server.
+     * @param bool $modelRequireFillable Require a whitelist of properties for Model::setFromRequest() (protection
+     *                                   against mass assignment): static::$fillable or the $fields argument.
+     * @param bool $csrfProtection Protection against the CSRF attack: every request that can change data (POST, PUT,
+     *                             PATCH, DELETE) must contain a valid token, otherwise it ends with the error 403.
+     * @param string|null $contentSecurityPolicy Content-Security-Policy header sent with HTML (view) responses as an
+     *                                           extra protection against XSS, or null to send no header.
+     * @param bool $contentSecurityPolicyReportOnly Send the policy in the report-only mode: the browser does not
+     *                                              block anything, it only reports violations in the console.
+     * @param string $controllerNamespace Namespace of the controller classes.
+     * @param string $viewsPath Directory with the views (and the Layouts subdirectory).
+     */
+    public function __construct(
+        public readonly ?string $authClass = null,
+        public readonly ?string $loginUrl = null,
+        public readonly string $errorHandlerClass = ErrorHandler::class,
+        public readonly string $dbConventionsClass = DefaultConventions::class,
+        public readonly string $rootLayout = 'root',
+        public readonly bool $showSqlQuery = false,
+        public readonly bool $showExceptionDetails = false,
+        public readonly bool $modelRequireFillable = true,
+        public readonly bool $csrfProtection = true,
+        public readonly ?string $contentSecurityPolicy = null,
+        public readonly bool $contentSecurityPolicyReportOnly = true,
+        public readonly string $controllerNamespace = 'App\\Controllers',
+        public readonly string $viewsPath = __DIR__ . '/../../App/Views',
+    ) {
+        if ($authClass !== null) {
+            self::checkClass('authClass', $authClass, IAuthenticator::class);
+        }
+        self::checkClass('errorHandlerClass', $errorHandlerClass, IHandleError::class);
+        self::checkClass('dbConventionsClass', $dbConventionsClass, IDbConvention::class);
+    }
+
+    /**
+     * Checks that the configured class exists and implements the required interface, so a mistake in the
+     * configuration is reported immediately with a clear message.
+     *
+     * @param string $setting Name of the setting (for the error message).
+     * @param string $class The configured class.
+     * @param string $interface The interface the class must implement.
+     * @throws \InvalidArgumentException If the class does not exist or does not implement the interface.
+     */
+    private static function checkClass(string $setting, string $class, string $interface): void
+    {
+        if (!\ClassLoader::classExists($class) || !is_subclass_of($class, $interface)) {
+            throw new \InvalidArgumentException(
+                "Configuration $setting: class $class does not exist or does not implement $interface."
+            );
+        }
+    }
+}

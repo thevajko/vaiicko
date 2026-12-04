@@ -34,6 +34,15 @@ is ignored by git, so it is never committed. The committed file `.env.example` i
 - MariaDB creates the database and the user only when it is started for the first time. If you change them in `.env`
   later, recreate the database volume (`docker compose down -v`, this deletes all data).
 
+# Configuration
+
+- `App\Configuration` contains the settings of the application (constants, e.g. `APP_NAME`, `UPLOAD_DIR`) and the
+  settings of the framework: the method `framework()` returns a `Framework\Core\Config` object, which is passed to
+  the `App` constructor in `public/index.php`. The framework itself does not depend on any class of the application.
+- All framework settings have default values (see `Framework\Core\Config`), so only the ones that differ have to be
+  set, using named arguments, e.g. `new Config(authClass: DummyAuthenticator::class, showExceptionDetails: true)`.
+- Passwords are not stored in the configuration, see [Environment configuration](#environment-configuration-passwords).
+
 # CSRF protection
 
 The framework protects the application against the Cross-Site Request Forgery (CSRF) attack. Every request that can
@@ -45,8 +54,8 @@ change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwis
   `fetch(url, {method: 'POST', headers: {'X-CSRF-Token': csrfToken()}, body: ...})`
 - Actions that change data should accept only the POST method (`$request->isPost()`), the GET requests are not
   checked.
-- The protection can be disabled by `Configuration::CSRF_PROTECTION = false`, or for some actions by overriding
-  `BaseController::requiresCsrfToken()`.
+- The protection can be disabled by `csrfProtection: false` in `App\Configuration::framework()`, or for some
+  actions by overriding `BaseController::requiresCsrfToken()`.
 
 # Docker configuration
 

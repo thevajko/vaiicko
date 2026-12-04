@@ -109,7 +109,7 @@ abstract class BaseController
      * method in derived classes, e.g. `return true;` for the whole controller, or
      * `return $action === 'index' || $this->user->isLoggedIn();` for some actions only.
      *
-     * If the action is not authorized, an anonymous user is redirected to the login page (Configuration::LOGIN_URL),
+     * If the action is not authorized, an anonymous user is redirected to the login page (Config::$loginUrl),
      * AJAX/JSON requests get 401, and a logged-in user gets 403. The requested page is remembered, so the login can
      * return there (see redirectToIntended()).
      *
@@ -125,7 +125,7 @@ abstract class BaseController
     /**
      * Determines whether the action requires a valid CSRF token.
      *
-     * If the CSRF protection is enabled (Configuration::CSRF_PROTECTION), every request that can change data (POST,
+     * If the CSRF protection is enabled (Config::$csrfProtection), every request that can change data (POST,
      * PUT, PATCH, DELETE) must contain a valid token, otherwise it ends with the error 403. The default implementation
      * requires the token for all actions. Override it only for actions that are called by other applications and not
      * from the pages of this application (e.g. a webhook), and which are protected in another way.

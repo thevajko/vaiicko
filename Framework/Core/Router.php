@@ -16,9 +16,20 @@ use Framework\Http\HttpException;
  */
 class Router
 {
+    private string $controllerNamespace;
     private object $controller;
     private string $controllerName;
     private string $action;
+
+    /**
+     * Router constructor.
+     *
+     * @param string $controllerNamespace Namespace of the controller classes (Config::$controllerNamespace).
+     */
+    public function __construct(string $controllerNamespace = 'App\\Controllers')
+    {
+        $this->controllerNamespace = trim($controllerNamespace, '\\');
+    }
 
     /**
      * Processes the current URL to determine the controller and action to run. This method initializes the controller
@@ -64,7 +75,7 @@ class Router
      */
     public function getFullControllerName(): string
     {
-        return 'App\Controllers\\' . $this->getControllerName() . "Controller";
+        return $this->controllerNamespace . '\\' . $this->getControllerName() . "Controller";
     }
 
     /**

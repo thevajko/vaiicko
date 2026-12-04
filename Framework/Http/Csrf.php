@@ -11,7 +11,7 @@ namespace Framework\Http;
  *
  * The protection uses a secret token stored in the session. Every form that changes data must send the token back,
  * which a foreign website cannot do, because it cannot read it. The framework checks the token automatically for all
- * requests that can change data (POST, PUT, PATCH, DELETE), see App::run() and Configuration::CSRF_PROTECTION.
+ * requests that can change data (POST, PUT, PATCH, DELETE), see App::run() and Config::$csrfProtection.
  *
  * Usage in views (the helper is available as $csrf):
  *

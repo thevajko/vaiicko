@@ -2,7 +2,6 @@
 
 namespace Framework\Http\Responses;
 
-use App\Configuration;
 use Framework\Core\App;
 use Framework\Support\View as ViewHelper;
 
@@ -74,7 +73,7 @@ class ViewResponse extends Response
         ];
 
         // Selected layout is controlled by the helper via reference; default to root layout
-        $selectedLayout = Configuration::ROOT_LAYOUT;
+        $selectedLayout = $this->app->getConfig()->rootLayout;
         $view = new ViewHelper($selectedLayout);
 
         // Render the main view; it may call $view->layout('name')
@@ -82,10 +81,7 @@ class ViewResponse extends Response
         extract($dataVars, EXTR_SKIP);
 
         ob_start();
-        require dirname(__DIR__, 3)
-            . DIRECTORY_SEPARATOR . 'App'
-            . DIRECTORY_SEPARATOR . 'Views'
-            . DIRECTORY_SEPARATOR . ($this->viewName . '.view.php');
+        require $this->getViewsPath() . DIRECTORY_SEPARATOR . $this->viewName . '.view.php';
         $contentHTML = ob_get_clean();
 
         if ($selectedLayout !== null) {
@@ -113,31 +109,36 @@ class ViewResponse extends Response
         extract($data, EXTR_SKIP);
 
         // Include the specified view file, which will be rendered.
-        require dirname(__DIR__, 3)
-            . DIRECTORY_SEPARATOR . 'App'
-            . DIRECTORY_SEPARATOR . 'Views'
-            . DIRECTORY_SEPARATOR . $viewPath;
+        require $this->getViewsPath() . DIRECTORY_SEPARATOR . $viewPath;
     }
 
     /**
-     * Sends the Content-Security-Policy header if it is configured. Older configurations without the CSP constants
-     * are supported (no header is sent). Report-only mode is the default unless it is explicitly disabled.
+     * Returns the directory with the views (Config::$viewsPath) without the trailing separator.
+     *
+     * @return string The directory with the views.
+     */
+    private function getViewsPath(): string
+    {
+        return rtrim($this->app->getConfig()->viewsPath, '/\\');
+    }
+
+    /**
+     * Sends the Content-Security-Policy header if it is configured (Config::$contentSecurityPolicy). Report-only mode
+     * is the default unless it is explicitly disabled.
      *
      * @return void
      */
     private function sendSecurityPolicy(): void
     {
-        if (!defined(Configuration::class . '::CONTENT_SECURITY_POLICY')
-            || Configuration::CONTENT_SECURITY_POLICY === null
-            || headers_sent()
-        ) {
+        $config = $this->app->getConfig();
+        if ($config->contentSecurityPolicy === null || headers_sent()) {
             return;
         }
 
-        $reportOnly = !defined(Configuration::class . '::CONTENT_SECURITY_POLICY_REPORT_ONLY')
-            || Configuration::CONTENT_SECURITY_POLICY_REPORT_ONLY;
-        $headerName = $reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy';
-        header($headerName . ': ' . Configuration::CONTENT_SECURITY_POLICY);
+        $headerName = $config->contentSecurityPolicyReportOnly
+            ? 'Content-Security-Policy-Report-Only'
+            : 'Content-Security-Policy';
+        header($headerName . ': ' . $config->contentSecurityPolicy);
     }
 
     /**

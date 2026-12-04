@@ -2,7 +2,6 @@
 
 namespace Framework\Core;
 
-use App\Configuration;
 use Framework\Http\HttpException;
 use Framework\Http\Responses\JsonResponse;
 use Framework\Http\Responses\Response;
@@ -52,7 +51,7 @@ class ErrorHandler implements IHandleError
                 'status' => $exception->getMessage(),
             ];
 
-            if (Configuration::SHOW_EXCEPTION_DETAILS) {
+            if ($app->getConfig()->showExceptionDetails) {
                 $data['stack'] = getExceptionStack($exception);
             }
 
@@ -61,7 +60,7 @@ class ErrorHandler implements IHandleError
         } else {
             $data = [
                 "exception" => $exception,
-                "showDetail" => Configuration::SHOW_EXCEPTION_DETAILS
+                "showDetail" => $app->getConfig()->showExceptionDetails
             ];
 
             return (new ViewResponse($app, "_Error/error", $data))

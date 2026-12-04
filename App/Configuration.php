@@ -3,16 +3,20 @@
 namespace App;
 
 use Framework\Auth\DummyAuthenticator;
+use Framework\Core\Config;
 use Framework\Core\ErrorHandler;
 use Framework\DB\DefaultConventions;
 
 /**
  * Class Configuration
  *
- * This class holds the main configuration settings for the application, including application name, framework version,
- * database connection settings, authentication, error handling, and other runtime configurations.
+ * The configuration of the application: its own settings (constants below) and the settings of the framework
+ * (method framework()).
  *
- * @package App\Config
+ * Passwords and other secrets are not stored here, so they are not committed to git. They are read from the
+ * environment: copy .env.example to .env in the project root and set the values there.
+ *
+ * @package App
  */
 class Configuration
 {
@@ -22,51 +26,9 @@ class Configuration
     public const APP_NAME = 'Vaííčko MVC FW';
 
     /**
-     * Version of the framework.
-     */
-    public const FW_VERSION = '4.0.0-beta';
-
-    // Database connection settings (and other secrets) are not stored here, so they are not committed to git.
-    // They are read from the environment: copy .env.example to .env in the project root and set the values there.
-
-    /**
      * URL for the login page. Users will be redirected here if authentication is required for an action.
      */
     public const LOGIN_URL = '?c=auth&a=login';
-
-    /**
-     * Prefix for the default view files located in the App/Views directory. The view file format is
-     * <ROOT_LAYOUT>.layout.view.php.
-     */
-    public const ROOT_LAYOUT = 'root';
-
-    /**
-     * Flag to determine whether to display all SQL queries after the application output for debugging purposes.
-     */
-    public const SHOW_SQL_QUERY = false;
-
-    /**
-     * Class name for the database naming conventions implementation. This should adhere to the IDbConvention interface.
-     * The default implementation is DefaultConventions.
-     */
-    public const DB_CONVENTIONS_CLASS = DefaultConventions::class;
-
-    /**
-     * Flag to enable or disable detailed exception stack traces. This feature is intended for development purposes
-     * only.
-     */
-    public const SHOW_EXCEPTION_DETAILS = true;
-
-    /**
-     * Class name for the authenticator. This class must implement the IAuthenticator interface. Comment out this line
-     * if authentication is not required in the application.
-     */
-    public const AUTH_CLASS = DummyAuthenticator::class;
-
-    /**
-     * Class name for the error handler. This class must implement the IHandleError interface.
-     */
-    public const ERROR_HANDLER_CLASS = ErrorHandler::class;
 
     /**
      * Directory for file uploads on the filesystem (uses OS-specific directory separators).
@@ -82,36 +44,46 @@ class Configuration
     public const UPLOAD_URL = '/uploads/';
 
     /**
-     * Flag to require a whitelist of properties for Model::setFromRequest() (protection against mass assignment).
-     * If true, the model must define `protected static ?array $fillable = [...]` or the allowed fields must be passed
-     * to setFromRequest(), otherwise an exception is thrown.
-     */
-    public const MODEL_REQUIRE_FILLABLE = true;
-
-    /**
-     * Flag to enable the protection against the Cross-Site Request Forgery (CSRF) attack. If true, every request that
-     * can change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwise it ends with the error
-     * 403. Insert <?= $csrf->field() ?> into every form; fetch() requests send the token in the X-CSRF-Token header
-     * (see csrfToken() in public/js/script.js). If the constant is not defined, the protection is enabled.
-     */
-    public const CSRF_PROTECTION = true;
-    /**
-     * Optional Content-Security-Policy sent with HTML (view) responses as an extra protection against XSS. Null means
-     * that no header is sent. Example policy that allows only own scripts and the CDN used for Bootstrap (inline
-     * scripts and onclick="..." are forbidden):
+     * Creates the configuration of the framework. It is passed to the App constructor in public/index.php.
      *
-     * "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; "
-     * . "img-src 'self' data: https:; object-src 'none'; base-uri 'self'"
+     * All settings have default values (see Framework\Core\Config), only the ones that differ have to be set.
+     * The settings below are listed with their meaning, so they are easy to change.
+     *
+     * @return Config The configuration of the framework.
      */
-    public const CONTENT_SECURITY_POLICY = null;
-
-    /**
-     * Flag to send the policy above in the report-only mode (Content-Security-Policy-Report-Only header). In this
-     * mode, the browser does not block anything, it only reports violations in the developer console. Set to false
-     * to enforce the policy.
-     */
-    public const CONTENT_SECURITY_POLICY_REPORT_ONLY = true;
-
-    // Session key for storing the user identity
-    public const IDENTITY_SESSION_KEY = 'fw.session.user.identity';
+    public static function framework(): Config
+    {
+        return new Config(
+            // Class of the authenticator (must implement IAuthenticator), null if authentication is not used
+            authClass: DummyAuthenticator::class,
+            // Anonymous users are redirected to this page if an action requires the login
+            loginUrl: self::LOGIN_URL,
+            // Class of the error handler (must implement IHandleError)
+            errorHandlerClass: ErrorHandler::class,
+            // Database naming conventions (must implement IDbConvention)
+            dbConventionsClass: DefaultConventions::class,
+            // Default layout of the views: App/Views/Layouts/<rootLayout>.layout.view.php
+            rootLayout: 'root',
+            // Display all executed SQL queries after the page output (for debugging only)
+            showSqlQuery: false,
+            // Display exception details and stack traces (for development only, disable it on a public server)
+            showExceptionDetails: true,
+            // Require a whitelist for Model::setFromRequest(): static::$fillable in the model, or the $fields argument
+            // (protection against mass assignment)
+            modelRequireFillable: true,
+            // Protection against the CSRF attack: every request that can change data (POST, PUT, PATCH, DELETE) must
+            // contain a valid token. Insert $csrf->field() into every form; fetch() requests send the token in the
+            // X-CSRF-Token header (see csrfToken() in public/js/script.js).
+            csrfProtection: true,
+            // Optional Content-Security-Policy header (extra protection against XSS), null = no header. Example policy
+            // that allows only own scripts and the CDN used for Bootstrap (inline scripts and onclick="..." are
+            // forbidden): "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
+            // . "style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: https:; object-src 'none'; "
+            // . "base-uri 'self'"
+            contentSecurityPolicy: null,
+            // Send the policy above in the report-only mode: the browser does not block anything, it only reports
+            // violations in the developer console. Set to false to enforce the policy.
+            contentSecurityPolicyReportOnly: true,
+        );
+    }
 }

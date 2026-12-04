@@ -2,9 +2,9 @@
 
 namespace Framework\Core;
 
-use App\Configuration;
 use Exception;
 use Framework\DB\Connection;
+use Framework\DB\DefaultConventions;
 use Framework\DB\IDbConvention;
 use Framework\DB\ResultSet;
 use Framework\Http\Request;
@@ -43,7 +43,8 @@ abstract class Model implements \JsonSerializable
 
     private static array $dbColumns = []; // Cache for database column names
     private static array $modelProperties = []; // Cache for model property names
-    private static IDbConvention $dbConventions; // Instance for database naming conventions
+    private static ?IDbConvention $dbConventions = null; // Instance for database naming conventions
+    private static bool $requireFillable = true; // Whitelist required in setFromRequest(), see configure()
     private mixed $_dbId = null; // Store the primary key value for the model
     private ?ResultSet $_resultSet = null; // ResultSet for related entity loading
 
@@ -85,7 +86,7 @@ abstract class Model implements \JsonSerializable
      *
      * This method matches property names with corresponding request parameters. To prevent mass assignment (e.g. a user
      * adding `userId` or `role` field to the form), list the allowed properties in `$fields` or in `static::$fillable`.
-     * The primary key, static properties and array values are never set. If `Configuration::MODEL_REQUIRE_FILLABLE`
+     * The primary key, static properties and array values are never set. If `Config::$modelRequireFillable`
      * is true, the whitelist is required.
      *
      * Example: `$post->setFromRequest($request, ['title', 'text']);`
@@ -98,10 +99,7 @@ abstract class Model implements \JsonSerializable
     public function setFromRequest(Request $request, ?array $fields = null): void
     {
         $allowed = $fields ?? static::$fillable;
-        if ($allowed === null
-            && defined(Configuration::class . '::MODEL_REQUIRE_FILLABLE')
-            && Configuration::MODEL_REQUIRE_FILLABLE
-        ) {
+        if ($allowed === null && self::$requireFillable) {
             throw new Exception(sprintf(
                 'Model %s has no whitelist for setFromRequest(). Define protected static ?array $fillable = [...] ' .
                 'in the model or pass the allowed fields: $model->setFromRequest($request, [\'title\', ...]).',
@@ -555,16 +553,27 @@ abstract class Model implements \JsonSerializable
     }
 
     /**
-     * Retrieves the instance of the naming conventions used in the database. This method ensures that the conventions
-     * are instantiated only once, promoting efficient use of resources.
+     * Configures all models. It is called by the App constructor with the values from Config, so it is not needed to
+     * call it in the application.
+     *
+     * @param IDbConvention $conventions The naming conventions used in the database (Config::$dbConventionsClass).
+     * @param bool $requireFillable Require a whitelist in setFromRequest() (Config::$modelRequireFillable).
+     * @return void
+     */
+    public static function configure(IDbConvention $conventions, bool $requireFillable): void
+    {
+        self::$dbConventions = $conventions;
+        self::$requireFillable = $requireFillable;
+    }
+
+    /**
+     * Retrieves the instance of the naming conventions used in the database (DefaultConventions, unless another one
+     * was set by configure()).
      *
      * @return IDbConvention An instance of the naming conventions used for the database.
      */
     private static function getConventions(): IDbConvention
     {
-        if (!isset(static::$dbConventions)) {
-            static::$dbConventions = new (Configuration::DB_CONVENTIONS_CLASS)();
-        }
-        return static::$dbConventions;
+        return self::$dbConventions ??= new DefaultConventions();
     }
 }

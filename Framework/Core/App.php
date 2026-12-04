@@ -2,7 +2,6 @@
 
 namespace Framework\Core;
 
-use App\Configuration;
 use Framework\Auth\AppUser;
 use Framework\DB\Connection;
 use Framework\Http\Csrf;
@@ -30,6 +29,16 @@ use Framework\Support\LinkGenerator;
  */
 class App
 {
+    /**
+     * Version of the framework.
+     */
+    public const VERSION = '4.0.0-beta';
+
+    /**
+     * @var Config The configuration of the framework.
+     */
+    private Config $config;
+
     /**
      * @var Router The router responsible for mapping URLs to controller actions.
      */
@@ -77,10 +86,15 @@ class App
      *
      * Initializes the application by creating instances of the router, request, and link generator. If authentication
      * is configured, it initializes the authenticator.
+     *
+     * @param Config $config The configuration of the framework (see App\Configuration::framework()).
      */
-    public function __construct()
+    public function __construct(Config $config)
     {
-        $this->router = new Router();
+        $this->config = $config;
+        Model::configure(new ($config->dbConventionsClass)(), $config->modelRequireFillable);
+
+        $this->router = new Router($config->controllerNamespace);
         $this->request = new Request();
         $this->linkGenerator = new LinkGenerator($this->request, $this->router);
 
@@ -88,12 +102,8 @@ class App
         $this->registerErrorHandler();
         $this->registerShutdownHandler();
 
-        // Check if there is an authenticator defined in the configuration.
-        if (defined('\\App\\Configuration::AUTH_CLASS')) {
-            $this->auth = new (Configuration::AUTH_CLASS)($this);
-        } else {
-            $this->auth = null;
-        }
+        // Create the authenticator, if it is configured
+        $this->auth = $config->authClass !== null ? new ($config->authClass)($this) : null;
     }
 
 
@@ -128,15 +138,14 @@ class App
 
                 // If the response is valid, send it to the client.
                 if ($response instanceof Response) {
-                    $response->send();
-                    $sentResponse = $response;
+                    $sentResponse = $this->send($response);
                 } else {
                     throw new \Exception("Action " . $this->router->getFullControllerName() . "." .
                         $this->router->getAction() . " didn't return an instance of Response.");
                 }
             } else {
                 // If authorization fails, check if the user is logged in or redirect to the login page.
-                if (($this->auth?->getUser()?->isLoggedIn()) || !defined('\\App\\Configuration::LOGIN_URL')) {
+                if (($this->auth?->getUser()?->isLoggedIn()) || $this->config->loginUrl === null) {
                     throw new HttpException(403); // Forbidden access
                 } elseif (
                     $this->request->isAjax() || $this->request->isFetch()
@@ -148,8 +157,7 @@ class App
                 } else {
                     // Remember where the user wanted to go, so the login can return there (redirectToIntended())
                     $this->rememberIntendedUrl();
-                    $sentResponse = new RedirectResponse(Configuration::LOGIN_URL);
-                    $sentResponse->send();
+                    $sentResponse = $this->send(new RedirectResponse($this->config->loginUrl));
                 }
             }
         } catch (\Throwable $exception) {
@@ -162,14 +170,13 @@ class App
             }
 
             // Get the configured error handler and process the error.
-            $errorHandler = new (Configuration::ERROR_HANDLER_CLASS)();
-            $sentResponse = $errorHandler->handleError($this, $exception);
-            $sentResponse->send();
+            $errorHandler = new ($this->config->errorHandlerClass)();
+            $sentResponse = $this->send($errorHandler->handleError($this, $exception));
         }
 
         // If SQL debugging is enabled, display executed SQL queries. Only HTML pages (and redirects, which are shown
         // as a page with a link in the debug mode) are extended, other responses (e.g. JSON) would be corrupted.
-        if (Configuration::SHOW_SQL_QUERY
+        if ($this->config->showSqlQuery
             && ($sentResponse instanceof ViewResponse || $sentResponse instanceof RedirectResponse)
         ) {
             $queries = array_map(function ($q) {
@@ -188,6 +195,36 @@ class App
             }, Connection::getQueryLog());
             echo implode(PHP_EOL . PHP_EOL, $queries);
         }
+    }
+
+    /**
+     * Sends the response to the client.
+     *
+     * In the SQL debug mode, a redirect is not performed: a page with a link is shown instead, so the executed SQL
+     * queries can be displayed below it.
+     *
+     * @param Response $response The response to send.
+     * @return Response The sent response.
+     */
+    private function send(Response $response): Response
+    {
+        if ($this->config->showSqlQuery && $response instanceof RedirectResponse) {
+            echo 'In SQL debug mode you have to <a href="'
+                . htmlspecialchars($response->getRedirectUrl(), ENT_QUOTES) . '">follow redirect</a> manually.';
+        } else {
+            $response->send();
+        }
+        return $response;
+    }
+
+    /**
+     * Gets the configuration of the framework.
+     *
+     * @return Config The configuration.
+     */
+    public function getConfig(): Config
+    {
+        return $this->config;
     }
 
     /**
@@ -348,8 +385,7 @@ class App
      */
     private function verifyCsrfToken(): void
     {
-        $enabled = !defined(Configuration::class . '::CSRF_PROTECTION') || Configuration::CSRF_PROTECTION;
-        if (!$enabled
+        if (!$this->config->csrfProtection
             || !Csrf::isProtectedMethod($this->request)
             || !$this->router->getController()->requiresCsrfToken($this->router->getAction())
             || $this->getCsrf()->isValid($this->request)
@@ -446,7 +482,7 @@ class App
             $httpEx = HttpException::from($errorEx, 500);
 
             try {
-                $handler = new (Configuration::ERROR_HANDLER_CLASS)();
+                $handler = new ($app->getConfig()->errorHandlerClass)();
                 $handler->handleError($app, $httpEx)->send();
             } catch (\Throwable $e) {
                 // Last-resort fallback if even the handler fails

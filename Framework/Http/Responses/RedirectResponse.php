@@ -2,8 +2,6 @@
 
 namespace Framework\Http\Responses;
 
-use App\Configuration;
-
 /**
  * Class RedirectResponse
  *
@@ -40,24 +38,25 @@ class RedirectResponse extends Response
     }
 
     /**
+     * Returns the URL to which the client is redirected.
+     *
+     * @return string The redirect URL.
+     */
+    public function getRedirectUrl(): string
+    {
+        return $this->redirectUrl;
+    }
+
+    /**
      * Generates the redirect response.
      *
-     * This method sets the HTTP Location header to the specified redirect URL,
-     * prompting the client to navigate to that URL. If SQL debugging is enabled,
-     * the method instead displays a message informing the user that they must
-     * manually follow the redirect link, allowing for SQL logs to be observed.
+     * This method sets the HTTP Location header to the specified redirect URL, prompting the client to navigate to
+     * that URL. (In the SQL debug mode, the application shows a link instead, see App::send().)
      *
      * @return void
      */
     protected function generate(): void
     {
-        // Check if SQL debugging is enabled in the configuration.
-        if (!Configuration::SHOW_SQL_QUERY) {
-            // If debugging is off, perform the redirect by setting the Location header.
-            header('Location: ' . $this->redirectUrl);
-        } else {
-            // If debugging is on, inform the user to follow the redirect manually.
-            echo 'In SQL debug mode you have to <a href="' . $this->redirectUrl . '">follow redirect</a> manually.';
-        }
+        header('Location: ' . $this->redirectUrl);
     }
 }

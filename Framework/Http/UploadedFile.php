@@ -199,7 +199,7 @@ class UploadedFile
      *
      * The directory is created if it does not exist.
      *
-     * @param string $directory Target directory, e.g. Configuration::UPLOAD_DIR.
+     * @param string $directory Target directory, e.g. App\Configuration::UPLOAD_DIR.
      * @param array<string, string> $allowedTypes Allowed MIME types mapped to the extension of the stored file.
      * @param int|null $maxSize Maximum file size in bytes, or null for no limit.
      * @return string The generated filename (without directory) - store this value in the database.

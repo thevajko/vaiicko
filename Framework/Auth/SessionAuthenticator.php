@@ -2,7 +2,6 @@
 
 namespace Framework\Auth;
 
-use App\Configuration;
 use Framework\Core\App;
 use Framework\Core\IAuthenticator;
 use Framework\Core\IIdentity;
@@ -10,6 +9,11 @@ use Framework\Http\Session;
 
 abstract class SessionAuthenticator implements IAuthenticator
 {
+    /**
+     * Session key for storing the user identity.
+     */
+    public const IDENTITY_SESSION_KEY = 'fw.session.user.identity';
+
     // Application instance
     private App $app;
     // Session management instance
@@ -50,7 +54,7 @@ abstract class SessionAuthenticator implements IAuthenticator
             // A new CSRF token for the logged-in user (a token known before the login cannot be used)
             $this->app->getCsrf()->regenerate();
             // Store the entire User object in the session
-            $this->session->set(Configuration::IDENTITY_SESSION_KEY, $identity);
+            $this->session->set(self::IDENTITY_SESSION_KEY, $identity);
             return true;
         }
         elseif ($identity !== null) {
@@ -76,7 +80,7 @@ abstract class SessionAuthenticator implements IAuthenticator
      */
     public function getUser(): AppUser
     {
-        $identity = $this->session->get(Configuration::IDENTITY_SESSION_KEY);
+        $identity = $this->session->get(self::IDENTITY_SESSION_KEY);
         if ($identity !== null && !($identity instanceof IIdentity)) {
             throw new \RuntimeException('Stored identity must implement IIdentity interface.');
         }
