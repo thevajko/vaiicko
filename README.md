@@ -70,7 +70,7 @@ change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwis
 The framework is covered by PHPUnit tests in the `tests` directory (configuration `phpunit.xml`). Run them in the project
 root with PHPUnit 11 (e.g. the phar from [phpunit.de](https://phpunit.de)): `phpunit`. The database tests
 (`tests/Framework/ModelDatabaseTest.php`) use the database from `.env` and only a temporary table; without a database they
-are skipped. GitHub Actions (`.github/workflows/tests.yml`) run the tests with MariaDB on every push.
+are skipped. GitHub Actions (`.github/workflows/tests.yml`) run the tests with MariaDB on PHP 8.3 and 8.6 on every push.
 
 `php tools/routes.php` lists all actions of the application (the URLs that anybody can call) with the allowed HTTP
 methods, and warns about actions that change data and accept GET.

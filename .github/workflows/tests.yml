@@ -12,6 +12,13 @@ permissions:
 jobs:
   phpunit:
     runs-on: ubuntu-latest
+    name: PHP ${{ matrix.php }}
+
+    # 8.3 is the version in the Docker image of the framework, 8.6 the newest one
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '8.3', '8.6' ]
 
     # Database for the tests of models (tests/Framework/ModelDatabaseTest.php)
     services:
@@ -33,10 +40,17 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          extensions: pdo_mysql, fileinfo
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, fileinfo, mbstring
+          ini-values: error_reporting=E_ALL
           tools: phpunit:11
           coverage: none
+
+      # Syntax errors and deprecated constructs found at compile time (php -l does not fail on deprecations)
+      - name: Syntax (php -l)
+        run: |
+          out=$(find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -d error_reporting=E_ALL -l 2>&1 | grep -v '^No syntax errors' || true)
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
 
       - name: Framework tests (PHPUnit)
         run: phpunit
