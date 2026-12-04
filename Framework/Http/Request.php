@@ -18,6 +18,7 @@ class Request
     private array $server;   // Contains server and execution environment variables (e.g., headers, request method)
     private array $files;    // Stores uploaded files from the request
     private array $cookies;   // Stores cookies sent by the client
+    private ?string $body = null; // Cached raw request body (php://input), loaded lazily
 
     /**
      * Request constructor
@@ -91,14 +92,33 @@ class Request
     }
 
     /**
+     * Returns the raw request body.
+     *
+     * The body is read from php://input only once and cached, so this method (and json()) can be called
+     * repeatedly within a single request.
+     *
+     * @return string The raw request body (empty string if there is none).
+     */
+    public function body(): string
+    {
+        if ($this->body === null) {
+            $this->body = (string)file_get_contents('php://input');
+        }
+        return $this->body;
+    }
+
+    /**
      * Reads and decodes the request body as a JSON object.
+     *
+     * Can be called multiple times; the raw body is cached and decoded on each call, so every call returns
+     * a fresh copy of the data.
      *
      * @return mixed The decoded JSON object.
      * @throws \JsonException If the JSON cannot be decoded due to syntax errors.
      */
     public function json(): mixed
     {
-        return json_decode(file_get_contents('php://input'), flags: JSON_THROW_ON_ERROR);
+        return json_decode($this->body(), flags: JSON_THROW_ON_ERROR);
     }
 
     /**
