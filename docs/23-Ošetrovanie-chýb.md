@@ -131,6 +131,11 @@ informáciami o tom, kde chyba vznikla:
 > Pri vývoji máte v `.env` riadok `APP_DEBUG=true` a detaily vidíte. Na verejnom serveri nastavte `APP_DEBUG=false`, zobrazí sa len chyba
 > bez detailov. Ak premenná v `.env` chýba, detaily sa nezobrazujú. Výhodou je, že pri nasadení meníte len `.env` na serveri, nie kód.
 >
+> Chyby 500 framework vždy zapíše do logu web servera (aj s detailmi), aj keď sa používateľovi nezobrazia. Na serveri ich teda
+> nájdete tam (pozri [Ladenie aplikácie](24-Ladenie-aplikácie.md)). To isté platí pre chyby pri štarte aplikácie, ešte pred spustením
+> frameworku (napr. chybná hodnota v `.env` alebo v `App\Configuration`): súbor `public/index.php` ich podrobne vypíše len pri
+> `APP_DEBUG=true`, inak zobrazí len všeobecnú správu _Internal Server Error_.
+>
 > Samotný framework má predvolenú hodnotu `false` (bezpečnú voľbu pre server). Šablóna aplikácie ju však pre pohodlie pri vývoji nastavuje na
 > `true`. Na serveri, kde aplikáciu používajú skutoční používatelia, musí byť nastavená na `false` (pozri [Bezpečnosť](27-Bezpečnosť.md)).
 
@@ -249,12 +254,12 @@ sa tvárila, že je všetko v poriadku, a chybu by ste hľadali veľmi ťažko.
 
 Ak vám nevyhovuje, akým spôsobom sa chyby zobrazujú, môžete si vytvoriť vlastný pohľad pre zobrazenie chýb. Stačí prepísať pohľad `App/Views/_Error/error.view.php` podľa vašich predstáv.
 
-Ak potrebujete zmeniť aj samotný spôsob spracovania chýb (napr. chyby zapisovať do logu), vytvorte vlastnú triedu, ktorá implementuje rozhranie
+Ak potrebujete zmeniť aj samotný spôsob spracovania chýb (napr. zapisovať do logu aj iné chyby ako 500, ktoré framework zapisuje sám), vytvorte vlastnú triedu, ktorá implementuje rozhranie
 `Framework\Core\IHandleError` (vzorom môže byť trieda `Framework\Core\ErrorHandler`), a nastavte ju v konfigurácii frameworku v parametri `errorHandlerClass`.
 
 Rozhranie obsahuje jedinú metódu `handleError(App $app, HttpException $exception): Response`. Dostane výnimku (vždy typu `HttpException`,
-pôvodná výnimka je v `getPrevious()`) a musí vrátiť odpoveď, ktorú framework odošle. Jednoduchá obsluha, ktorá chyby 500 zapíše do logu a ich
-zobrazenie prenechá štandardnej obsluhe, môže vyzerať takto:
+pôvodná výnimka je v `getPrevious()`) a musí vrátiť odpoveď, ktorú framework odošle. Jednoduchá obsluha, ktorá do logu zapíše aj pokusy o prístup bez
+oprávnenia (chyba 403) a zobrazenie prenechá štandardnej obsluhe, môže vyzerať takto:
 
 ```php
 <?php
@@ -270,9 +275,9 @@ class LoggingErrorHandler extends ErrorHandler
 {
     public function handleError(App $app, HttpException $exception): Response
     {
-        if ($exception->getCode() >= 500) {
-            $cause = $exception->getPrevious() ?? $exception;
-            error_log($cause->getMessage() . ' in ' . $cause->getFile() . ':' . $cause->getLine());
+        if ($exception->getCode() === 403) {
+            $request = $app->getRequest();
+            error_log('Access denied: ' . $request->server('REQUEST_METHOD') . ' ' . $request->server('REQUEST_URI'));
         }
         return parent::handleError($app, $exception);
     }

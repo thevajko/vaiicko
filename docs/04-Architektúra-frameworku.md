@@ -124,10 +124,17 @@ try {
     Env::load(__DIR__ . '/../.env');
     $app = new App(Configuration::framework());
     $app->run();
-} catch (Exception $e) {
-    die('An error occurred: ' . $e->getMessage());
+} catch (Throwable $e) {
+    error_log('Vaiicko: ' . $e);                     // detaily vždy do logu web servera
+    http_response_code(500);
+    echo $debug ? 'An error occurred: ' . $e->getMessage() : 'Internal Server Error. The details are in the server log.';
 }
 ```
+
+(Ukážka je zjednodušená, skutočný súbor navyše zistí hodnotu `$debug` z premennej `APP_DEBUG` a poradí, ak chýba súbor `.env`.) Blok `catch`
+zachytí len chyby, ktoré nastanú pred spustením frameworku, napr. chybnú konfiguráciu. Ich detaily môžu prezradiť cesty k súborom a iné
+interné informácie, preto sa zobrazia len vo vývojovom režime. Chyby v kontroléroch a pohľadoch spracuje framework sám (pozri
+[Ošetrovanie chýb](23-Ošetrovanie-chýb.md)).
 
 Skript najskôr načíta premenné zo súboru `.env` (napr. heslo k databáze), potom vytvorí aplikáciu a odovzdá jej konfiguráciu frameworku – objekt
 `Config`, ktorý vytvorí metóda `App\Configuration::framework()` (pozri [Konfigurácia aplikácie](03-Štruktúra-projektu-a-konvencie.md#konfigurácia-aplikácie)).

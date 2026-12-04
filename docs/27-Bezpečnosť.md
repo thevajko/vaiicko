@@ -417,7 +417,9 @@ zapína premenná `APP_DEBUG` v súbore `.env`. Pri vývoji je `true`, na server
 APP_DEBUG=false
 ```
 
-Kód aplikácie pri nasadení meniť nemusíte, mení sa len súbor `.env` na serveri. Ak premenná `APP_DEBUG` chýba, detaily sa nezobrazujú.
+Kód aplikácie pri nasadení meniť nemusíte, mení sa len súbor `.env` na serveri. Ak premenná `APP_DEBUG` chýba alebo má neplatnú hodnotu,
+detaily sa nezobrazujú. Pravidlo platí od načítania konfigurácie až po vykreslenie odpovede: aj chyba pri štarte (napr. chybná konfigurácia)
+zobrazí na serveri len všeobecnú správu. Detaily chýb 500 sa vždy zapíšu do logu web servera, kde ich nájdete vy, ale nie návštevník stránky.
 Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `false`.
 
 ## Kontrolný zoznam

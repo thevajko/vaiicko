@@ -182,6 +182,12 @@ class App
                 $exception = HttpException::from($exception);
             }
 
+            // Server errors are written to the server log, so they can be found also if the details are not
+            // displayed (showExceptionDetails is off on a public server). Client errors (404, 403...) are not logged.
+            if ($exception->getCode() >= 500) {
+                error_log('Vaiicko: ' . ($exception->getPrevious() ?? $exception));
+            }
+
             // Get the configured error handler and process the error.
             $errorHandler = new ($this->config->errorHandlerClass)();
             $sentResponse = $this->send($errorHandler->handleError($this, $exception));
