@@ -122,6 +122,22 @@ abstract class BaseController
     }
 
     /**
+     * Determines whether the action requires a valid CSRF token.
+     *
+     * If the CSRF protection is enabled (Configuration::CSRF_PROTECTION), every request that can change data (POST,
+     * PUT, PATCH, DELETE) must contain a valid token, otherwise it ends with the error 403. The default implementation
+     * requires the token for all actions. Override it only for actions that are called by other applications and not
+     * from the pages of this application (e.g. a webhook), and which are protected in another way.
+     *
+     * @param string $action The name of the action.
+     * @return bool True if the token is required; false otherwise.
+     */
+    public function requiresCsrfToken(string $action): bool
+    {
+        return true;
+    }
+
+    /**
      * Handles the default index action for the controller.
      *
      * Each controller must implement this method to define its default action. It should return a `Response` object

@@ -3,11 +3,14 @@
 /** @var string $contentHTML */
 /** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Csrf $csrf */
 ?>
 <!DOCTYPE html>
 <html lang="sk">
 <head>
     <title><?= App\Configuration::APP_NAME ?></title>
+    <!-- CSRF token for fetch() requests, see csrfToken() in js/script.js -->
+    <?= $csrf->meta() ?>
     <!-- Favicons -->
     <link rel="apple-touch-icon" sizes="180x180" href="<?= $link->asset('favicons/apple-touch-icon.png') ?>">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= $link->asset('favicons/favicon-32x32.png') ?>">
@@ -37,7 +40,11 @@
             <span class="navbar-text">Logged in user: <b><?= e($user->getName()) ?></b></span>
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= $link->url('auth.logout') ?>">Log out</a>
+                    <!-- Logout changes the state, so it is a POST form with the CSRF token, not a link -->
+                    <form method="post" action="<?= $link->url('auth.logout') ?>">
+                        <?= $csrf->field() ?>
+                        <button type="submit" class="btn btn-link nav-link">Log out</button>
+                    </form>
                 </li>
             </ul>
         <?php } else { ?>

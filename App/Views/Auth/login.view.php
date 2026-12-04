@@ -2,6 +2,7 @@
 
 /** @var string|null $message */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Csrf $csrf */
 /** @var \Framework\Support\View $view */
 
 $view->setLayout('auth');
@@ -17,6 +18,7 @@ $view->setLayout('auth');
                         <?= e($message ?? null) ?>
                     </div>
                     <form class="form-signin" method="post" action="<?= $link->url("login") ?>">
+                        <?= $csrf->field() ?>
                         <div class="form-label-group mb-3">
                             <label for="username" class="form-label">Username</label>
                             <input name="username" type="text" id="username" class="form-control" placeholder="Username"

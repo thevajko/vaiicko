@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Configuration;
 use Exception;
 use Framework\Core\BaseController;
+use Framework\Http\HttpException;
 use Framework\Http\Request;
 use Framework\Http\Responses\Response;
 use Framework\Http\Responses\ViewResponse;
@@ -61,7 +62,8 @@ class AuthController extends BaseController
     public function login(Request $request): Response
     {
         $logged = null;
-        if ($request->hasValue('submit')) {
+        // Only a POST request (form submission) can log in, the credentials must not be sent in the URL (GET)
+        if ($request->isPost() && $request->hasValue('submit')) {
             $logged = $this->app->getAuthenticator()->login($request->value('username'), $request->value('password'));
             if ($logged) {
                 return $this->redirect($this->url("admin.index"));
@@ -78,10 +80,17 @@ class AuthController extends BaseController
      * This action terminates the user's session and redirects them to a view. It effectively clears any authentication
      * tokens or session data associated with the user.
      *
+     * Logout changes the state of the application, so it is allowed only using the POST method (a form with
+     * the CSRF token). Otherwise, any foreign website could log the user out, e.g. using <img src="...logout">.
+     *
      * @return ViewResponse The response object that renders the logout view.
+     * @throws HttpException 405 if the request does not use the POST method.
      */
     public function logout(Request $request): Response
     {
+        if (!$request->isPost()) {
+            throw new HttpException(405, 'Logout is allowed only using the POST method (a form with the CSRF token).');
+        }
         $this->app->getAuthenticator()->logout();
         return $this->html();
     }

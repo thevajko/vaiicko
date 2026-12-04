@@ -5,6 +5,7 @@ namespace Framework\Core;
 use App\Configuration;
 use Framework\Auth\AppUser;
 use Framework\DB\Connection;
+use Framework\Http\Csrf;
 use Framework\Http\HttpException;
 use Framework\Http\Request;
 use Framework\Http\Responses\RedirectResponse;
@@ -56,6 +57,11 @@ class App
     private ?Session $session;
 
     /**
+     * @var \Framework\Http\Csrf|null The CSRF protection (created lazily, it needs the session).
+     */
+    private ?Csrf $csrf = null;
+
+    /**
      * App constructor.
      *
      * Initializes the application by creating instances of the router, request, and link generator. If authentication
@@ -102,6 +108,10 @@ class App
 
             // Attempt to authorize the requested action.
             if ($this->router->getController()->authorize($this->request, $this->router->getAction())) {
+                // Requests that can change data must contain a valid CSRF token (checked after the authorization,
+                // so an anonymous user with an expired session is redirected to the login page instead)
+                $this->verifyCsrfToken();
+
                 // Call the specified action method on the controller with Request as required parameter (no reflection)
                 $response = call_user_func([$this->router->getController(), $this->router->getAction()], $this->request);
 
@@ -219,6 +229,67 @@ class App
         } else {
             return $this->session; // Return the existing session.
         }
+    }
+
+    /**
+     * Gets the CSRF protection (token generation and verification).
+     *
+     * @return Csrf The CSRF protection instance.
+     */
+    public function getCsrf(): Csrf
+    {
+        return $this->csrf ??= new Csrf($this->getSession());
+    }
+
+    /**
+     * Checks the CSRF token of the current request, if the CSRF protection is enabled and the request can change data
+     * (POST, PUT, PATCH, DELETE). The controller can disable the check for some actions, see
+     * BaseController::requiresCsrfToken().
+     *
+     * @return void
+     * @throws HttpException 403 if the token is missing or invalid, 413 if the request body was discarded by PHP
+     *                       because it exceeded post_max_size (the token is then missing too).
+     */
+    private function verifyCsrfToken(): void
+    {
+        $enabled = !defined(Configuration::class . '::CSRF_PROTECTION') || Configuration::CSRF_PROTECTION;
+        if (!$enabled
+            || !Csrf::isProtectedMethod($this->request)
+            || !$this->router->getController()->requiresCsrfToken($this->router->getAction())
+            || $this->getCsrf()->isValid($this->request)
+        ) {
+            return;
+        }
+
+        // PHP discards the whole POST body (including the token) if it is larger than post_max_size
+        $contentLength = (int)($this->request->server('CONTENT_LENGTH') ?? 0);
+        $postMaxSize = self::iniSizeToBytes((string)ini_get('post_max_size'));
+        if ($postMaxSize > 0 && $contentLength > $postMaxSize) {
+            throw new HttpException(413, "The request is larger than the PHP limit post_max_size ("
+                . ini_get('post_max_size') . "), so all submitted data was discarded.");
+        }
+
+        throw new HttpException(403, "Invalid or missing CSRF token. Insert <?= \$csrf->field() ?> into the form, "
+            . "or send the token in the " . Csrf::HEADER_NAME . " header. The page may also have been open too long "
+            . "(the session expired) - reload it and try again.");
+    }
+
+    /**
+     * Converts a size from php.ini (e.g. "8M", "512K", "1G") to bytes.
+     *
+     * @param string $size The size from php.ini.
+     * @return int The size in bytes (0 means unlimited).
+     */
+    private static function iniSizeToBytes(string $size): int
+    {
+        $size = trim($size);
+        $value = (int)$size;
+        return match (strtolower(substr($size, -1))) {
+            'g' => $value * 1024 ** 3,
+            'm' => $value * 1024 ** 2,
+            'k' => $value * 1024,
+            default => $value,
+        };
     }
 
     /**

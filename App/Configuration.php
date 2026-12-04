@@ -92,6 +92,14 @@ class Configuration
      * to setFromRequest(), otherwise an exception is thrown.
      */
     public const MODEL_REQUIRE_FILLABLE = true;
+
+    /**
+     * Flag to enable the protection against the Cross-Site Request Forgery (CSRF) attack. If true, every request that
+     * can change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwise it ends with the error
+     * 403. Insert <?= $csrf->field() ?> into every form; fetch() requests send the token in the X-CSRF-Token header
+     * (see csrfToken() in public/js/script.js). If the constant is not defined, the protection is enabled.
+     */
+    public const CSRF_PROTECTION = true;
     /**
      * Optional Content-Security-Policy sent with HTML (view) responses as an extra protection against XSS. Null means
      * that no header is sent. Example policy that allows only own scripts and the CDN used for Bootstrap (inline

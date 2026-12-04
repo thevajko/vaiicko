@@ -47,6 +47,8 @@ abstract class SessionAuthenticator implements IAuthenticator
         if ($identity instanceof IIdentity) {
             // A new session ID after login prevents the session fixation attack
             $this->session->regenerateId();
+            // A new CSRF token for the logged-in user (a token known before the login cannot be used)
+            $this->app->getCsrf()->regenerate();
             // Store the entire User object in the session
             $this->session->set(Configuration::IDENTITY_SESSION_KEY, $identity);
             return true;

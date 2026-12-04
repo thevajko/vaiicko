@@ -13,6 +13,20 @@ visit the [WIKI stránky](https://github.com/thevajko/vaiicko/wiki/00-%C3%9Avodn
 
 - __PHP 8.0__ or newer with the __PDO__ extension
 
+# CSRF protection
+
+The framework protects the application against the Cross-Site Request Forgery (CSRF) attack. Every request that can
+change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwise it ends with the error 403.
+
+- Insert the token into every form: `<?= $csrf->field() ?>`
+- `fetch()` requests send the token in the `X-CSRF-Token` header, the helper `csrfToken()` from `public/js/script.js`
+  reads it from `<meta name="csrf-token">` in the layout:
+  `fetch(url, {method: 'POST', headers: {'X-CSRF-Token': csrfToken()}, body: ...})`
+- Actions that change data should accept only the POST method (`$request->isPost()`), the GET requests are not
+  checked.
+- The protection can be disabled by `Configuration::CSRF_PROTECTION = false`, or for some actions by overriding
+  `BaseController::requiresCsrfToken()`.
+
 # Docker configuration
 
 The Framework has a basic configuration for running and debugging web applications in the `<root>/docker` directory. 
