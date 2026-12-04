@@ -70,6 +70,22 @@ class Request
     }
 
     /**
+     * Checks if the request was sent by a script (fetch(), XMLHttpRequest) and not by a page navigation.
+     *
+     * Modern browsers send the Sec-Fetch-Dest header with every request: "document" for a page navigation, "empty"
+     * for fetch() and XMLHttpRequest. Unlike isAjax(), it works also for fetch() without any custom headers.
+     *
+     * Note: browsers send the Sec-Fetch-* headers only to secure origins (HTTPS or localhost), so on plain HTTP with
+     * another host name, this method returns false.
+     *
+     * @return bool True if the request was sent by a script, otherwise false.
+     */
+    public function isFetch(): bool
+    {
+        return strtolower((string)($this->server('HTTP_SEC_FETCH_DEST') ?? '')) === 'empty';
+    }
+
+    /**
      * Checks if the request body contains JSON data.
      *
      * Parameters of the media type are ignored, so e.g. "application/json; charset=utf-8" is also recognized.
