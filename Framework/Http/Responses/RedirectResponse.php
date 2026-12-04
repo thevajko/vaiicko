@@ -27,8 +27,9 @@ class RedirectResponse extends Response
      * RedirectResponse constructor.
      *
      * Initializes a new instance of RedirectResponse with the specified URL.
-     * The HTTP status code is set to 302 (Found) by default. A 301 (Moved Permanently) must not be used here,
-     * because browsers cache it and would keep redirecting (e.g. to the login page) even after the situation changed.
+     * The HTTP status code is set to 302 (Found) by default. It is a temporary redirect, which the browser does not
+     * remember (unlike 301 Moved Permanently), and after a form submission the browser loads the new URL using the
+     * GET method. If needed, the status code can be changed using setStatusCode(), e.g. to 303 (See Other).
      *
      * @param string $redirectUrl The URL to which the client should be redirected.
      */
