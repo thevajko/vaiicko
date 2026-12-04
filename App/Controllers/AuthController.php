@@ -20,6 +20,21 @@ use Framework\Http\Responses\ViewResponse;
 class AuthController extends BaseController
 {
     /**
+     * Authorizes controller actions.
+     *
+     * All actions are public: the login page must be accessible to anonymous users (otherwise the redirect to the
+     * login page would loop), and logout is harmless also for a user who is not logged in.
+     *
+     * @param Request $request The current HTTP request.
+     * @param string $action The action name to authorize.
+     * @return bool Returns true, allowing all actions.
+     */
+    public function authorize(Request $request, string $action): bool
+    {
+        return true;
+    }
+
+    /**
      * Redirects to the login page.
      *
      * This action serves as the default landing point for the authentication section of the application, directing

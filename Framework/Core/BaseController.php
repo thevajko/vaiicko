@@ -104,14 +104,21 @@ abstract class BaseController
      * Authorizes an action for the controller.
      *
      * This method determines whether the specified action is allowed to be executed. The default implementation
-     * returns true, but this method can be overridden in derived classes to enforce custom authorization logic.
+     * allows the actions only to logged-in users (secure by default: a controller that forgets to override this
+     * method is not public by accident). Public controllers or actions must be allowed explicitly by overriding this
+     * method in derived classes, e.g. `return true;` for the whole controller, or
+     * `return $action === 'index' || $this->user->isLoggedIn();` for some actions only.
      *
+     * If the action is not authorized, an anonymous user is redirected to the login page (Configuration::LOGIN_URL),
+     * AJAX/JSON requests get 401, and a logged-in user gets 403.
+     *
+     * @param Request $request The current HTTP request.
      * @param string $action The name of the action to authorize.
      * @return bool True if the action is authorized; false otherwise.
      */
     public function authorize(Request $request, string $action): bool
     {
-        return true;
+        return $this->user->isLoggedIn();
     }
 
     /**
