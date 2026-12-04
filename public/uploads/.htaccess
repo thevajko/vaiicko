@@ -1,0 +1,26 @@
+# Security hardening for the user upload directory.
+# Uploaded files must never be executed or interpreted by the server - they are served only as static data.
+
+# 1) Disable the PHP engine in this directory (works with mod_php).
+<IfModule php_module>
+    php_flag engine off
+</IfModule>
+
+# 2) Never hand any file to a script handler (PHP-FPM, CGI, ...).
+<FilesMatch ".*">
+    SetHandler none
+    ForceType none
+</FilesMatch>
+RemoveHandler .php .phtml .phar .php3 .php4 .php5 .php7 .php8 .pht .cgi .pl .py .sh
+Options -ExecCGI -Indexes
+
+# 3) Deny direct access to file types that can run code or script in the browser (XSS).
+<FilesMatch "(?i)\.(php\d?|phtml|pht|phar|cgi|pl|py|sh|html?|xhtml|shtml|svgz?|xml|js|mjs|htaccess)$">
+    Require all denied
+</FilesMatch>
+
+# 4) Stop browsers from MIME-sniffing files into something more dangerous (requires mod_headers).
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+</IfModule>

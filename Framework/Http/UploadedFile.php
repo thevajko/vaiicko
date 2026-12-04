@@ -16,6 +16,17 @@ namespace Framework\Http;
  **/
 class UploadedFile
 {
+    /**
+     * Common web image types (MIME type => extension of the stored file). Default whitelist for validate() and
+     * storeSafely(). SVG is intentionally not included - it can contain JavaScript.
+     */
+    public const IMAGE_TYPES = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+
     private array $fileData;
 
     /**
@@ -135,14 +146,100 @@ class UploadedFile
     }
 
     /**
+     * Detects the real MIME type of the uploaded file from its content (magic bytes), not from the client.
+     *
+     * Unlike getType(), this value is determined on the server and cannot be spoofed by renaming the file or by
+     * changing the Content-Type sent by the browser.
+     *
+     * @return string|null The detected MIME type (e.g., "image/png"), or null if it cannot be determined.
+     */
+    public function getMimeType(): ?string
+    {
+        $path = $this->getFileTempPath();
+        if ($path === '' || !is_file($path)) {
+            return null;
+        }
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $type = $finfo->file($path);
+        return $type === false ? null : $type;
+    }
+
+    /**
+     * Validates the uploaded file: upload status, real (content-based) MIME type and optionally its size.
+     *
+     * Use it while validating a form, so that the error can be shown to the user together with other form errors.
+     *
+     * @param array<string, string> $allowedTypes Allowed MIME types mapped to the extension used for the stored file,
+     *                                            e.g. ['image/jpeg' => 'jpg', 'image/png' => 'png'].
+     * @param int|null $maxSize Maximum file size in bytes, or null for no limit (besides PHP's upload_max_filesize).
+     * @return string|null A description of the problem, or null if the file is valid.
+     */
+    public function validate(array $allowedTypes = self::IMAGE_TYPES, ?int $maxSize = null): ?string
+    {
+        if (!$this->isOk()) {
+            return $this->getErrorMessage();
+        }
+        if ($maxSize !== null && $this->getSize() > $maxSize) {
+            return "The uploaded file exceeds the maximum allowed size of $maxSize bytes.";
+        }
+        $type = $this->getMimeType();
+        if ($type === null || !isset($allowedTypes[$type])) {
+            return "File type " . ($type ?? 'unknown') . " is not allowed. Allowed types: "
+                . implode(', ', array_unique(array_values($allowedTypes))) . ".";
+        }
+        return null;
+    }
+
+    /**
+     * Validates the file and stores it in the given directory under a new, randomly generated name.
+     *
+     * The original client filename is never used: the new name consists of 32 random hex characters and the extension
+     * assigned to the detected MIME type in $allowedTypes (e.g., "3f9c...e1.png"). This prevents uploading executable
+     * files (e.g., "shell.php"), path traversal ("../") and overwriting files of other users.
+     *
+     * The directory is created if it does not exist.
+     *
+     * @param string $directory Target directory, e.g. Configuration::UPLOAD_DIR.
+     * @param array<string, string> $allowedTypes Allowed MIME types mapped to the extension of the stored file.
+     * @param int|null $maxSize Maximum file size in bytes, or null for no limit.
+     * @return string The generated filename (without directory) - store this value in the database.
+     * @throws \RuntimeException If the file is not valid (see validate()) or cannot be stored.
+     */
+    public function storeSafely(string $directory, array $allowedTypes = self::IMAGE_TYPES, ?int $maxSize = null): string
+    {
+        $error = $this->validate($allowedTypes, $maxSize);
+        if ($error !== null) {
+            throw new \RuntimeException($error);
+        }
+
+        $directory = rtrim($directory, '/\\');
+        if ($directory === '') {
+            $directory = '.';
+        }
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            throw new \RuntimeException("Upload directory '$directory' cannot be created.");
+        }
+
+        $fileName = bin2hex(random_bytes(16)) . '.' . $allowedTypes[$this->getMimeType()];
+        if (!$this->store($directory . DIRECTORY_SEPARATOR . $fileName)) {
+            throw new \RuntimeException("The uploaded file cannot be stored in directory '$directory'.");
+        }
+        return $fileName;
+    }
+
+    /**
      * Moves the uploaded file from its temporary location to a specified path on the server.
      *
      * This method uses PHP's move_uploaded_file() function to handle the file transfer, which is essential for securely
      * managing uploaded files.
      *
+     * Warning: this method does not validate the file and stores it under exactly the given name. Never build the name
+     * from getName() (the client filename) - it can contain ".php" or "../". Prefer storeSafely().
+     *
      * @param string $fileName The full path where the file should be saved on the server.
      * @return bool Returns true on success; false on failure.
      * @see move_uploaded_file()
+     * @see UploadedFile::storeSafely()
      */
     public function store(string $fileName): bool
     {

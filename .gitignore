@@ -1,1 +1,5 @@
 .idea
+
+# User uploads (keep only the security config)
+public/uploads/*
+!public/uploads/.htaccess
