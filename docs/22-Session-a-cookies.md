@@ -103,7 +103,7 @@ používateľ nevykoná odkazom (GET), ale tlačidlom vo formulári s metódou P
 ```php
 <form method="post" action="<?= $link->url('cart.addToCart') ?>">
     <?= $csrf->field() ?>
-    <input type="hidden" name="id" value="<?= $product->getId() ?>">
+    <input type="hidden" name="id" value="<?= e($product->getId()) ?>">
     <button type="submit" class="btn btn-primary">Do košíka</button>
 </form>
 ```

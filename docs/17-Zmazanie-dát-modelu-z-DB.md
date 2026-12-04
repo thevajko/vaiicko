@@ -62,7 +62,7 @@ _POST_. Tlačidlo na zmazanie sa vytvorí ako malý formulár so skrytým poľom
 <form method="post" action="<?= $link->url('post.delete') ?>" class="d-inline"
       data-confirm="Naozaj chcete príspevok zmazať?">
     <?= $csrf->field() ?>
-    <input type="hidden" name="id" value="<?= $post->getId() ?>">
+    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
     <button type="submit" class="btn btn-sm btn-danger">Zmazať</button>
 </form>
 ```

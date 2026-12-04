@@ -111,7 +111,8 @@ na identifikátor (`id`) používateľa v tabuľke `users`, a model `Post` má z
 > účtu môže rovnaké meno zaregistrovať znova (a nový používateľ by zdedil cudzie príspevky). Cudzí kľúč navyše umožní databáze kontrolovať
 > referenčnú integritu a príspevky ľahko spojiť s údajmi o používateľovi.
 
-Implementáciu takejto autorizácie pre akcie z článku [Spracovanie formulárov](20-Spracovanie-formulárov.md) nájdete na nasledujúcom príklade:
+Kontrolér v článku [Spracovanie formulárov](20-Spracovanie-formulárov.md) to rieši tak, že `authorize()` overí len prihlásenie a vlastníka
+kontroluje každá akcia pomocnou metódou `requireOwner()` (chyba 403). Celú autorizáciu je však možné sústrediť aj do metódy `authorize()`:
 
 ```php
 public function authorize(Request $request, string $action): bool
@@ -127,7 +128,8 @@ public function authorize(Request $request, string $action): bool
             if (!$this->user->isLoggedIn()) {
                 return false;
             }
-            $id = $request->postInt('id', min: 1);   // prázdne pole id → null, neplatná hodnota → chyba 400
+            // edit dostane id v odkaze (GET), save a delete z formulára (POST); prázdne id → null, neplatné → chyba 400
+            $id = $action === 'edit' ? $request->getInt('id', min: 1) : $request->postInt('id', min: 1);
             if ($id === null) {
                 return $action === 'save'; // ukladanie nového príspevku
             }
@@ -144,7 +146,7 @@ Prejdite si logiku krok za krokom:
 
 - Zoznam príspevkov (`index`) je verejný, preto vždy `true`.
 - Formulár na nový príspevok (`add`) smie otvoriť každý prihlásený.
-- Pri úprave, uložení a zmazaní sa najskôr vyžaduje prihlásenie. Ak žiadosť neobsahuje `id` (hodnota `0`), ide o ukladanie nového príspevku, čo
+- Pri úprave, uložení a zmazaní sa najskôr vyžaduje prihlásenie. Ak žiadosť neobsahuje `id` (hodnota `null`), ide o ukladanie nového príspevku, čo
   smie len akcia `save`. Inak sa príspevok načíta z databázy a identifikátor jeho autora (`userId`) sa porovná s identifikátorom prihláseného
   používateľa.
 - Všetky ostatné akcie sú zakázané (`default`).

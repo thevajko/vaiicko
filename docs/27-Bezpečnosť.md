@@ -361,7 +361,7 @@ Vy sa musíte postarať len o to, aby token v žiadosti bol. Vo všetkých pohľ
 <?php /** @var \Framework\Http\Csrf $csrf */ ?>
 <form method="post" action="<?= $link->url('post.delete') ?>">
     <?= $csrf->field() ?>
-    <input type="hidden" name="id" value="<?= $post->getId() ?>">
+    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
     <button type="submit" class="btn btn-danger">Zmazať</button>
 </form>
 ```

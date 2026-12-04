@@ -73,7 +73,7 @@ formulár odosielaný metódou _POST_, musí obsahovať aj CSRF token (pozri [Sp
 ```php
 <form method="post" action="<?= $link->url('post.save') ?>" enctype="multipart/form-data">
     <?= $csrf->field() ?>
-    <input type="hidden" name="id" value="<?= $post->getId() ?>">
+    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
     <!-- ... ostatné prvky formulára ... -->
     <div class="mb-3">
         <label for="image" class="form-label">Obrázok</label>

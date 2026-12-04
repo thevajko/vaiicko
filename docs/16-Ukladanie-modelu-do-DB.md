@@ -99,10 +99,12 @@ Metóda `setFromRequest()` dodržiava tieto pravidlá:
 * Ak nie je uvedený zoznam povolených atribútov, vyhodí výnimku. Toto správanie určuje nastavenie `modelRequireFillable` v metóde
   `Configuration::framework()` (štandardne `true`). Ak ho nastavíte na `false`, bez zoznamu sa nastavia všetky atribúty, čo neodporúčame.
 * Nikdy nenastaví primárny kľúč. Pri úprave záznamu preto model najskôr načítajte metódou `getOne()` a až potom zavolajte `setFromRequest()`.
-* Nenastaví statické atribúty ani hodnoty, ktoré sú poľom (napr. parameter `title[]=...`).
+* Nenastaví statické atribúty.
 * Parametre, ktoré v žiadosti nie sú (napr. nezaškrtnuté zaškrtávacie pole), nezmení.
-* Hodnoty nijako nekontroluje. Ak do atribútu typu `?int` príde text, ktorý nie je číslo (alebo prázdny reťazec), PHP vyhodí chybu. Číselné atribúty
-  preto radšej nastavujte cez _set_ metódy po kontrole hodnoty a po volaní `setFromRequest()` vždy vykonajte validáciu.
+* Hodnoty prevedie podľa typu atribútu: prázdne pole uloží do `?int` alebo `?float` ako `null`, číslo prijme len v platnom tvare (`"5"`,
+  nie `"5abc"`). Hodnotu, ktorá k typu nesedí (aj pole, napr. `title[]=...`), __nenastaví__ a jej názov vráti v poli:
+  `$invalid = $post->setFromRequest($request);`. Formulár potom môže zobraziť chybu pri danom poli.
+* Obsah hodnôt (dĺžku textu, rozsah čísla) nekontroluje. Po volaní `setFromRequest()` preto vždy vykonajte validáciu.
 
 > __Pozor!__ Framework hodnoty pred uložením nijako nekontroluje. Kontrolu (validáciu) údajov od používateľa musíte vykonať sami ešte pred volaním
 > `save()`. Ako na to, sa dozviete v článku [Spracovanie formulárov](20-Spracovanie-formulárov.md).

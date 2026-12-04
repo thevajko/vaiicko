@@ -100,9 +100,16 @@ sequenceDiagram
 
 ## Kontrolér
 
+Príspevky patria používateľom: tabuľka `posts` má cudzí kľúč `userId` a model `Post` atribút `$userId` (pozri
+[Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md) a [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md)). Kontrolér preto už
+od prvej verzie overuje nielen to, či príspevok existuje, ale aj to, či patrí prihlásenému používateľovi. Pri záznamoch, ktoré niekomu patria,
+je kontrola vlastníka súčasťou základného postupu, nie doplnok na neskôr – bez nej by stačilo zmeniť v URL adrese `id` a upraviť cudzí
+príspevok. Prihlasovanie funguje v šablóne aplikácie hneď (používateľ _admin_/_admin_), podrobnosti sú v kapitole
+[Autentifikácia](25-Autentifikácia.md).
+
 > __Poznámka:__ Nasledujúci kontrolér je zjednodušená verzia kontroléra `PostController` zo vzorového príkladu
-> [crud-example](https://github.com/thevajko/crud-example) (bez kontroly vlastníka, obrázkov a stránkovania). Porovnajte ich – úplná verzia ukazuje, čo všetko
-> reálna aplikácia ešte potrebuje.
+> [crud-example](https://github.com/thevajko/crud-example) (bez obrázkov, stránkovania a roly administrátora). Porovnajte ich – úplná verzia
+> ukazuje, čo všetko reálna aplikácia ešte potrebuje.
 
 ```php
 <?php
@@ -118,6 +125,12 @@ use Framework\Http\Responses\Response;
 
 class PostController extends BaseController
 {
+    // zoznam vidí každý, ostatné akcie len prihlásený používateľ (vlastníka kontrolujú samotné akcie)
+    public function authorize(Request $request, string $action): bool
+    {
+        return $action === 'index' || $this->user->isLoggedIn();
+    }
+
     public function index(Request $request): Response
     {
         return $this->html(['posts' => Post::getAll(orderBy: '`id` desc')]);
@@ -131,6 +144,7 @@ class PostController extends BaseController
     public function edit(Request $request): Response
     {
         $post = $this->getPostOr404($request->getInt('id', min: 1));
+        $this->requireOwner($post);
         return $this->html(['post' => $post, 'errors' => []], 'form');
     }
 
@@ -139,7 +153,13 @@ class PostController extends BaseController
     {
         // nový príspevok (pole id je prázdne), alebo úprava existujúceho?
         $id = $request->postInt('id', min: 1);
-        $post = $id !== null ? $this->getPostOr404($id) : new Post();
+        if ($id !== null) {
+            $post = $this->getPostOr404($id);
+            $this->requireOwner($post);                 // cudzí príspevok → 403
+        } else {
+            $post = new Post();
+            $post->setUserId($this->user->getId());     // autor je prihlásený používateľ, nikdy hodnota z formulára
+        }
         $post->setText(trim($request->postString('text')));
 
         $errors = $this->validate($post);
@@ -156,8 +176,17 @@ class PostController extends BaseController
     public function delete(Request $request): Response
     {
         $post = $this->getPostOr404($request->postInt('id', min: 1));
+        $this->requireOwner($post);
         $post->delete();
         return $this->redirect($this->url('post.index'));
+    }
+
+    private function requireOwner(Post $post): void
+    {
+        // porovnávame identifikátory (cudzí kľúč userId a id prihláseného používateľa), nie mená
+        if ($post->getUserId() !== $this->user->getId()) {
+            throw new HttpException(403);
+        }
     }
 
     private function getPostOr404(?int $id): Post
@@ -186,7 +215,15 @@ Všimnite si niekoľko vecí:
 
 * Akcie `add`, `edit` a `save` používajú __jeden spoločný pohľad__ `form.view.php` (druhý parameter metódy `html()`). Či ide o nový alebo existujúci
   príspevok, sa rozlišuje podľa skrytého poľa `id`.
-* Pomocné metódy `getPostOr404()` a `validate()` sú `private`, aby ich nebolo možné zavolať ako akciu.
+* Každá akcia, ktorá pracuje s existujúcim príspevkom (`edit`, `save`, `delete`), ho najskôr načíta a overí, že existuje
+  (`getPostOr404()`, inak 404), a potom, že patrí prihlásenému používateľovi (`requireOwner()`, inak 403). Kontrola musí byť aj v akcii `edit`,
+  nielen v `save` – inak by si ktokoľvek mohol cudzí príspevok aspoň prečítať vo formulári.
+* Autora nového príspevku nastavuje akcia `save` z prihláseného používateľa (`$this->user->getId()`). Formulár pole `userId` nemá a ani
+  nesmie mať – hodnotu z formulára by si používateľ mohol zmeniť.
+* Metóda `authorize()` pustí k zoznamu každého a k ostatným akciám len prihláseného používateľa. Neprihláseného framework presmeruje na
+  prihlásenie. Vlastníka v nej nekontrolujeme, lebo na to treba načítať príspevok – robí to akcia (iný spôsob ukazuje kapitola
+  [Autorizácia](26-Autorizácia.md)).
+* Pomocné metódy `getPostOr404()`, `requireOwner()` a `validate()` sú `private`, aby ich nebolo možné zavolať ako akciu.
 * Akcie `save` a `delete` menia dáta, preto ich je možné vykonať len metódou _POST_ (atribút `#[AllowedMethods('POST')]`, pozri nižšie).
 
 ### Obmedzenie HTTP metódy akcie
@@ -238,7 +275,7 @@ Pohľad `App/Views/Post/form.view.php`:
 
 <form method="post" action="<?= $link->url('post.save') ?>">
     <?= $csrf->field() ?>
-    <input type="hidden" name="id" value="<?= $post->getId() ?>">
+    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
     <div class="mb-3">
         <label for="text" class="form-label">Text</label>
         <textarea id="text" name="text" class="form-control" required
@@ -287,25 +324,33 @@ program otvoriť aj bez vedomia používateľa a žiadosti _GET_ framework nechr
 /** @var \App\Models\Post[] $posts */
 /** @var \Framework\Support\LinkGenerator $link */
 /** @var \Framework\Http\Csrf $csrf */
+/** @var \Framework\Auth\AppUser $user */
 ?>
 
-<a href="<?= $link->url('post.add') ?>" class="btn btn-success mb-3">Nový príspevok</a>
+<?php if ($user->isLoggedIn()) : ?>
+    <a href="<?= $link->url('post.add') ?>" class="btn btn-success mb-3">Nový príspevok</a>
+<?php endif ?>
 
 <?php foreach ($posts as $post) : ?>
     <div class="card mb-2">
         <div class="card-body">
             <p><?= e($post->getText()) ?></p>
-            <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>" class="btn btn-sm btn-primary">Upraviť</a>
-            <form method="post" action="<?= $link->url('post.delete') ?>" class="d-inline"
-                  data-confirm="Naozaj chcete príspevok zmazať?">
-                <?= $csrf->field() ?>
-                <input type="hidden" name="id" value="<?= $post->getId() ?>">
-                <button type="submit" class="btn btn-sm btn-danger">Zmazať</button>
-            </form>
+            <?php if ($user->isLoggedIn() && $post->getUserId() === $user->getId()) : ?>
+                <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>" class="btn btn-sm btn-primary">Upraviť</a>
+                <form method="post" action="<?= $link->url('post.delete') ?>" class="d-inline"
+                      data-confirm="Naozaj chcete príspevok zmazať?">
+                    <?= $csrf->field() ?>
+                    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
+                    <button type="submit" class="btn btn-sm btn-danger">Zmazať</button>
+                </form>
+            <?php endif ?>
         </div>
     </div>
 <?php endforeach ?>
 ```
+
+Tlačidlá _Upraviť_ a _Zmazať_ sa zobrazia len pri vlastných príspevkoch. Je to však len pohodlie pre používateľa, nie ochrana: žiadosť na
+`?c=post&a=edit&id=5` môže ktokoľvek napísať aj ručne. Skutočnou ochranou je kontrola `requireOwner()` v kontroléri.
 
 Potvrdenie pred zmazaním zabezpečí krátky JavaScript, ktorý môžete pridať do súboru `public/js/script.js`. Pri odoslaní formulára s atribútom
 `data-confirm` zobrazí otázku a ak používateľ odpovie „Zrušiť“, formulár sa neodošle:
@@ -377,8 +422,11 @@ Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámeni
   príde o všetko, čo napísal.
 - __Zmazanie odkazom.__ Akcia, ktorá maže alebo ukladá, musí mať atribút `#[AllowedMethods('POST')]`. Inak ju môže spustiť ktorýkoľvek odkaz,
   aj z cudzej stránky.
-- __Dôvera v skryté pole `id`.__ Skryté pole môže používateľ zmeniť rovnako ako ktorékoľvek iné. Pri úprave záznamu preto overte, či záznam
-  existuje (metóda `getPostOr404()`) a ak má aplikácia používateľov, aj to, či ho daný používateľ smie meniť (pozri [Autorizácia](26-Autorizácia.md)).
+- __Dôvera v skryté pole `id`.__ Skryté pole aj `id` v URL adrese môže používateľ zmeniť rovnako ako ktorékoľvek iné. Pri úprave a mazaní
+  preto vždy overte, či záznam existuje (`getPostOr404()`), aj to, či patrí prihlásenému používateľovi (`requireOwner()`). Kontrolu vlastníka
+  dajte do každej akcie, ktorá so záznamom pracuje (aj do `edit`), nie len do `save`.
+- __Skrytie tlačidiel namiesto kontroly.__ To, že sa tlačidlo _Zmazať_ pri cudzom príspevku nezobrazí, nič nechráni. Žiadosť sa dá poslať aj
+  bez neho, kontrola musí byť v kontroléri.
 - __Pretypovanie namiesto overenia.__ Útočník môže namiesto `text=...` poslať `text[]=...` a `$request->post('text')` potom vráti pole.
   Pretypovanie poľa na reťazec `(string)` vyvolá varovanie PHP, ktoré framework premení na chybu 500, a `(int)` z neho urobí číslo `1`.
   Čítajte preto hodnoty metódami `postString()` a `postInt()`, ktoré nesprávny typ odmietnu chybou 400.
@@ -395,6 +443,8 @@ Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámeni
 - Údaje vždy kontrolujte na serveri. Ak nie sú v poriadku, zobrazte formulár znova s chybami a so zadanými hodnotami.
 - Po úspešnom uložení presmerujte používateľa (vzor Post/Redirect/Get).
 - Pridanie aj úpravu záznamu môže obsluhovať jeden pohľad a jedna akcia `save`, ktorá ich rozlíši podľa skrytého poľa `id`.
+- Ak záznamy patria používateľom, každá akcia s existujúcim záznamom overí, že existuje (404) a že patrí prihlásenému používateľovi (403).
+  Autora nového záznamu nastavte z prihláseného používateľa, nie z formulára.
 - Hodnoty vypisované do formulára vždy ošetrite funkciou `e()`.
 
 ## Otázky a úlohy na precvičenie
@@ -406,5 +456,8 @@ Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámeni
 4. Doplňte do formulára zaškrtávacie pole „Zverejniť“ a ukladajte jeho stav do stĺpca `published` (hodnota 0 alebo 1).
 5. Vysvetlite, prečo akcia `delete` nemôže byť zavolaná obyčajným odkazom `<a href="...">`. Čo všetko by mohlo takýto odkaz „omylom“ otvoriť?
 6. Prečo sa po neúspešnej validácii nepoužíva presmerovanie? Čo by sa stalo s údajmi, ktoré používateľ do formulára napísal?
-7. Odstráňte z formulára riadok `<?= $csrf->field() ?>` a formulár odošlite. Akú chybu dostanete? Pozrite si vo vývojárskych nástrojoch (F12),
+7. Prihláste sa ako jeden používateľ, vytvorte príspevok a zapamätajte si jeho `id`. Prihláste sa ako iný používateľ (vytvorte si ho
+   v _Admineri_) a otvorte ručne `?c=post&a=edit&id=...`. Akú chybu dostanete? Dočasne zakomentujte volanie `requireOwner()` v akcii `edit`
+   a vyskúšajte to znova – čo všetko teraz cudzí používateľ uvidí a čo by mohol urobiť?
+8. Odstráňte z formulára riadok `<?= $csrf->field() ?>` a formulár odošlite. Akú chybu dostanete? Pozrite si vo vývojárskych nástrojoch (F12),
    ako vyzerá skryté pole `_token` v správnom formulári a či sa jeho hodnota mení pri obnovení stránky.
