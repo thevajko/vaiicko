@@ -59,16 +59,17 @@ Funkcia `e()` hodnotu bezpečne ošetrí pred vypísaním do HTML. Prečo je to 
 > __Poznámka:__ Všimnite si dokumentačný komentár `/** @var string $name */`, ktorý nie je nevyhnutne nutné v súbore používať, na druhej strane jeho použitím sa
 > vyhneme podčiarknutiu premennej `$name` v niektorých vývojových prostrediach, keďže premenná je v danom súbore neznáma.
 
-> __Pozor!__ V každom pohľade sú automaticky dostupné premenné `$user`, `$link`, `$csrf` a `$view`. Ak do pohľadu pošlete dáta s rovnakým kľúčom
+> __Pozor!__ V každom pohľade sú automaticky dostupné premenné `$user`, `$link`, `$csrf`, `$flash` a `$view`. Ak do pohľadu pošlete dáta s rovnakým kľúčom
 > (napr. `'user'`), framework ich ignoruje. Pre vlastné dáta preto tieto názvy nepoužívajte.
 
-Okrem vašich dát teda v pohľade vždy nájdete štyri premenné, ktoré pripravil framework:
+Okrem vašich dát teda v pohľade vždy nájdete päť premenných, ktoré pripravil framework:
 
 | Premenná | Trieda | Na čo slúži |
 |----------|--------|-------------|
 | `$user` | `Framework\Auth\AppUser` | Informácie o používateľovi, napr. `$user->isLoggedIn()` alebo `$user->getName()` (pozri [Autentifikácia](25-Autentifikácia.md)). |
 | `$link` | `Framework\Support\LinkGenerator` | Vytváranie URL adries a odkazov na súbory (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)). |
 | `$csrf` | `Framework\Http\Csrf` | CSRF token do formulárov odosielaných metódou POST: `<?= $csrf->field() ?>` (pozri [Bezpečnosť](27-Bezpečnosť.md)). |
+| `$flash` | `Framework\Http\Flash` | Jednorazové správy pre používateľa uložené pred presmerovaním metódou `$this->flash()` (pozri [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy)). Zobrazuje ich rozloženie stránky. |
 | `$view` | `Framework\Support\View` | Nastavenie rozloženia stránky metódou `setLayout()` (pozri [Rozloženie celej stránky](12-Rozloženie-celej-stránky.md)). |
 
 3. Nakoniec stačí spustiť akciu zadaním URL adresy: [http://localhost/?a=hello](http://localhost/?a=hello).
@@ -78,7 +79,7 @@ Okrem vašich dát teda v pohľade vždy nájdete štyri premenné, ktoré pripr
 Možno vás prekvapilo, že v pohľade píšete `$name`, hoci ste v kontroléri žiadnu premennú `$name` nevytvorili – poslali ste len pole
 s kľúčom `'name'`. Za touto „mágiou“ je niekoľko jednoduchých krokov, ktoré vykoná trieda `ViewResponse` pri odosielaní odpovede:
 
-1. K vašim dátam pridá premenné `$user`, `$link`, `$csrf` a `$view`.
+1. K vašim dátam pridá premenné `$user`, `$link`, `$csrf`, `$flash` a `$view`.
 2. Zavolá PHP funkciu [extract()](https://www.php.net/manual/en/function.extract.php), ktorá z každého prvku poľa vytvorí lokálnu premennú:
    z `['name' => 'Patrik']` vznikne `$name = 'Patrik'`.
 3. Zapne zachytávanie výstupu (`ob_start()`) a súbor pohľadu vloží príkazom `require`. Pohľad sa vykoná v rovnakom rozsahu platnosti
@@ -213,7 +214,7 @@ Ak chcete zachovať zalomenia riadkov z viacriadkového textu, najskôr text oš
 
 - Dáta posielate do pohľadu ako asociatívne pole v prvom parametri metódy `html()`.
 - Každý prvok poľa je v pohľade dostupný ako samostatná premenná s názvom podľa kľúča. Framework na to používa funkciu `extract()`.
-- V každom pohľade sú navyše dostupné premenné `$user`, `$link`, `$csrf` a `$view`. Tieto názvy pre vlastné dáta nepoužívajte.
+- V každom pohľade sú navyše dostupné premenné `$user`, `$link`, `$csrf`, `$flash` a `$view`. Tieto názvy pre vlastné dáta nepoužívajte.
 - Funkcia `compact()` vytvorí pole z existujúcich premenných a skráti zápis.
 - Každú vypisovanú hodnotu ošetrite funkciou `e()`, chránite sa tým pred útokom XSS.
 

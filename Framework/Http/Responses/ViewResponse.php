@@ -70,6 +70,7 @@ class ViewResponse extends Response
             'user' => $this->app->getAppUser(),
             'link' => $this->app->getLinkGenerator(),
             'csrf' => $this->app->getCsrf(),
+            'flash' => $this->app->getFlash(),
         ];
 
         // Selected layout is controlled by the helper via reference; default to root layout

@@ -115,6 +115,7 @@ Trieda `Framework\Core\BaseController`, z ktorej dedia všetky kontroléry, posk
 | `json($dáta)` | Vytvorí `JsonResponse`. |
 | `redirect($url)` | Vytvorí `RedirectResponse`. |
 | `redirectToIntended($url)` | Vytvorí `RedirectResponse` na stránku, ktorú chcel používateľ otvoriť pred presmerovaním na prihlásenie, inak na `$url`. Používa sa po prihlásení (pozri [Autentifikácia](25-Autentifikácia.md#návrat-na-pôvodnú-stránku-po-prihlásení)). |
+| `flash($typ, $text)` | Uloží jednorazovú správu pre používateľa, ktorú rozloženie zobrazí na ďalšej stránke, napr. `$this->flash('success', 'Uložené.')` pred presmerovaním (pozri [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy)). |
 | `url($cieľ, $parametre = [], $absolútna = false, $pripojiťParametre = false)` | Vytvorí URL adresu akcie (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)). |
 | `authorize($request, $akcia)` | Rozhoduje, či sa akcia môže vykonať (pozri [Autorizácia](26-Autorizácia.md)). Štandardne povolí akcie len prihláseným (`$this->user->isLoggedIn()`). |
 | `requiresCsrfToken($akcia)` | Rozhoduje, či akcia vyžaduje CSRF token (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)). Štandardne vráti `true`. |

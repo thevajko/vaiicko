@@ -343,7 +343,15 @@ Prázdne pole znamená, že je všetko v poriadku. Užitočné PHP funkcie:
 ## Oznámenie o úspešnom uložení
 
 Po presmerovaní sa často zobrazuje krátka správa, napr. „Príspevok bol uložený“. Keďže presmerovanie je nová žiadosť, správu je potrebné preniesť cez
-_session_. Postup je popísaný v článku [Session a cookies](22-Session-a-cookies.md).
+_session_. Framework na to má metódu `flash()`, ktorú zavoláte pred presmerovaním. Rozloženie stránky správu zobrazí a odstráni:
+
+```php
+        $post->save();
+        $this->flash('success', 'Príspevok bol uložený.');
+        return $this->redirect($this->url('post.index'));
+```
+
+Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy).
 
 ## Časté chyby
 

@@ -23,6 +23,7 @@ V tejto kapitole nájdete:
 | Prístup ku kontroléru | predvolene povolený všetkým | predvolene __len prihláseným__, verejný kontrolér musí prepísať `authorize()` | [Autorizácia](26-Autorizácia.md) |
 | CSRF ochrana | nebola | __zapnutá__, každý POST formulár potrebuje `<?= $csrf->field() ?>`, `fetch()` hlavičku `X-CSRF-Token` | [Bezpečnosť](27-Bezpečnosť.md) |
 | Odhlásenie | odkaz (GET) | formulár (POST) s CSRF tokenom, GET vráti _405_ | [Autentifikácia](25-Autentifikácia.md) |
+| Oznámenia po presmerovaní | ručne cez session | `$this->flash('success', 'text')`, layout ich zobrazí (`$flash`) | [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy) |
 | Povolené HTTP metódy akcie | ručná kontrola `isPost()` | atribút `#[AllowedMethods('POST')]`, inak _405_ | [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie) |
 | Neprihlásený používateľ pri AJAX/fetch | presmerovanie na prihlásenie | chyba _401_ | [JavaScript a AJAX](29-JavaScript-a-AJAX.md) |
 | Po prihlásení | vždy na pevne zadanú stránku | návrat na stránku, ktorú chcel používateľ otvoriť (`redirectToIntended()`) | [Autentifikácia](25-Autentifikácia.md) |
@@ -148,6 +149,7 @@ Kontroléry, ktoré `authorize()` už prepisujú, ostávajú bez zmeny.
 
 1. Do každého formulára s `method="post"` vložte `<?= $csrf->field() ?>`.
 2. Do hlavičky layoutu vložte `<?= $csrf->meta() ?>`. Ak layout preberáte z verzie 4, už ho obsahuje.
+   Ak chcete používať flash správy (`$this->flash()`), prevezmite z verzie 4 aj ich zobrazenie (cyklus cez `$flash->pull()`).
 3. Každému `fetch()`, ktorý mení dáta (POST, PUT, PATCH, DELETE), pridajte hlavičku `'X-CSRF-Token': csrfToken()`.
 4. Odhlásenie zmeňte z odkazu na formulár s metódou POST (pozri layout `root.layout.view.php` vo verzii 4).
 5. Ak JavaScript volá akcie, ktoré vyžadujú prihlásenie, ošetrite odpoveď _401_ (session vypršala), napr. presmerovaním na prihlásenie.

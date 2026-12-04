@@ -4,6 +4,7 @@
 /** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
 /** @var \Framework\Http\Csrf $csrf */
+/** @var \Framework\Http\Flash $flash */
 ?>
 <!DOCTYPE html>
 <html lang="sk">
@@ -57,6 +58,10 @@
     </div>
 </nav>
 <div class="container-fluid mt-3">
+    <!-- One-time messages from the previous action, e.g. $this->flash('success', 'Saved.') before a redirect -->
+    <?php foreach ($flash->pull() as [$type, $message]) : ?>
+        <div class="alert alert-<?= e($type) ?>" role="alert"><?= e($message) ?></div>
+    <?php endforeach ?>
     <div class="web-content">
         <?= $contentHTML ?>
     </div>

@@ -167,11 +167,11 @@ Pri odpovedi typu `ViewResponse` sa v poslednom kroku deje ešte toto:
 - Dáta, ktoré ste odovzdali metóde `html()` ako asociatívne pole, sa „rozbalia“ na samostatné premenné (PHP funkcia `extract()`). Z prvku
   `['posts' => $posts]` sa v pohľade stane premenná `$posts`.
 - Do každého pohľadu sa navyše automaticky odovzdajú premenné `$user` (prihlásený používateľ), `$link` (generátor odkazov), `$csrf` (CSRF token
-  pre formuláre) a `$view` (nastavenie rozloženia).
+  pre formuláre), `$flash` (jednorazové správy pre používateľa) a `$view` (nastavenie rozloženia).
 - Výstup pohľadu sa zachytí do premennej `$contentHTML` a tá sa vloží do rozloženia stránky (štandardne `root.layout.view.php`). Pohľad tak
   obsahuje len „vnútro“ stránky a hlavičku, menu a pätičku má spoločné rozloženie (pozri [Rozloženie celej stránky](12-Rozloženie-celej-stránky.md)).
 
-> __Pozor!__ Keďže premenné `$user`, `$link` a `$csrf` dostáva pohľad automaticky, nepoužívajte tieto názvy pre vlastné dáta. Prvok
+> __Pozor!__ Keďže premenné `$user`, `$link`, `$csrf` a `$flash` dostáva pohľad automaticky, nepoužívajte tieto názvy pre vlastné dáta. Prvok
 > `['user' => $nejakyPouzivatel]` odovzdaný metóde `html()` by sa v pohľade neprejavil, pretože premenná `$user` má prednosť.
 
 ### Ako framework zaobchádza s chybami

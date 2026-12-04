@@ -27,13 +27,19 @@ Obsah pohľadu do rozloženia framework vkladá cez premennú `$contentHTML`:
 
 ```php
 <div class="container-fluid mt-3">
+    <?php foreach ($flash->pull() as [$type, $message]) : ?>
+        <div class="alert alert-<?= e($type) ?>" role="alert"><?= e($message) ?></div>
+    <?php endforeach ?>
     <div class="web-content">
         <?= $contentHTML ?>
     </div>
 </div>
 ```
 
-> __Poznámka:__ V rozložení sú okrem premennej `$contentHTML` dostupné len premenné `$user`, `$link` a `$csrf`. Dáta, ktoré kontrolér poslal do pohľadu,
+Cyklus pred obsahom stránky zobrazí jednorazové správy pre používateľa (flash správy), ktoré akcia uložila pred presmerovaním (pozri
+[Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy)).
+
+> __Poznámka:__ V rozložení sú okrem premennej `$contentHTML` dostupné len premenné `$user`, `$link`, `$csrf` a `$flash`. Dáta, ktoré kontrolér poslal do pohľadu,
 > v rozložení dostupné nie sú.
 
 Premenná `$contentHTML` obsahuje už hotový HTML kód vygenerovaný pohľadom, preto sa vypisuje __bez__ funkcie `e()`. Je to jedna z mála
@@ -46,7 +52,7 @@ Zostavenie výslednej stránky má na starosti trieda `ViewResponse` a prebieha 
 1. __Vykonanie pohľadu.__ Framework zapne zachytávanie výstupu (PHP funkcia `ob_start()`) a vykoná súbor pohľadu. Všetko, čo pohľad vypíše,
    sa neodošle prehliadaču, ale uloží do pamäte. Po skončení pohľadu sa zachytený text uloží do premennej `$contentHTML`.
 2. __Vykonanie rozloženia.__ Framework zistí, ktoré rozloženie má použiť (predvolené z konfigurácie, alebo to, ktoré si nastavil pohľad),
-   a vykoná ho. Rozloženie dostane premenné `$contentHTML`, `$user`, `$link` a `$csrf` a vypíše celú HTML stránku.
+   a vykoná ho. Rozloženie dostane premenné `$contentHTML`, `$user`, `$link`, `$csrf` a `$flash` a vypíše celú HTML stránku.
 
 ```mermaid
 sequenceDiagram
@@ -107,6 +113,7 @@ vypísať premennú `$contentHTML`:
 /** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
 /** @var \Framework\Http\Csrf $csrf */
+/** @var \Framework\Http\Flash $flash */
 ?>
 <!DOCTYPE html>
 <html lang="sk">
@@ -126,6 +133,9 @@ vypísať premennú `$contentHTML`:
     </form>
 </nav>
 <main>
+    <?php foreach ($flash->pull() as [$type, $message]) : ?>
+        <div class="alert alert-<?= e($type) ?>"><?= e($message) ?></div>
+    <?php endforeach ?>
     <?= $contentHTML ?>
 </main>
 </body>

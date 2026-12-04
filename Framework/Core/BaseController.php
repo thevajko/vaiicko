@@ -208,6 +208,21 @@ abstract class BaseController
     }
 
     /**
+     * Adds a one-time message for the user, shown on the next page (typically after a redirect).
+     *
+     * Example: `$this->flash('success', 'The post was saved.'); return $this->redirect($this->url('post.index'));`
+     * The layout shows the messages using the $flash variable (see Framework\Http\Flash).
+     *
+     * @param string $type Type of the message: 'success', 'danger', 'warning' or 'info' (Bootstrap alert classes).
+     * @param string $message Text of the message.
+     * @return void
+     */
+    protected function flash(string $type, string $message): void
+    {
+        $this->app->getFlash()->add($type, $message);
+    }
+
+    /**
      * Redirects to the page the user wanted to visit before being redirected to the login page.
      *
      * Use it after a successful login. If the user came to the login page directly (or the remembered URL has

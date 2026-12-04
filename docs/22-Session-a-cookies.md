@@ -151,37 +151,39 @@ metódu `clear()` preto používajte opatrne – zmaže aj ich.
 ## Oznámenia po presmerovaní (flash správy)
 
 Po uložení formulára sa používateľ presmeruje na inú stránku (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)). Ak mu tam chcete zobraziť správu
-„Príspevok bol uložený“, uložte ju pred presmerovaním do _session_ a v cieľovej akcii ju prečítajte a hneď zmažte, aby sa zobrazila len raz.
-Presne to robí metóda `pull()`:
+„Príspevok bol uložený“, musíte ju preniesť do ďalšej žiadosti – presmerovanie je nová žiadosť a premenné z predchádzajúcej zanikli. Správa sa
+preto uloží do _session_ a stránka, ktorá ju zobrazí, ju zo session hneď odstráni, aby sa zobrazila len raz. Takejto správe sa hovorí
+_flash správa_.
+
+Framework na to má metódu `flash()` kontroléra. Prvý parameter je typ správy (`success`, `danger`, `warning` alebo `info`, zodpovedajú triedam
+_alert_ v Bootstrape), druhý jej text:
 
 ```php
+    #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
         // ... uloženie príspevku ...
-        $this->app->getSession()->set('flash', 'Príspevok bol uložený.');
+        $this->flash('success', 'Príspevok bol uložený.');
         return $this->redirect($this->url('post.index'));
     }
-
-    public function index(Request $request): Response
-    {
-        $flash = $this->app->getSession()->pull('flash'); // prečíta a zmaže
-
-        return $this->html([
-            'posts' => Post::getAll(),
-            'flash' => $flash,
-        ]);
-    }
 ```
 
-V pohľade:
+Cieľová akcia nemusí robiť nič. Správy zobrazuje rozloženie `root.layout.view.php` pomocou premennej `$flash`, ktorá je dostupná vo všetkých
+pohľadoch (objekt triedy `Framework\Http\Flash`):
 
 ```php
-<?php /** @var string|null $flash */ ?>
-
-<?php if ($flash !== null) : ?>
-    <div class="alert alert-success"><?= e($flash) ?></div>
-<?php endif ?>
+<?php foreach ($flash->pull() as [$type, $message]) : ?>
+    <div class="alert alert-<?= e($type) ?>" role="alert"><?= e($message) ?></div>
+<?php endforeach ?>
 ```
+
+Metóda `pull()` vráti všetky uložené správy a zároveň ich zo session odstráni. Správa teda zostane v session dovtedy, kým ju nejaká stránka
+naozaj zobrazí – nestratí sa ani vtedy, ak medzitým prebehne iná žiadosť (napr. volanie `fetch()`). Metóda `has()` zistí, či nejaká správa
+čaká na zobrazenie.
+
+> __Poznámka:__ Takto jednoducho by ste si flash správy vedeli naprogramovať aj sami: pred presmerovaním správu uložte metódou
+> `$this->app->getSession()->set('flash', 'Príspevok bol uložený.')` a v cieľovej akcii ju prečítajte a zmažte metódou
+> `$this->app->getSession()->pull('flash')`. Trieda `Flash` robí presne to, len umožňuje uložiť viac správ rôznych typov.
 
 ## Cookies
 
@@ -246,8 +248,10 @@ Všimnite si, že v príklade sa hodnota cookie neprenáša do aplikácie ako ta
   vo vývojárskych nástrojoch.
 - __Celé objekty v session.__ Do session sa dá uložiť aj objekt modelu, no ide o kópiu z okamihu uloženia. Ak sa záznam v databáze medzitým zmení,
   v session zostanú staré údaje. Je preto lepšie ukladať len identifikátory (napr. ID produktov v košíku) a dáta načítať z databázy.
-- __Flash správa, ktorá nezmizne.__ Ak správu prečítate metódou `get()` a neodstránite ju, zobrazí sa pri každej ďalšej návšteve stránky.
-  Na jednorazové údaje používajte metódu `pull()`.
+- __Flash správa, ktorá nezmizne.__ Ak vlastnú jednorazovú hodnotu v session prečítate metódou `get()` a neodstránite ju, zobrazí sa pri každej
+  ďalšej návšteve stránky. Na jednorazové údaje používajte metódu `pull()`, na správy pre používateľa metódu `flash()`.
+- __Flash správa sa nezobrazí.__ Vlastné rozloženie stránky musí správy zobraziť (cyklus cez `$flash->pull()`, pozri vyššie), inak čakajú
+  v session až do zobrazenia stránky s rozložením `root`.
 - __Volanie `clear()` namiesto `remove()`.__ Metóda `clear()` zmaže zo session všetko, aj CSRF token a prihláseného používateľa.
 - __Očakávanie cookie v tej istej žiadosti.__ Cookie nastavená v akcii nie je dostupná v `$request->cookie()` v tej istej žiadosti.
 - __Prístup k `$_SESSION` alebo `$_COOKIE` priamo.__ Používajte objekty frameworku (`$this->app->getSession()`, `$request->cookie()`,
@@ -259,7 +263,8 @@ Všimnite si, že v príklade sa hodnota cookie neprenáša do aplikácie ako ta
 - HTTP je bezstavový protokol. Na uchovanie údajov medzi žiadosťami slúžia cookies (v prehliadači) a session (na serveri).
 - Session je identifikovaná cookie `PHPSESSID`, samotné údaje sú na serveri a používateľ ich nemôže meniť.
 - V kontroléri pracujete so session cez `$this->app->getSession()` a metódy `get()`, `set()`, `pull()`, `hasKey()`, `remove()`.
-- Flash správa je hodnota v session, ktorú cieľová akcia prečíta a hneď odstráni metódou `pull()`.
+- Flash správu uložíte v kontroléri metódou `$this->flash('success', 'text')` pred presmerovaním. Rozloženie ju zobrazí cez `$flash->pull()`
+  a tým ju zo session odstráni.
 - Framework v session uchováva prihláseného používateľa a CSRF token. Po prihlásení vygeneruje nový identifikátor session aj nový token.
 - Cookie nastavíte metódou `setCookie()` objektu odpovede (vlastnosti ako `httponly` či `samesite` najprehľadnejšie poľom volieb) a prečítate
   metódou `$request->cookie()`. Jej hodnote nikdy slepo neverte.
@@ -270,9 +275,9 @@ Všimnite si, že v príklade sa hodnota cookie neprenáša do aplikácie ako ta
 2. Implementujte nákupný košík z príkladu: akciu na pridanie produktu, akciu na zobrazenie košíka a akciu na jeho vyprázdnenie. Akcie,
    ktoré košík menia, volajte formulárom s metódou POST. Overte, že pri pokuse o pridanie produktu cez adresu v prehliadači (GET) dostanete
    chybu _405_.
-3. Doplňte do správy príspevkov flash správy „Príspevok bol uložený“ a „Príspevok bol zmazaný“ a zobrazte ich na stránke so zoznamom príspevkov.
-   Kód na zobrazenie správy vložte do samostatného pohľadu, aby ste ho mohli použiť aj na iných stránkach
-   (pozri [Tvorba zložitejších pohľadov](11-Tvorba-zložitejších-pohľadov.md)).
+3. Doplňte do správy príspevkov flash správy „Príspevok bol uložený“ a „Príspevok bol zmazaný“. Potom si vyskúšajte, ako to funguje bez
+   frameworku: naprogramujte rovnakú správu len pomocou metód `set()` a `pull()` triedy `Session` a zobrazte ju v pohľade so zoznamom
+   príspevkov.
 4. Vytvorte prepínač jazyka (slovenčina/angličtina), ktorý si voľbu zapamätá v cookie na 30 dní. Zabezpečte, aby neplatná hodnota cookie
    nespôsobila chybu.
 5. Vysvetlite, prečo nie je bezpečné uložiť po prihlásení do cookie hodnotu `user_id=5` a podľa nej určovať, kto je prihlásený.

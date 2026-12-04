@@ -5,6 +5,7 @@ namespace Framework\Core;
 use Framework\Auth\AppUser;
 use Framework\DB\Connection;
 use Framework\Http\Csrf;
+use Framework\Http\Flash;
 use Framework\Http\HttpException;
 use Framework\Http\Request;
 use Framework\Http\Responses\RedirectResponse;
@@ -69,6 +70,11 @@ class App
      * @var \Framework\Http\Csrf|null The CSRF protection (created lazily, it needs the session).
      */
     private ?Csrf $csrf = null;
+
+    /**
+     * @var \Framework\Http\Flash|null One-time messages for the user (created lazily, they need the session).
+     */
+    private ?Flash $flash = null;
 
     /**
      * Session key of the URL the anonymous user wanted to visit before being redirected to the login page.
@@ -293,6 +299,16 @@ class App
     public function getCsrf(): Csrf
     {
         return $this->csrf ??= new Csrf($this->getSession());
+    }
+
+    /**
+     * Gets the one-time messages for the user (flash messages shown after a redirect).
+     *
+     * @return Flash The flash messages.
+     */
+    public function getFlash(): Flash
+    {
+        return $this->flash ??= new Flash($this->getSession());
     }
 
     /**
