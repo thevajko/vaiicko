@@ -324,7 +324,7 @@ class App
      * Typically used after a successful login, see BaseController::redirectToIntended(). The URL is returned only
      * once and only if it is not older than INTENDED_URL_TTL.
      *
-     * @return string|null A local URL (path and query, e.g. "/?c=admin&a=index"), or null if there is none.
+     * @return string|null A local URL (path and query, e.g. "/?c=dashboard&a=index"), or null if there is none.
      */
     public function pullIntendedUrl(): ?string
     {

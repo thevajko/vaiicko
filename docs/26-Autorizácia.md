@@ -90,7 +90,18 @@ public function authorize(Request $request, string $action): bool
 }
 ```
 
-Ak má byť kontrolér prístupný všetkým prihláseným používateľom (napr. vzorový `AdminController`), metódu `authorize()` prekrývať nemusíte.
+Ak má byť kontrolér prístupný všetkým prihláseným používateľom (napr. vzorový `DashboardController`), metódu `authorize()` prekrývať nemusíte.
+
+> __Pozor!__ Prihlásenie nie je oprávnenie. Prihlásenie hovorí, __kto__ používateľ je, oprávnenie, __čo__ smie robiť. Ak vytvoríte
+> administráciu (napr. `AdminController`), predvolená `authorize()` do nej pustí každého prihláseného používateľa. Rolu musíte overiť sami,
+> a to pri každej požiadavke:
+>
+> ```php
+> public function authorize(Request $request, string $action): bool
+> {
+>     return $this->user->isLoggedIn() && $this->user->isAdmin();
+> }
+> ```
 
 > __Pozor!__ Ak vytvoríte nový kontrolér, ktorý má byť verejný (napr. stránka s kontaktmi alebo zoznam produktov), a zabudnete v ňom prekryť
 > metódu `authorize()`, neprihlásený návštevník bude presmerovaný na prihlasovaciu stránku. Nie je to chyba frameworku – stačí prístup povoliť.

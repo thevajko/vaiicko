@@ -54,7 +54,7 @@ class AuthController extends BaseController
      *
      * This action handles user login attempts. If the login form is submitted, it attempts to authenticate the user
      * with the provided credentials. Upon successful login, the user is redirected to the page that required the
-     * login (if any), otherwise to the admin dashboard.
+     * login (if any), otherwise to the dashboard.
      * If authentication fails, an error message is displayed on the login page.
      *
      * @return Response The response object which can either redirect on success or render the login view with
@@ -82,8 +82,8 @@ class AuthController extends BaseController
                     $this->flash('warning', 'Your password is the same as your login. Change it (or delete the initial '
                         . 'user from docker/sql/02-data.sql) before you deploy the application to a public server.');
                 }
-                // Return to the page that required the login, or go to the admin dashboard
-                return $this->redirectToIntended($this->url("admin.index"));
+                // Return to the page that required the login, or go to the dashboard
+                return $this->redirectToIntended($this->url("dashboard.index"));
             }
         }
 

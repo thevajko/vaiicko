@@ -188,7 +188,7 @@ pohľady, zmeňte nastavenie `rootLayout` v metóde `Configuration::framework()`
 1. Prezrite si súbor `App/Views/Layouts/root.layout.view.php` a nájdite v ňom: načítanie Bootstrapu, menu, podmienku pre prihláseného
    používateľa a miesto, kam sa vkladá obsah pohľadu.
 2. Doplňte do rozloženia `root` pätu stránky s názvom aplikácie (konštanta `App\Configuration::APP_NAME`) a aktuálnym rokom.
-3. Vytvorte rozloženie `admin.layout.view.php` s vlastným menu a použite ho v pohľade `App/Views/Admin/index.view.php`.
+3. Vytvorte rozloženie `admin.layout.view.php` s vlastným menu a použite ho v pohľade `App/Views/Dashboard/index.view.php`.
 4. Vytvorte akciu, ktorej pohľad nebude vložený do žiadneho rozloženia. Pozrite si zdrojový kód výslednej stránky (`Ctrl+U`) a porovnajte
    ho so stránkou, ktorá rozloženie používa.
 5. Vysvetlite, prečo v rozložení nemôžete použiť premennú, ktorú kontrolér poslal do pohľadu. Ako by ste vyriešili situáciu, keď má

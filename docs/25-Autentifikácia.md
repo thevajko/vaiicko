@@ -49,10 +49,10 @@ sequenceDiagram
     DB-->>S: záznam s hashom hesla (overí ho password_verify())
     S->>SE: nový identifikátor session (regenerateId()) a uloženie identity
     S-->>P: presmerovanie (302) + cookie s novým PHPSESSID
-    P->>S: GET ?c=admin (cookie PHPSESSID)
+    P->>S: GET ?c=dashboard (cookie PHPSESSID)
     S->>SE: načítanie údajov podľa PHPSESSID
     SE-->>S: identita – používateľ je prihlásený
-    S-->>P: 200 OK (stránka administrácie)
+    S-->>P: 200 OK (stránka pre prihláseného používateľa)
 ```
 
 Všimnite si, že pri prihlásení framework identifikátor session __zmení__. Prehliadač teda po prihlásení dostane iný `PHPSESSID`, než mal
@@ -111,7 +111,7 @@ Prihlasovací formulár sa odosiela metódou _POST_, a preto musí ako každý t
 
 Prihlasovací formulár spracúva akcia `login` v kontroléri `App\Controllers\AuthController`. Prihlásiť sa dá len požiadavkou _POST_ (meno a heslo
 nesmú byť v URL adrese). Akcia zavolá metódu `login()` autentifikátora a podľa výsledku buď používateľa presmeruje na stránku, ktorú pôvodne
-chcel otvoriť, prípadne do administrácie (`admin.index`), alebo znovu zobrazí formulár s hláškou o nesprávnom mene alebo hesle (pozri
+chcel otvoriť, prípadne na jeho úvodnú stránku (`dashboard.index`), alebo znovu zobrazí formulár s hláškou o nesprávnom mene alebo hesle (pozri
 [Návrat na pôvodnú stránku po prihlásení](#návrat-na-pôvodnú-stránku-po-prihlásení)). Akcia `logout` používateľa odhlási a zobrazí pohľad
 `logout.view.php`.
 
@@ -319,7 +319,7 @@ $authenticator = $this->app->getAuthenticator();
 
 Prístup pre prihláseného používateľa môžete riešiť v metóde príslušnej akcie, alebo v spoločnej metóde `authorize()`, ktorá sa volá pred každou akciou.
 Metóda je implementovaná v predkovi `Framework\Core\BaseController` a __štandardne povolí akcie len prihláseným používateľom__. Kontrolér, ktorý
-metódu neprekryje (napr. vzorový `AdminController`), je teda automaticky chránený. Metóda ako parametre dostane žiadosť a názov akcie a vo svojom
+metódu neprekryje (napr. vzorový `DashboardController`), je teda automaticky chránený. Metóda ako parametre dostane žiadosť a názov akcie a vo svojom
 kontroléri si ju môžete prekryť – napr. ak má byť časť akcií prístupná aj neprihláseným používateľom:
 
 ```php
@@ -395,7 +395,7 @@ použiť rovnaké rozloženie ako prihlasovací formulár.
 ## Návrat na pôvodnú stránku po prihlásení
 
 Predstavte si, že neprihlásený používateľ dostane od kolegu odkaz na úpravu konkrétneho príspevku. Framework ho presmeruje na prihlasovaciu
-stránku, a bolo by nepríjemné, keby ho po prihlásení poslal na úvodnú stránku administrácie a príspevok by musel hľadať znovu. Framework si preto
+stránku, a bolo by nepríjemné, keby ho po prihlásení poslal na úvodnú stránku (`dashboard.index`) a príspevok by musel hľadať znovu. Framework si preto
 pred presmerovaním na prihlásenie zapamätá do _session_, kam chcel používateľ ísť:
 
 - pri požiadavke _GET_ si zapamätá jej URL adresu,
@@ -406,8 +406,8 @@ Akcia `login` v kontroléri `AuthController` po úspešnom prihlásení zavolá 
 
 ```php
             if ($logged) {
-                // návrat na pôvodnú stránku, inak do administrácie
-                return $this->redirectToIntended($this->url('admin.index'));
+                // návrat na pôvodnú stránku, inak na úvodnú stránku prihláseného používateľa
+                return $this->redirectToIntended($this->url('dashboard.index'));
             }
 ```
 
@@ -497,7 +497,7 @@ ktoré ste do session uložili (napr. obsah košíka). Ak to vo vašej aplikáci
 
 1. Vysvetlite vlastnými slovami, prečo nestačí, aby si server po prihlásení „zapamätal“ používateľa v obyčajnej premennej PHP.
 2. Prihláste sa do vzorovej aplikácie (_admin/admin_) a vo vývojárskych nástrojoch (F12, záložka _Application_ / _Úložisko_) nájdite cookie
-   `PHPSESSID`. Čo sa stane, ak ju zmažete a obnovíte stránku administrácie?
+   `PHPSESSID`. Čo sa stane, ak ju zmažete a obnovíte stránku `?c=dashboard`?
 3. Vytvorte tabuľku `users`, model `User` a autentifikátor `DbAuthenticator` podľa tejto kapitoly a nastavte ho v konfigurácii. Overte, že sa
    dá prihlásiť používateľom z databázy.
 4. Doplňte registráciu používateľov vrátane pohľadu `register.view.php` a odkazu na ňu z prihlasovacieho formulára.
