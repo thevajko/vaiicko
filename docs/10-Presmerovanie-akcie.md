@@ -181,10 +181,12 @@ V kóde to vyzerá takto (zjednodušene, kompletný príklad aj s overením vstu
 [Spracovanie formulárov](20-Spracovanie-formulárov.md)):
 
 ```php
+    #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
         $post = new Post();
         $post->setText($request->postString('text'));
+        $post->setUserId($this->user->getId());
         $post->save();
 
         return $this->redirect($this->url('post.index'))->setStatusCode(303);

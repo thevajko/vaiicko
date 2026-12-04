@@ -51,7 +51,7 @@ Dosadené hodnoty často pochádzajú od používateľov (text príspevku, prihl
 
 - __Výpis je escapovaný.__ Framework ho vypisuje cez `htmlspecialchars()` rovnako ako `e()` v pohľadoch. Hodnota `<script>` sa teda zobrazí ako
   text a nevykoná sa (inak by zapnuté ladenie otvorilo dieru typu XSS).
-- __Citlivé hodnoty sú skryté.__ Hodnota pomenovaného parametra, ktorého názov obsahuje `password`, `token` alebo `secret` (napr. stĺpec
+- __Citlivé hodnoty sú skryté.__ Hodnota pomenovaného parametra, ktorého názov obsahuje `password`, `heslo`, `pwd`, `token`, `secret`, `hash` alebo `apiKey` (napr. stĺpec
   `password` pri `save()` modelu), sa vo výpise zobrazí ako `'***'`. Pri parametroch `?` (napr. vo vlastnom dopyte cez `executeRawSQL()`) názov
   stĺpca nie je známy, takže sa neskryjú – heslá a tokeny do takých dopytov radšej neposielajte, alebo použite pomenované parametre.
 

@@ -7,6 +7,7 @@ use Framework\DB\Connection;
 use Framework\DB\DefaultConventions;
 use Framework\DB\IDbConvention;
 use Framework\DB\ResultSet;
+use Framework\Http\HttpException;
 use Framework\Http\Request;
 use PDO;
 use PDOException;
@@ -31,13 +32,20 @@ use PDOException;
 abstract class Model implements \JsonSerializable
 {
     /**
+     * Names of properties (and SQL parameters) with sensitive values, matched anywhere in the name and in any letter
+     * case: they are never put into JSON (unless listed in $visible) and are masked in the SQL debug output. It is only
+     * a safety net, the list cannot recognise every name (e.g. "email"), choose the data for a client yourself.
+     */
+    public const SENSITIVE_NAME_PATTERN = '/password|passwd|pwd|heslo|token|secret|hash|api_?key|private_?key/i';
+
+    /**
      * Optional overrides in subclasses.
      * - $tableName: custom DB table name
      * - $primaryKey: custom primary key column
      * - $columnsMap: map of DB column => property name
      * - $fillable: names of properties that can be set by setFromRequest() (null = all properties)
      * - $visible: names of the only properties put into JSON (null = all except the hidden ones)
-     * - $hidden: names of properties left out of JSON, in addition to the properties named like password, token or secret
+     * - $hidden: names of properties left out of JSON, in addition to the sensitive ones (SENSITIVE_NAME_PATTERN)
      */
     protected static ?string $tableName = null;
     protected static ?string $primaryKey = null;
@@ -97,6 +105,10 @@ abstract class Model implements \JsonSerializable
      * The primary key and static properties are never set. If `Config::$modelRequireFillable` is true, the whitelist
      * is required.
      *
+     * Only the data of a form sent by POST are read. Called in a GET request, it ends with the error 405: setting data
+     * from the URL would let a link on a foreign page change data (CSRF tokens are not checked for GET), if the action
+     * missed #[AllowedMethods('POST')].
+     *
      * The values are converted by the declared type of the property: an empty field sets null to a nullable number
      * (`?int`, `?float`), a number is accepted only as a whole valid number ("5", not "5abc"). A value that does not
      * fit the type (or an array, e.g. title[]=x) is not set, and the name of the property is returned, so the form can
@@ -108,6 +120,7 @@ abstract class Model implements \JsonSerializable
      * @param string[]|null $fields Names of properties allowed to be set; null uses `static::$fillable` (null = all).
      * @return string[] Names of the properties not set because their value does not fit the type (empty if all fit).
      * @throws Exception If the whitelist is required but neither `$fields` nor `static::$fillable` is defined.
+     * @throws HttpException 405 if the request is not POST.
      */
     public function setFromRequest(Request $request, ?array $fields = null): array
     {
@@ -120,7 +133,10 @@ abstract class Model implements \JsonSerializable
             ));
         }
 
-        $data = $request->isPost() ? $request->post() : $request->get();
+        if (!$request->isPost()) {
+            throw new HttpException(405, 'setFromRequest() reads only the data of a form sent by the POST method.');
+        }
+        $data = $request->post();
         $properties = static::getModelProperties();
         $pkProperty = static::toPropertyName(static::getPkColumnName());
 
@@ -469,7 +485,8 @@ abstract class Model implements \JsonSerializable
      * - If the model defines `static::$visible`, only these properties are put into JSON (an allowlist, the safest
      *   choice: a new property, e.g. an e-mail, does not get into the API by mistake).
      * - Otherwise all properties are put into JSON except the hidden ones: properties whose name contains "password",
-     *   "token" or "secret" (always, so e.g. a password hash never leaks to an API response by mistake) and the
+     *   "token", "secret", "heslo", "hash"... (always, see SENSITIVE_NAME_PATTERN, so e.g. a password hash never leaks
+     *   to an API response by mistake) and the
      *   properties listed in `static::$hidden`.
      *
      * In an API it is usually better to build the array for the client explicitly (see the documentation).
@@ -485,7 +502,7 @@ abstract class Model implements \JsonSerializable
             return array_intersect_key($properties, array_flip(static::$visible));
         }
         foreach (array_keys($properties) as $name) {
-            if (preg_match('/password|token|secret/i', $name) === 1 || in_array($name, static::$hidden ?? [], true)) {
+            if (preg_match(self::SENSITIVE_NAME_PATTERN, $name) === 1 || in_array($name, static::$hidden ?? [], true)) {
                 unset($properties[$name]);
             }
         }

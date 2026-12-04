@@ -20,6 +20,8 @@ class DbAuthenticator extends SessionAuthenticator
     /**
      * A hash of a random password, verified instead of the hash of a user who does not exist. It must have the same
      * algorithm and cost as the stored hashes (password_hash() with PASSWORD_DEFAULT in PHP 8.3: bcrypt, cost 10).
+     * PHP 8.4+ uses cost 12 by default: there, generate a new one by
+     * php -r "echo password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);"
      */
     private const DUMMY_HASH = '$2y$10$wp4tEysil4lU2i9zTYvikOrHzf7O2g2XzuhCOMByvf/TZrXEJHUmi';
 
@@ -29,8 +31,11 @@ class DbAuthenticator extends SessionAuthenticator
      */
     protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
     {
-        // The login is sent as a parameter (?), never concatenated into the SQL (SQL injection)
-        $user = User::getAll('`login` = ?', [$username])[0] ?? null;
+        // The login is sent as a parameter (?), never concatenated into the SQL (SQL injection). It is compared exactly,
+        // only the letter case is ignored: the default comparison of the database ignores also accents and the width
+        // of characters ("ädmin" = "admin"), so different spellings would log in to one account, each with its own
+        // counter of failed attempts, and the limit of attempts (LoginThrottle) could be bypassed.
+        $user = User::getAll('LOWER(`login`) = ? COLLATE utf8mb4_bin', [mb_strtolower($username)])[0] ?? null;
         // The password is verified also for an unknown login (against DUMMY_HASH). Verifying a hash takes tens of
         // milliseconds, so without it the answer for an unknown login would be faster and the attacker could tell
         // the existing logins by measuring the time.

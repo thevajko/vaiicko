@@ -291,7 +291,7 @@ dozviete v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
 ## Časté chyby
 
 - __Zapnuté detaily chýb na produkčnom serveri.__ Výpis súborov, riadkov a zásobníka volaní pomáha útočníkovi spoznať aplikáciu. Pred nasadením
-  nastavte v súbore `.env` na serveri `APP_DEBUG=false`. Šablóna `.env.example` má pre vývoj `APP_DEBUG=true`.
+  nastavte v súbore `.env` na serveri `APP_DEBUG=false`. Šablóna `.env.example` má `APP_DEBUG=false`, pri vývoji si ho vo svojom `.env` zapnite (`true`).
 - __Prázdny blok `catch`.__ Zachytená a ignorovaná výnimka skryje chybu. Výnimku buď skutočne ošetrite, alebo ju vyhoďte znova.
 - __Zachytávanie všetkého.__ Blok `try`/`catch` okolo celej akcie, ktorý pri akejkoľvek chybe zobrazí „Niečo sa pokazilo“, vám zoberie všetky
   informácie potrebné na opravu. Framework to robí lepšie.

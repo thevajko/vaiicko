@@ -83,14 +83,23 @@ tvary, ale aj niektoré výnimky:
 > príklade [crud-example](https://github.com/thevajko/crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
 
 __1. Vytvorte tabuľku.__ Najskôr pripravte tabuľku v databáze, ideálne v SQL skripte v adresári `docker/sql` (pozri
-[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)):
+[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)). Každý príspevok má autora – stĺpec `userId` odkazuje na používateľa
+v tabuľke `users`, ktorú obsahuje už šablóna aplikácie (väzbám medzi tabuľkami sa venuje časť [Väzby medzi tabuľkami](#väzby-medzi-tabuľkami)).
+Autora budú ďalšie kapitoly potrebovať, aby príspevok mohol upraviť a zmazať len ten, kto ho napísal:
 
 ```sql
 CREATE TABLE `posts`
 (
-    `id`   INT AUTO_INCREMENT PRIMARY KEY,
-    `text` TEXT NOT NULL
+    `id`     INT AUTO_INCREMENT PRIMARY KEY,
+    `text`   TEXT NOT NULL,
+    `userId` INT  NOT NULL,
+    FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
 ) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- skúšobné príspevky používateľa admin (id 1 zo šablóny)
+INSERT INTO `posts` (`text`, `userId`)
+VALUES ('Prvý príspevok', 1),
+       ('Druhý príspevok', 1);
 ```
 
 __2. Vytvorte triedu modelu.__ Model by mal obsahovať všetky atribúty a ich _get_ a _set_ metódy. Okrem toho môže obsahovať ďalšie metódy, ktorých
@@ -108,6 +117,7 @@ class Post extends Model
 {
     protected ?int $id = null;
     protected ?string $text = null;
+    protected ?int $userId = null;   // autor príspevku (cudzí kľúč do tabuľky users)
 
     public function getId(): ?int
     {
@@ -122,6 +132,16 @@ class Post extends Model
     public function setText(string $text): void
     {
         $this->text = $text;
+    }
+
+    public function getUserId(): ?int
+    {
+        return $this->userId;
+    }
+
+    public function setUserId(int $userId): void
+    {
+        $this->userId = $userId;
     }
 }
 ```
@@ -225,27 +245,9 @@ nepoužije. Pozor však, ak sú `protected` alebo `public`, objavia sa v JSON re
 ## Väzby medzi tabuľkami
 
 Väzby medzi tabuľkami sa v relačnej databáze vytvárajú pomocou __cudzích kľúčov__. Pri väzbe 1:N (napr. jeden používateľ napíše veľa príspevkov)
-má tabuľka na strane „N“ stĺpec, ktorý obsahuje primárny kľúč záznamu na strane „1“. V modeli je takýto stĺpec obyčajným atribútom:
-
-```sql
-CREATE TABLE `posts`
-(
-    `id`     INT AUTO_INCREMENT PRIMARY KEY,
-    `text`   TEXT NOT NULL,
-    `userId` INT  NOT NULL,
-    FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
-);
-```
-
-```php
-class Post extends Model
-{
-    protected ?int $id = null;
-    protected ?string $text = null;
-    protected ?int $userId = null;   // cudzí kľúč do tabuľky users
-    // get a set metódy ...
-}
-```
+má tabuľka na strane „N“ stĺpec, ktorý obsahuje primárny kľúč záznamu na strane „1“. Presne tak vyzerá tabuľka `posts` z príkladu vyššie:
+stĺpec `userId` obsahuje `id` autora z tabuľky `users` a riadok ``FOREIGN KEY (`userId`) REFERENCES `users` (`id`)`` z neho robí cudzí kľúč.
+V modeli je takýto stĺpec obyčajným atribútom (`protected ?int $userId`) s metódami `getUserId()` a `setUserId()`.
 
 Ak pomenujete stĺpec s cudzím kľúčom podľa konvencie (názov modelu s malým začiatočným písmenom + `Id`, pri `SnakeConventions` `user_id`),
 framework vie súvisiace záznamy načítať bez ďalšieho nastavovania metódami `getOneRelated()` a `getAllRelated()` (pozri

@@ -185,7 +185,10 @@ Všimnite si niekoľko detailov:
 - Rovnaká odpoveď však nestačí, rovnaký musí byť aj __čas__. Funkcia `password_verify()` je zámerne pomalá (desiatky milisekúnd), aby
   útočník nemohol skúšať milióny hesiel. Keby sa pri neznámom logine nevolala, odpoveď by prišla citeľne skôr (napr. 4 ms namiesto 40 ms)
   a útočník by opakovaným meraním zistil, ktoré loginy existujú. Preto sa heslo pri neznámom logine overí proti náhradnému hashu
-  `DUMMY_HASH`. Ten musí mať rovnaký algoritmus a cenu (_cost_, v hashi `$2y$10$...` je to `10`) ako uložené heslá.
+  `DUMMY_HASH`. Ten musí mať rovnaký algoritmus a cenu (_cost_, v hashi `$2y$10$...` je to `10`) ako uložené heslá. PHP 8.3 (v Docker
+  obraze frameworku) vytvára funkciou `password_hash()` s `PASSWORD_DEFAULT` hashe s cenou 10. Od PHP 8.4 je predvolená cena 12 – ak
+  aplikácia beží na novšom PHP, vygenerujte si `DUMMY_HASH` znova príkazom
+  `php -r "echo password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);"` na tej istej verzii PHP.
 - Atribút `#[\SensitiveParameter]` (PHP 8.2) zabezpečí, že ak počas prihlasovania vznikne chyba (napr. nedostupná databáza), heslo sa
   nezobrazí vo výpise zásobníka volaní na chybovej stránke ani v logu. Namiesto neho tam bude `Object(SensitiveParameterValue)`.
   Uvádzajte ho pri každom parametri s heslom.
@@ -265,7 +268,7 @@ Ak trieda neexistuje alebo neimplementuje rozhranie `IAuthenticator`, framework 
 `InvalidArgumentException` so zrozumiteľnou správou.
 
 > __Pozor!__ Model `User` obsahuje aj hash hesla. Ak ho posielate klientovi vo formáte JSON (napr. `$this->json($user)`), framework atribút
-> `password` do odpovede nezaradí, lebo atribúty s `password`, `token` alebo `secret` v názve skrýva vždy. Iné osobné údaje (napr. e-mail)
+> `password` do odpovede nezaradí, lebo atribúty s citlivým názvom (`password`, `heslo`, `pwd`, `token`, `secret`, `hash` alebo `apiKey`) skrýva vždy. Iné osobné údaje (napr. e-mail)
 > však takto chránené nie sú. Klientovi preto posielajte pole s vybranými údajmi, alebo v modeli uveďte zoznam `$visible`
 > (pozri [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)).
 
@@ -302,7 +305,7 @@ Odhlásenie nie je obyčajný odkaz, ale formulár odosielaný metódou _POST_ s
 Objekt `$user` prepošle volanie ostatných metód identite prihláseného používateľa, takže ak má vaša trieda identity napr. metódu `getRole()`, môžete
 volať priamo `$user->getRole()`. Samotnú identitu získate metódou `$user->getIdentity()`. Prepojenie zabezpečuje magická metóda `__call()` v triede
 `AppUser`. Ak používateľ nie je prihlásený alebo identita danú metódu nemá, `AppUser` vyhodí výnimku `BadMethodCallException`. Bezpečne bez
-prihlásenia môžete volať len metódy `isLoggedIn()`, `getName()` (vráti `null`) a `getIdentity()` (vráti `null`).
+prihlásenia môžete volať len metódy `isLoggedIn()`, `getId()`, `getName()` a `getIdentity()` (posledné tri vrátia `null`).
 
 > __Poznámka:__ Nezabudnite na začiatku každého pohľadu uviesť dokumentačný komentár `/** @var \Framework\Auth\AppUser $user */`, aby vám vývojové prostredie
 > bolo schopné pomáhať s názvami metód a nepodčiarkovalo Vám `$user` ako neznámu premennú.

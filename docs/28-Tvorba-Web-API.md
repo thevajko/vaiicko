@@ -88,7 +88,8 @@ funkcii `json_encode()` pošlete ako parameter inštanciu modelu (alebo pole in�
 aj priamo, napr. `return $this->json($post);`. Do JSON sa vtedy dostanú __všetky__ atribúty označené `protected` alebo `public` (okrem
 interných atribútov frameworku `$_dbId` a `$_resultSet`) s dvomi výnimkami:
 
-- atribúty, ktorých názov obsahuje `password`, `token` alebo `secret` (bez ohľadu na veľkosť písmen), framework vynechá vždy,
+- atribúty, ktorých názov obsahuje `password`, `heslo`, `pwd`, `token`, `secret`, `hash` alebo `apiKey` (bez ohľadu na veľkosť písmen, úplný zoznam je v konštante
+  `Model::SENSITIVE_NAME_PATTERN`), framework vynechá vždy,
 - ďalšie atribúty môžete vynechať ich vymenovaním v statickom atribúte `$hidden`.
 
 ```php
@@ -163,7 +164,7 @@ Napríklad pri `throw new HttpException(422, 'Text must have 1 to 1000 character
 
 > __Poznámka:__ Ak akcia nemá vrátiť žiadne dáta (napr. po úspešnom zmazaní), môže vrátiť `new EmptyResponse()` (trieda
 > `Framework\Http\Responses\EmptyResponse`), ktorá pošle prázdnu odpoveď so stavovým kódom _204 - No Content_. Stavový kód ľubovoľnej odpovede
-> je možné zmeniť metódou `setStatusCode()`, napr. `return $this->json($post)->setStatusCode(201);`.
+> je možné zmeniť metódou `setStatusCode()`, napr. `return $this->json($this->postData($post))->setStatusCode(201);`.
 
 ## Návrh API
 
@@ -426,7 +427,7 @@ Ako takéto API volať z JavaScriptu, je popísané v článku [JavaScript a AJA
 - __Zabudnutá metóda `authorize()`__ vo verejnom API. Bez nej sú všetky akcie len pre prihlásených a neprihlásený klient dostane _401_.
 - __Čítanie JSON dát metódou `post()`.__ Pri tele vo formáte JSON vráti `null`. Použite `$request->json()`.
 - __Únik citlivých údajov.__ Model poslaný priamo metódou `json($model)` obsahuje všetky `protected` atribúty okrem tých, ktorých názov
-  obsahuje `password`, `token` alebo `secret`. E-mail, dátum narodenia či interná poznámka sa do odpovede dostanú. Pole pre klienta
+  obsahuje `password`, `heslo`, `pwd`, `token`, `secret`, `hash` alebo `apiKey`. E-mail, dátum narodenia či interná poznámka sa do odpovede dostanú. Pole pre klienta
   zostavte sami, alebo v modeli uveďte `$visible`.
 - __Stále kód 200.__ Ak API pri chybe vráti kód 200 s textom chyby v tele, klient (napr. kontrola `response.ok` v JavaScripte) chybu
   nespozná. Chyby signalizujte stavovým kódom.

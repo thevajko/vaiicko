@@ -80,4 +80,32 @@ class ModelTest extends TestCase
             unset($_SERVER['REQUEST_METHOD']);
         }
     }
+
+    public function testSetFromRequestRejectsGet(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_GET = ['name' => 'set by a link'];
+        try {
+            (new ModelProduct())->setFromRequest(new Request(), ['name']);
+            $this->fail('No error for GET');
+        } catch (\Framework\Http\HttpException $e) {
+            $this->assertSame(405, $e->getCode());
+        } finally {
+            $_GET = [];
+            unset($_SERVER['REQUEST_METHOD']);
+        }
+    }
+
+    public function testSensitiveNamesInOtherForms(): void
+    {
+        $model = new class extends Model {
+            public ?int $id = 1;
+            public ?string $heslo = 'h';
+            public ?string $pwdHash = 'h';
+            public ?string $apiKey = 'k';
+            public ?string $private_key = 'k';
+            public ?string $title = 't';
+        };
+        $this->assertSame(['id' => 1, 'title' => 't'], $model->jsonSerialize());
+    }
 }

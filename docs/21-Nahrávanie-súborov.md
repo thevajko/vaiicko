@@ -127,8 +127,9 @@ veľkosť v bajtoch (predvolene `null`, teda bez obmedzenia okrem limitov PHP).
         $errors = $this->validate($post);
 
         // kontrola nahraného súboru (obrázok JPG, PNG, GIF alebo WEBP, najviac 2 MB)
+        // instanceof: pri name="image[]" (útočník môže pole poslať aj sám) vráti file() pole objektov, nie jeden súbor
         $file = $request->file('image');
-        $hasFile = $file !== null && $file->getError() !== UPLOAD_ERR_NO_FILE;
+        $hasFile = $file instanceof UploadedFile && $file->getError() !== UPLOAD_ERR_NO_FILE;
         if ($hasFile && ($error = $file->validate(maxSize: 2 * 1024 * 1024)) !== null) {
             $errors[] = 'Obrázok sa nepodarilo nahrať: ' . $error;
         }
@@ -139,7 +140,13 @@ veľkosť v bajtoch (predvolene `null`, teda bez obmedzenia okrem limitov PHP).
 
         // uloženie súboru pod náhodným názvom
         if ($hasFile) {
-            $fileName = $file->storeSafely(Configuration::UPLOAD_DIR, maxSize: 2 * 1024 * 1024);
+            try {
+                $fileName = $file->storeSafely(Configuration::UPLOAD_DIR, maxSize: 2 * 1024 * 1024);
+            } catch (\RuntimeException $e) {
+                // typicky web server nemôže zapisovať do public/uploads (v Dockeri: chmod 777 public/uploads)
+                $errors[] = 'Obrázok sa nepodarilo uložiť: ' . $e->getMessage();
+                return $this->html(['post' => $post, 'errors' => $errors], 'form');
+            }
             // zmazanie pôvodného obrázka pri úprave príspevku
             if ($post->getImage() !== null && is_file(Configuration::UPLOAD_DIR . $post->getImage())) {
                 unlink(Configuration::UPLOAD_DIR . $post->getImage());
@@ -152,12 +159,12 @@ veľkosť v bajtoch (predvolene `null`, teda bez obmedzenia okrem limitov PHP).
     }
 ```
 
-Na začiatok súboru kontroléra nezabudnite pridať `use App\Configuration;`.
+Na začiatok súboru kontroléra nezabudnite pridať `use App\Configuration;` a `use Framework\Http\UploadedFile;`.
 
 Metóda `validate()` sa volá spolu s ostatnou validáciou formulára, aby sa chyba súboru zobrazila používateľovi rovnako ako ostatné chyby.
 Metóda `storeSafely()` kontrolu vykoná ešte raz (pre istotu, ak by ste `validate()` zabudli zavolať). Ak by súbor kontrolou neprešiel, alebo by
-sa ho nepodarilo uložiť (napr. pre chýbajúce právo na zápis), vyhodí výnimku a framework zobrazí chybovú stránku – nikdy sa teda neuloží
-neskontrolovaný súbor.
+sa ho nepodarilo uložiť (napr. pre chýbajúce právo na zápis), vyhodí výnimku `RuntimeException` – nikdy sa teda neuloží neskontrolovaný
+súbor. Príklad ju zachytí a zobrazí ako chybu formulára, inak by používateľ videl chybovú stránku 500.
 
 ### Čo robí `storeSafely()` vo vnútri
 

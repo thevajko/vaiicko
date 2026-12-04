@@ -108,8 +108,9 @@ príspevok. Prihlasovanie funguje v šablóne aplikácie hneď (používateľ _a
 [Autentifikácia](25-Autentifikácia.md).
 
 > __Poznámka:__ Nasledujúci kontrolér je zjednodušená verzia kontroléra `PostController` zo vzorového príkladu
-> [crud-example](https://github.com/thevajko/crud-example) (bez obrázkov, stránkovania a roly administrátora). Porovnajte ich – úplná verzia
-> ukazuje, čo všetko reálna aplikácia ešte potrebuje.
+> [crud-example](https://github.com/thevajko/crud-example) (bez obrázkov, stránkovania a roly administrátora; chyby sa tu zobrazujú
+> spoločne nad formulárom, v príklade pri jednotlivých poliach). Porovnajte ich – úplná verzia ukazuje, čo všetko reálna aplikácia ešte
+> potrebuje.
 
 ```php
 <?php
@@ -238,8 +239,9 @@ __405 Method Not Allowed__ (s hlavičkou `Allow`, ktorá uvádza povolené metó
 #[AllowedMethods('GET', 'POST')]     // GET aj POST (GET automaticky povoľuje aj HEAD)
 ```
 
-Prečo je to dôležité? Akciu, ktorá prijíma _GET_, spustí aj obyčajný odkaz `<a href="?c=post&a=delete&id=5">` alebo obrázok
-`<img src="...">` na cudzej stránke, ktorú navštívi prihlásený používateľ. CSRF token sa pri _GET_ nekontroluje (pozri nižšie), takže
+Prečo je to dôležité? Akciu, ktorá prijíma _GET_, spustí aj obyčajný odkaz `<a href="http://localhost/?c=post&a=delete&id=5">` na cudzej
+stránke, na ktorý prihlásený používateľ klikne, alebo presmerovanie, ktoré cudzia stránka vykoná sama. Prehliadač pri takom prechode
+pošle aj cookie session, takže akcia sa vykoná v mene prihláseného používateľa. CSRF token sa pri _GET_ nekontroluje (pozri nižšie), takže
 jedinou ochranou je, že akcia _GET_ vôbec neprijme. Akcia bez atribútu prijme ľubovoľnú metódu, preto ho uvádzajte pri každej akcii, ktorá
 mení dáta (uloženie, zmazanie, odhlásenie a pod.).
 
@@ -414,7 +416,7 @@ Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámeni
 ## Časté chyby
 
 - __Chýbajúci atribút `name`.__ Prvok formulára bez atribútu `name` prehliadač neodošle. Atribút `id` slúži len na prepojenie s `<label>` a na
-  prácu s JavaScriptom, na server sa neposiela. Ak `$request->post('text')` vracia `null`, skontrolujte najskôr práve toto.
+  prácu s JavaScriptom, na server sa neposiela. Ak `$request->postString('text')` vracia prázdny reťazec (a `post('text')` hodnotu `null`), skontrolujte najskôr práve toto.
 - __Kontrola len v HTML.__ Atribúty `required` či `maxlength` sa dajú obísť. Bez kontroly v kontroléri sa do databázy dostanú aj neplatné údaje.
 - __Výpis hodnôt bez funkcie `e()`.__ Text s úvodzovkami alebo znakom `<` pokazí formulár a umožní útok XSS (pozri [Bezpečnosť](27-Bezpečnosť.md)).
 - __Zobrazenie stránky priamo po uložení.__ Bez presmerovania sa po stlačení F5 záznam uloží znova. Po úspešnom uložení vždy presmerujte.
@@ -437,7 +439,8 @@ Podrobnosti sú v článku [Session a cookies](22-Session-a-cookies.md#oznámeni
 
 ## Zhrnutie
 
-- Prehliadač odošle len prvky formulára s atribútom `name`. V akcii ich prečítate metódami `$request->post()`, `get()` alebo `value()`.
+- Prehliadač odošle len prvky formulára s atribútom `name`. V akcii ich prečítate metódami `$request->postString()` a `postInt()`, ktoré
+  overia typ (surové hodnoty vrátia `post()`, `get()` a `value()`).
 - Formuláre, ktoré menia dáta, odosielajte metódou POST a akciu označte atribútom `#[AllowedMethods('POST')]` (inak chyba 405).
 - Každý formulár odosielaný metódou POST musí obsahovať CSRF token `<?= $csrf->field() ?>`, inak framework vráti chybu 403.
 - Údaje vždy kontrolujte na serveri. Ak nie sú v poriadku, zobrazte formulár znova s chybami a so zadanými hodnotami.

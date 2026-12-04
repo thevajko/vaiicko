@@ -25,8 +25,8 @@ _token=3f9a1c...&text=Ahoj+svet
 | Časť žiadosti | Príklad | Metóda triedy `Request` |
 |---|---|---|
 | HTTP metóda | `POST` | `isPost()`, `isGet()`, `server('REQUEST_METHOD')` |
-| Parametre v URL adrese | `c=post`, `a=save`, `id=5` | `get('id')`, `value('id')` |
-| Telo žiadosti (formulár) | `text=Ahoj svet` | `post('text')`, `value('text')` (pole `_token` s CSRF tokenom kontroluje framework sám) |
+| Parametre v URL adrese | `c=post`, `a=save`, `id=5` | `getInt('id')`, `getString('q')`; surová hodnota `get('id')`, `value('id')` |
+| Telo žiadosti (formulár) | `text=Ahoj svet` | `postString('text')`, `postInt('id')`; surová hodnota `post('text')`, `value('text')` (pole `_token` s CSRF tokenom kontroluje framework sám) |
 | Telo žiadosti (JSON) | `{"text": "Ahoj svet"}` | `json()` |
 | Hlavičky | `Accept: text/html` | `server('HTTP_ACCEPT')`, `wantsJson()`, `isJson()` |
 | Cookies | `PHPSESSID=...` | `cookie('PHPSESSID')` |
@@ -36,7 +36,7 @@ pošle HTML, `JsonResponse` dáta vo formáte JSON s hlavičkou `Content-Type: a
 a `EmptyResponse` len stavový kód.
 
 > __Prečo nepoužívať priamo `$_GET` a `$_POST`?__ Trieda `Request` údaje z týchto polí len prevezme, no prístup cez jej metódy má výhody: pri
-> neexistujúcom kľúči dostanete `null` namiesto varovania PHP, kód je čitateľnejší (`$request->post('text')`) a akcia dostane všetky vstupy
+> neexistujúcom kľúči dostanete `null` namiesto varovania PHP, kód je čitateľnejší (`$request->postString('text')`), typ hodnoty sa overí a akcia dostane všetky vstupy
 > pekne na jednom mieste ako parameter. Podobne odpovede: namiesto volaní `echo`, `header()` a `http_response_code()` roztrúsených v kóde
 > akcia vráti jeden objekt, ktorý framework odošle až na konci.
 

@@ -110,7 +110,7 @@ Všimnite si niekoľko vecí:
 `?c=post&search=php&sort=date`. Odkaz na ďalšiu stránku by mal zachovať vyhľadávanie aj triedenie a zmeniť len číslo strany:
 
 ```php
-<a href="<?= $link->url('post.index', ['page' => 2], false, true) ?>">Ďalšia strana</a>
+<a href="<?= $link->url('post.index', ['page' => 2], appendParameters: true) ?>">Ďalšia strana</a>
 <!-- výsledok: ?c=post&page=2&search=php&sort=date -->
 ```
 

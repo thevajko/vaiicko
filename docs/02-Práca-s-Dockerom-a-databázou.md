@@ -54,8 +54,9 @@ in the project root and set the value there._ Premenné, ktoré nastaví samotn�
 Hodnotu ľubovoľnej premennej si v aplikácii prečítate metódou `Env::get('KLUC', 'predvolená hodnota')`, povinnú premennú metódou
 `Env::require('KLUC')` a logickú hodnotu (`true`/`false`) metódou `Env::getBool('KLUC')`.
 
-Premenná `APP_DEBUG` zapína vývojový režim: pri chybe sa zobrazia jej detaily (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)). Na verejnom
-serveri musí mať hodnotu `false`.
+Premenná `APP_DEBUG` zapína vývojový režim: pri chybe sa zobrazia jej detaily (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)). Šablóna
+`.env.example` má hodnotu `false`, pri vývoji si ju vo svojom `.env` zmeňte na `true` (pozri [Inštalácia](01-Inštalácia.md#prvé-spustenie)).
+Na verejnom serveri musí mať hodnotu `false`.
 
 Prečo heslá nepatria do kódu? Kód aj s celou históriou je uložený v gite a často aj vo verejnom repozitári. Heslo, ktoré sa raz dostalo do gitu,
 treba považovať za prezradené. Pravidlo preto znie: __heslá nikdy nepíšte do kódu ani necommitujte do gitu__ a na verejnom serveri vždy použite

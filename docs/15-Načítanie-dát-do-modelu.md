@@ -188,8 +188,9 @@ V pohľade potom vytvoríte odkazy na jednotlivé strany:
 <?php endfor ?>
 ```
 
-Všimnite si, že číslo strany od používateľa sa pretypuje na `int` a obmedzí na platný rozsah. Používateľ totiž môže do URL adresy napísať
-čokoľvek, napr. `page=-5` alebo `page=abc`.
+Všimnite si, ako sa s číslom strany od používateľa zaobchádza. Používateľ totiž môže do URL adresy napísať čokoľvek. Metóda `getInt()`
+prijme len celé číslo (pri `page=abc` vráti chybu 400) a ak parameter chýba, vráti `1`. Číslo mimo rozsahu (napr. `page=-5` alebo `page=99`)
+potom `min()` a `max()` posunú na prvú, resp. poslednú stranu.
 
 ## Načítanie jedného záznamu
 

@@ -58,7 +58,7 @@ tzv. __premenné prostredia__ (angl. _environment variables_) v tvare `NÁZOV=ho
 cp .env.example .env
 ```
 
-Obsah súboru `.env` vyzerá takto:
+Obsah súboru `.env` vyzerá takto (riadok `APP_DEBUG` ste pri inštalácii zmenili na `true`, šablóna má `false`):
 
 ```dotenv
 APP_DEBUG=true

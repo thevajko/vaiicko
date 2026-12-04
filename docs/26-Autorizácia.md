@@ -246,7 +246,9 @@ Ak sa rovnaká podmienka opakuje v kontroléri aj vo viacerých pohľadoch, opla
 - __Chýbajúci prípad `default`.__ Nová akcia pridaná neskôr je automaticky prístupná všetkým.
 - __Rola alebo autor z formulára.__ Hodnoty, podľa ktorých sa rozhoduje o prístupe, musia pochádzať zo session (prihlásený používateľ) alebo
   z databázy, nikdy zo žiadosti.
-- __Volanie `getId()` alebo `getRole()` pred overením prihlásenia__ spôsobí výnimku namiesto presmerovania na prihlásenie.
+- __Volanie `getRole()` (alebo inej metódy identity) pred overením prihlásenia__ spôsobí výnimku namiesto presmerovania na prihlásenie.
+  Metódy `getId()` a `getName()` vrátia bez prihlásenia `null`, takže porovnanie `$post->getUserId() === $this->user->getId()` je pre
+  neprihláseného jednoducho `false`.
 
 ## Zhrnutie
 

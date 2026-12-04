@@ -98,105 +98,6 @@ vtedy, ak ste si naozaj istí, že hodnota neobsahuje dáta od používateľa. S
 > v odkaze `href` s adresou od používateľa (`javascript:...`, pozri vyššie). Nekontroluje ani výpis cez `printf()` či HTML zostavené
 > v kontroléri. Ak skript nič nenahlási, ešte stále platia pravidlá z tejto kapitoly.
 
-## Content Security Policy
-
-Ako ďalšiu, voliteľnú vrstvu ochrany proti XSS môže framework s HTML stránkami posielať HTTP hlavičku _Content-Security-Policy_ (CSP). Ňou
-prehliadaču oznamuje, odkiaľ smie stránka načítať skripty, štýly, obrázky a ďalšie zdroje. Aj keby sa útočníkovi podarilo vložiť do stránky vlastný
-skript, prehliadač ho nespustí.
-
-Šablóna aplikácie CSP __zapína v režime „len hlásenie“__ (pozri nižšie): parameter `contentSecurityPolicy` v metóde `framework()` súboru
-`App/Configuration.php` obsahuje vzorové pravidlá, ktoré povoľujú len vlastné skripty a štýly, súbory z CDN, z ktorého sa načítava Bootstrap,
-a mapu z OpenStreetMap na stránke Kontakt:
-
-```php
-contentSecurityPolicy: "default-src 'self'; "
-    . "script-src 'self' https://cdn.jsdelivr.net; "
-    . "style-src 'self' https://cdn.jsdelivr.net; "
-    . "font-src 'self' https://cdn.jsdelivr.net; "
-    . "img-src 'self' data: https:; "
-    . "frame-src https://www.openstreetmap.org; "
-    . "object-src 'none'; base-uri 'self'; form-action 'self'",
-```
-
-Ak vo svojej aplikácii použijete ďalší server (iné CDN, fonty, vložené video), doplňte ho do príslušného pravidla. Hodnota `null` ochranu
-úplne vypne.
-
-Hlavička sa posiela len s odpoveďami, ktoré zobrazujú pohľad (metóda `html()`). Odpovede vo formáte JSON a presmerovania ju neobsahujú.
-
-### Režim „len hlásenie“ a vynútenie pravidiel
-
-Zapnutá CSP môže fungovať v dvoch režimoch, ktoré určuje parameter `contentSecurityPolicyReportOnly`:
-
-| Hodnota | Hlavička | Správanie prehliadača |
-|---|---|---|
-| `true` (predvolené) | `Content-Security-Policy-Report-Only` | Nič neblokuje, porušenie pravidiel len vypíše do konzoly vo vývojárskych nástrojoch (F12) s označením `[Report Only]`. |
-| `false` | `Content-Security-Policy` | Zdroje, ktoré porušujú pravidlá, zablokuje. Stránka je skutočne chránená. |
-
-Odporúčame postupovať takto: aplikáciu od začiatku píšte tak, aby pravidlá neporušovala (JavaScript a štýly len v samostatných súboroch).
-Počas vývoja majte otvorenú konzolu prehliadača (F12) a opravte všetko, čo nahlási ako `[Report Only] Refused to ...`. Pred odovzdaním
-prejdite všetky stránky aplikácie, a keď už žiadne hlásenia nie sú, nastavte `contentSecurityPolicyReportOnly` na `false`:
-
-```php
-contentSecurityPolicyReportOnly: false, // pravidlá sa vynucujú
-```
-
-### Čo vzorové pravidlá zakazujú
-
-Vzorové pravidlá majú na vývoj aplikácie tieto dôsledky (v režime „len hlásenie“ sa uvedené situácie len hlásia v konzole, po vynútení
-pravidiel prestanú fungovať):
-
-| Čo je zakázané | Riešenie |
-|---|---|
-| JavaScript priamo v HTML: `<script>...</script>`, atribúty `onclick="..."`, `onsubmit="..."` a pod., odkazy `href="javascript:..."` | JavaScript píšte do súborov v `public/js` a udalosti obsluhujte cez `addEventListener()`. |
-| Štýly priamo v HTML: atribút `style="..."` a značka `<style>` | Štýly píšte do súborov v `public/css`, prípadne použite triedy Bootstrapu. |
-| Skripty a štýly z iných serverov ako `cdn.jsdelivr.net` | Server doplňte do `script-src`, resp. `style-src`. |
-| Obrázky z iných serverov cez nezabezpečený protokol `http://` | Použite adresu `https://` (tie sú povolené), alebo obrázok uložte do `public/images`. |
-| Fonty z iných serverov (napr. Google Fonts, ikony Bootstrap Icons z CDN) | Doplňte direktívu `font-src`, napr. `font-src 'self' https://cdn.jsdelivr.net`. |
-| Vložené stránky z iných serverov (`<iframe>`, napr. YouTube, mapy) | Doplňte direktívu `frame-src`, napr. `frame-src https://www.youtube.com`. |
-| Volania `fetch()` na iné servery | Doplňte direktívu `connect-src`, napr. `connect-src 'self' https://api.example.com`. |
-
-Napríklad pre použitie Google Fonts upravte pravidlá takto:
-
-```php
-contentSecurityPolicy: "default-src 'self'; "
-    . "script-src 'self' https://cdn.jsdelivr.net; "
-    . "style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
-    . "font-src 'self' https://fonts.gstatic.com; "
-    . "img-src 'self' data: https:; "
-    . "object-src 'none'; "
-    . "base-uri 'self'",
-```
-
-> __Tip:__ Porušenie pravidiel nájdete v konzole vo vývojárskych nástrojoch prehliadača (F12) v hlásení „Refused to ... because it violates the
-> following Content Security Policy directive: ...“ (v režime „len hlásenie“ s predponou `[Report Only]`). Hlásenie obsahuje aj názov direktívy,
-> ktorú treba upraviť.
-
-> __Poznámka:__ Povolenie hodnoty `'unsafe-inline'` v direktíve `script-src` (aby fungoval JavaScript priamo v HTML) má rovnaký účinok, ako keby ste
-> ochranu proti XSS vôbec nezapli.
-
-## Ďalšie bezpečnostné hlavičky
-
-Framework pri každej odpovedi posiela aj ďalšie hlavičky, ktoré zapínajú ochrany zabudované v prehliadači. Nemusíte ich nastavovať:
-
-| Hlavička | Čo zabezpečí |
-|---|---|
-| `X-Content-Type-Options: nosniff` | Prehliadač nehádá typ súboru podľa jeho obsahu. Napríklad nahraný textový súbor so skriptom nespustí ako JavaScript. |
-| `X-Frame-Options: SAMEORIGIN` | Cudzí web nemôže zobraziť vaše stránky v rámci (`<iframe>`). Bráni útoku _clickjacking_, pri ktorom útočník prekryje vašu stránku neviditeľnou vrstvou a používateľ nevedomky klikne na tlačidlo vo vašej aplikácii. |
-| `Referrer-Policy: strict-origin-when-cross-origin` | Pri prechode odkazom na cudzí web sa mu pošle len doména vašej stránky, nie celá adresa s parametrami (tie môžu obsahovať napr. identifikátory alebo hľadané výrazy). |
-
-Ak aplikácia beží cez HTTPS, framework navyše nastaví cookie session príznak `Secure`, takže ju prehliadač nikdy nepošle nešifrovaným
-spojením.
-
-## Údaje o adrese od klienta (`Host`, `PHP_SELF`)
-
-Niektoré hodnoty v poli `$_SERVER` vyzerajú ako údaje servera, no v skutočnosti ich posiela prehliadač a útočník ich môže zmeniť:
-
-- __`$_SERVER['PHP_SELF']`__ obsahuje aj časť adresy za názvom skriptu. Adresa `http://localhost/index.php/"><img src=x onerror=alert(1)>/x`
-  vráti stránku aplikácie a `PHP_SELF` obsahuje útočníkov kód. Známa chyba `<form action="<?= $_SERVER['PHP_SELF'] ?>">` je preto XSS.
-  Na adresu skriptu používajte `$_SERVER['SCRIPT_NAME']`, vo Vaííčku však adresy vytvárajte len cez `$link->url()` a `$link->asset()`.
-- __Hlavička `Host`__ určuje názov servera v absolútnych adresách. Odkazy, ktoré opúšťajú aplikáciu (e-maily), preto vytvárajte s nastavenou
-  premennou `APP_URL` v `.env` (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
-
 ## SQL Injection
 
 Ak hodnotu od používateľa vložíte priamo do textu SQL príkazu, útočník môže zmeniť význam príkazu a napr. získať alebo zmazať dáta.
@@ -236,81 +137,18 @@ $orderBy = $allowed[$request->getString('sort')] ?? $allowed['newest'];
 $posts = Post::getAll(orderBy: $orderBy);
 ```
 
-## Heslá
-
-* Heslá nikdy neukladajte v čitateľnej podobe. Ukladajte len ich _hash_ vytvorený funkciou `password_hash()` a overujte ich funkciou `password_verify()`.
-* Nepoužívajte funkcie `md5()` ani `sha1()`, na hashovanie hesiel nie sú vhodné.
-* Pri neúspešnom prihlásení neprezrádzajte, či bol zlý login alebo heslo.
-* Parametre s heslom označte atribútom `#[\SensitiveParameter]`, aby sa heslo pri chybe nezobrazilo vo výpise zásobníka volaní
-  (pozri [Autentifikácia](25-Autentifikácia.md#overovanie-používateľov-z-databázy)).
-* Obmedzte počet pokusov o prihlásenie, inak útočník môže heslá skúšať automaticky. Framework po 5 neúspešných pokusoch prihlásenie na 5 minút
-  zablokuje (pozri [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla)).
-* Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorového používateľa _admin_/_admin_
-  (skript `docker/sql/02-data.sql`). Pred nasadením ho odstráňte alebo mu nastavte silné heslo. Po prihlásení s heslom rovnakým ako login
-  aplikácia zobrazí varovanie.
-* Heslá k databáze a iné tajné údaje (API kľúče) nepíšte do kódu a necommitujte ich do gitu. Patria do súboru `.env` v koreni projektu, ktorý
-  je v `.gitignore` (v gite je len šablóna `.env.example`). Na serveri vždy použite iné heslá, ako sú v `.env.example`. Podrobnosti sú v článku
-  [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
-
-Hash je jednosmerný – z uloženého hashu sa pôvodné heslo nedá vypočítať. Funkcia `password_hash()` navyše ku každému heslu pridá náhodnú soľ
-a používa zámerne pomalý algoritmus, takže ani pri úniku databázy útočník nemôže rýchlo vyskúšať milióny hesiel. Funkcie `md5()` a `sha1()`
-sú naopak navrhnuté tak, aby boli čo najrýchlejšie, a pre bežné heslá existujú hotové tabuľky ich hashov. Princíp je podrobnejšie vysvetlený
-a príklad je v článku [Autentifikácia](25-Autentifikácia.md).
-
-## Autorizácia a identifikátory v URL adrese
-
-Ak akcia pracuje so záznamom podľa parametra `id`, používateľ môže v URL adrese zmeniť `id` a pokúsiť sa upraviť alebo zmazať cudzí záznam.
-
-__Ochrana:__ V metóde `authorize()` overte, či má používateľ k danému záznamu prístup (pozri [Autorizácia](26-Autorizácia.md)). Skrytie tlačidiel v pohľade
-nestačí.
-
-Framework vám pomáha zásadou _secure by default_: predvolená metóda `authorize()` v `BaseController` povoľuje akcie len prihláseným
-používateľom. Ak na autorizáciu v kontroléri zabudnete, nebude prístupný anonymným návštevníkom. Verejné kontroléry a akcie treba povoliť
-explicitne. Kontrolu vlastníka záznamu či roly však za vás framework neurobí.
-
-## Hromadné priradenie atribútov
-
-Metóda `setFromRequest()` nastaví atribúty modelu podľa parametrov žiadosti. Útočník môže do žiadosti pridať aj parametre, ktoré vo formulári nie sú,
-napr. `role=admin` alebo `userId=...`, a zmeniť tak atribúty, ktoré meniť nemá (útok _mass assignment_).
-
-__Ochrana:__ Framework preto vyžaduje zoznam povolených atribútov (parameter `modelRequireFillable` v `Configuration::framework()` je
-štandardne `true`). Zoznam uvediete
-v modeli v statickom atribúte `$fillable`, alebo ho pošlete ako druhý parameter metódy `setFromRequest()`. Primárny kľúč metóda nenastaví nikdy.
-Podrobnosti sú v článku [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md). Citlivé atribúty (autor, rola, cena a pod.) do zoznamu nikdy
-nezaraďujte a nastavujte ich v kontroléri sami.
-
 ## Zmena dát metódou GET a CSRF
 
 Akcie, ktoré menia dáta (uloženie, zmazanie a pod.), vykonávajte len metódou _POST_. Označte ich atribútom `#[AllowedMethods('POST')]`, pri inej
 metóde framework vráti chybu _405_ (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie)). Odkaz
-(metóda _GET_) môže otvoriť aj iná stránka, napr. pomocou obrázka `<img src="http://localhost/?c=post&a=delete&id=5">`.
+(metóda _GET_) môže otvoriť aj iná stránka – stačí, aby na ňom používateľ klikol (`<a href="http://localhost/?c=post&a=delete&id=5">`),
+alebo aby ho cudzia stránka sama presmerovala. Prehliadač pri takom prechode pošle cookie session, napriek nastaveniu `SameSite=Lax`.
 
-### Prehľad akcií aplikácie
-
-Každá verejná metóda kontroléra s návratovým typom `Response` je akcia, ktorú ktokoľvek zavolá cez URL adresu. Skript `tools/routes.php`
-vypíše všetky akcie aplikácie na jednom mieste, s URL adresou a povolenými HTTP metódami:
-
-```bash
-docker compose exec web php tools/routes.php
-```
-
-```text
-URL                Action                     HTTP methods
-?c=auth&a=logout   AuthController::logout()   POST
-?c=post            PostController::index()    any
-?c=post&a=delete   PostController::delete()   any           !
-...
-```
-
-Hodnota _any_ znamená, že akcia nemá atribút `#[AllowedMethods(...)]` a prijme akúkoľvek metódu. Znak `!` upozorňuje na akciu, ktorá prijme
-_GET_, hoci jej názov naznačuje zmenu dát (`save`, `delete`, `logout` a pod.) – doplňte jej `#[AllowedMethods('POST')]`. Upozornenie je len
-odhad podľa názvu. Prezrite si celý zoznam: nie je v ňom metóda, ktorá mala byť pomocná (`private`)? Skript nevie, či akcia vyžaduje
-prihlásenie, to rozhoduje až metóda `authorize()` pri behu aplikácie.
-
-### CSRF
-
-Iná stránka však môže prehliadač prinútiť odoslať aj formulár metódou _POST_. Prehliadač k žiadosti pripojí cookie so _session_ a aplikácia ju vykoná
-v mene prihláseného používateľa. Tento útok sa nazýva __CSRF__ (_Cross-Site Request Forgery_).
+Iná stránka však môže prehliadač prinútiť odoslať aj formulár metódou _POST_. Ak by prehliadač k žiadosti pripojil cookie so _session_,
+aplikácia by ju vykonala v mene prihláseného používateľa. Tento útok sa nazýva __CSRF__ (_Cross-Site Request Forgery_). Moderné prehliadače
+cookie s nastavením `SameSite=Lax` (framework ho cookie session nastavuje) k žiadosti _POST_ z cudzej stránky nepripoja, na to sa však nedá
+spoliehať: staršie prehliadače `SameSite` nepoznajú a útok môže prísť aj zo stránky na rovnakej doméne (napr. iná študentská aplikácia na tom
+istom serveri). Hlavnou ochranou je preto CSRF token.
 
 Priebeh útoku si predstavte takto: používateľ je prihlásený vo vašej aplikácii a v inej záložke otvorí stránku útočníka. Tá obsahuje skrytý
 formulár, ktorý JavaScript ihneď odošle na vašu aplikáciu:
@@ -402,13 +240,71 @@ public function requiresCsrfToken(string $action): bool
 > __Pozor!__ Ochranu je možné vypnúť pre celú aplikáciu nastavením `csrfProtection: false`. Nerobte to len preto, aby „fungoval“ formulár
 > bez tokenu – správnym riešením je doplniť do formulára `<?= $csrf->field() ?>`.
 
-## Presmerovanie na adresu od používateľa (open redirect)
+## Autorizácia a identifikátory v URL adrese
 
-Ak aplikácia presmeruje na adresu z URL parametra alebo z formulára (`?back=...`), útočník môže rozposlať odkaz, ktorý vedie na vašu aplikáciu,
-ale používateľa presmeruje na jeho stránku, napr. na kópiu prihlasovacieho formulára. Na adresy od používateľa preto používajte metódu
-`redirectLocal()`, ktorá presmeruje len v rámci aplikácie, a na návrat na predchádzajúcu stránku metódu `redirectBack()` (pozri
-[Presmerovanie akcie](10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa)). Rovnako sa správa aj návrat na pôvodnú
-stránku po prihlásení (`redirectToIntended()`).
+Ak akcia pracuje so záznamom podľa parametra `id`, používateľ môže v URL adrese zmeniť `id` a pokúsiť sa upraviť alebo zmazať cudzí záznam.
+
+__Ochrana:__ V každej akcii, ktorá pracuje s existujúcim záznamom, overte, či k nemu má používateľ prístup – v akcii pomocnou metódou
+`requireOwner()` (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#kontrolér)), alebo v metóde `authorize()` (pozri [Autorizácia](26-Autorizácia.md)). Skrytie tlačidiel v pohľade
+nestačí.
+
+Framework vám pomáha zásadou _secure by default_: predvolená metóda `authorize()` v `BaseController` povoľuje akcie len prihláseným
+používateľom. Ak na autorizáciu v kontroléri zabudnete, nebude prístupný anonymným návštevníkom. Verejné kontroléry a akcie treba povoliť
+explicitne. Kontrolu vlastníka záznamu či roly však za vás framework neurobí.
+
+## Prehľad akcií aplikácie
+
+Každá verejná metóda kontroléra s návratovým typom `Response` je akcia, ktorú ktokoľvek zavolá cez URL adresu. Skript `tools/routes.php`
+vypíše všetky akcie aplikácie na jednom mieste, s URL adresou a povolenými HTTP metódami:
+
+```bash
+docker compose exec web php tools/routes.php
+```
+
+```text
+URL                Action                     HTTP methods
+?c=auth&a=logout   AuthController::logout()   POST
+?c=post            PostController::index()    any
+?c=post&a=delete   PostController::delete()   any           !
+...
+```
+
+Hodnota _any_ znamená, že akcia nemá atribút `#[AllowedMethods(...)]` a prijme akúkoľvek metódu. Znak `!` upozorňuje na akciu, ktorá prijme
+_GET_, hoci jej názov naznačuje zmenu dát (`save`, `delete`, `logout` a pod.) – doplňte jej `#[AllowedMethods('POST')]`. Upozornenie je len
+odhad podľa názvu. Prezrite si celý zoznam: nie je v ňom metóda, ktorá mala byť pomocná (`private`)? Skript nevie, či akcia vyžaduje
+prihlásenie, to rozhoduje až metóda `authorize()` pri behu aplikácie.
+
+## Hromadné priradenie atribútov
+
+Metóda `setFromRequest()` nastaví atribúty modelu podľa parametrov žiadosti. Útočník môže do žiadosti pridať aj parametre, ktoré vo formulári nie sú,
+napr. `role=admin` alebo `userId=...`, a zmeniť tak atribúty, ktoré meniť nemá (útok _mass assignment_).
+
+__Ochrana:__ Framework preto vyžaduje zoznam povolených atribútov (parameter `modelRequireFillable` v `Configuration::framework()` je
+štandardne `true`). Zoznam uvediete
+v modeli v statickom atribúte `$fillable`, alebo ho pošlete ako druhý parameter metódy `setFromRequest()`. Primárny kľúč metóda nenastaví nikdy.
+Podrobnosti sú v článku [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md). Citlivé atribúty (autor, rola, cena a pod.) do zoznamu nikdy
+nezaraďujte a nastavujte ich v kontroléri sami.
+
+## Heslá
+
+* Heslá nikdy neukladajte v čitateľnej podobe. Ukladajte len ich _hash_ vytvorený funkciou `password_hash()` a overujte ich funkciou `password_verify()`.
+* Nepoužívajte funkcie `md5()` ani `sha1()`, na hashovanie hesiel nie sú vhodné.
+* Pri neúspešnom prihlásení neprezrádzajte, či bol zlý login alebo heslo.
+* Parametre s heslom označte atribútom `#[\SensitiveParameter]`, aby sa heslo pri chybe nezobrazilo vo výpise zásobníka volaní
+  (pozri [Autentifikácia](25-Autentifikácia.md#overovanie-používateľov-z-databázy)).
+* Obmedzte počet pokusov o prihlásenie, inak útočník môže heslá skúšať automaticky. Framework po 5 neúspešných pokusoch prihlásenie na 5 minút
+  zablokuje (pozri [Autentifikácia](25-Autentifikácia.md#ochrana-proti-hádaniu-hesla)).
+* Na verejnom serveri nesmú zostať účty so známym heslom. Šablóna aplikácie vytvára vzorového používateľa _admin_/_admin_
+  (skript `docker/sql/02-data.sql`). Pred nasadením ho odstráňte alebo mu nastavte silné heslo. Po prihlásení s heslom rovnakým ako login
+  aplikácia zobrazí varovanie.
+* Heslá k databáze a iné tajné údaje (API kľúče) nepíšte do kódu a necommitujte ich do gitu. Patria do súboru `.env` v koreni projektu, ktorý
+  je v `.gitignore` (v gite je len šablóna `.env.example`). Na serveri vždy použite iné heslá, ako sú v `.env.example`. Podrobnosti sú v článku
+  [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+
+Hash je jednosmerný – z uloženého hashu sa pôvodné heslo nedá vypočítať. Funkcia `password_hash()` navyše ku každému heslu pridá náhodnú soľ
+a používa zámerne pomalý algoritmus, takže ani pri úniku databázy útočník nemôže rýchlo vyskúšať milióny hesiel. Funkcie `md5()` a `sha1()`
+sú naopak navrhnuté tak, aby boli čo najrýchlejšie, a pre bežné heslá existujú hotové tabuľky ich hashov. Princíp je podrobnejšie vysvetlený
+a príklad je v článku [Autentifikácia](25-Autentifikácia.md).
 
 ## Session
 
@@ -427,6 +323,14 @@ Session prihláseného používateľa by tiež nemala platiť donekonečna. Ak s
 pokračovať v jeho mene. Framework preto session po hodine nečinnosti (parameter `sessionIdleTimeout` v `Configuration::framework()`, v sekundách)
 zahodí, vygeneruje nový identifikátor a používateľovi pri ďalšej návšteve oznámi, že bol odhlásený. Pri aplikáciách s citlivými údajmi
 nastavte kratší čas, napr. `sessionIdleTimeout: 900` (15 minút). Hodnota `0` limit vypne.
+
+## Presmerovanie na adresu od používateľa (open redirect)
+
+Ak aplikácia presmeruje na adresu z URL parametra alebo z formulára (`?back=...`), útočník môže rozposlať odkaz, ktorý vedie na vašu aplikáciu,
+ale používateľa presmeruje na jeho stránku, napr. na kópiu prihlasovacieho formulára. Na adresy od používateľa preto používajte metódu
+`redirectLocal()`, ktorá presmeruje len v rámci aplikácie, a na návrat na predchádzajúcu stránku metódu `redirectBack()` (pozri
+[Presmerovanie akcie](10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa)). Rovnako sa správa aj návrat na pôvodnú
+stránku po prihlásení (`redirectToIntended()`).
 
 ## Nahrávanie súborov
 
@@ -454,6 +358,113 @@ Kód aplikácie pri nasadení meniť nemusíte, mení sa len súbor `.env` na se
 detaily sa nezobrazujú. Pravidlo platí od načítania konfigurácie až po vykreslenie odpovede: aj chyba pri štarte (napr. chybná konfigurácia)
 zobrazí na serveri len všeobecnú správu. Detaily chýb 500 sa vždy zapíšu do logu web servera, kde ich nájdete vy, ale nie návštevník stránky.
 Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `false`.
+
+## Ďalšie vrstvy ochrany
+
+Predchádzajúce časti opisujú pravidlá, ktoré musí dodržiavať každá aplikácia. Nasledujúce ochrany sú ďalšie vrstvy: zmiernia následky, ak by
+niektoré z pravidiel zlyhalo (napr. zabudnuté `e()`), alebo sa týkajú nasadenia aplikácie na server. Framework ich má pripravené, väčšinou
+v nich netreba nič meniť.
+
+### Content Security Policy
+
+Ako ďalšiu, voliteľnú vrstvu ochrany proti XSS môže framework s HTML stránkami posielať HTTP hlavičku _Content-Security-Policy_ (CSP). Ňou
+prehliadaču oznamuje, odkiaľ smie stránka načítať skripty, štýly, obrázky a ďalšie zdroje. Aj keby sa útočníkovi podarilo vložiť do stránky vlastný
+skript, prehliadač ho nespustí.
+
+Šablóna aplikácie CSP __zapína v režime „len hlásenie“__ (pozri nižšie): parameter `contentSecurityPolicy` v metóde `framework()` súboru
+`App/Configuration.php` obsahuje vzorové pravidlá, ktoré povoľujú len vlastné skripty a štýly, Bootstrap z CDN a mapu z OpenStreetMap
+na stránke Kontakt:
+
+```php
+contentSecurityPolicy: "default-src 'self'; "
+    . "script-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/; "
+    . "style-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/; "
+    . "font-src 'self'; "
+    . "img-src 'self' data: https:; "
+    . "frame-src https://www.openstreetmap.org; "
+    . "object-src 'none'; base-uri 'self'; form-action 'self'",
+```
+
+Pri CDN je povolená len cesta k Bootstrapu (`.../npm/bootstrap@5.3.2/`), nie celý server `cdn.jsdelivr.net`. To CDN totiž poskytuje
+súbory z akéhokoľvek balíka npm aj repozitára na GitHube – aj z útočníkovho. Ak by bol povolený celý server, útočník by do stránky vložil
+`<script src="https://cdn.jsdelivr.net/gh/utocnik/...">` a CSP by ho nezastavila.
+
+Ak vo svojej aplikácii použijete ďalší server (iné CDN, fonty, vložené video), doplňte ho do príslušného pravidla. Hodnota `null` ochranu
+úplne vypne.
+
+Hlavička sa posiela len s odpoveďami, ktoré zobrazujú pohľad (metóda `html()`). Odpovede vo formáte JSON a presmerovania ju neobsahujú.
+
+#### Režim „len hlásenie“ a vynútenie pravidiel
+
+Zapnutá CSP môže fungovať v dvoch režimoch, ktoré určuje parameter `contentSecurityPolicyReportOnly`:
+
+| Hodnota | Hlavička | Správanie prehliadača |
+|---|---|---|
+| `true` (predvolené) | `Content-Security-Policy-Report-Only` | Nič neblokuje, porušenie pravidiel len vypíše do konzoly vo vývojárskych nástrojoch (F12) s označením `[Report Only]`. |
+| `false` | `Content-Security-Policy` | Zdroje, ktoré porušujú pravidlá, zablokuje. Stránka je skutočne chránená. |
+
+Odporúčame postupovať takto: aplikáciu od začiatku píšte tak, aby pravidlá neporušovala (JavaScript a štýly len v samostatných súboroch).
+Počas vývoja majte otvorenú konzolu prehliadača (F12) a opravte všetko, čo nahlási ako `[Report Only] Refused to ...`. Pred odovzdaním
+prejdite všetky stránky aplikácie, a keď už žiadne hlásenia nie sú, nastavte `contentSecurityPolicyReportOnly` na `false`:
+
+```php
+contentSecurityPolicyReportOnly: false, // pravidlá sa vynucujú
+```
+
+#### Čo vzorové pravidlá zakazujú
+
+Vzorové pravidlá majú na vývoj aplikácie tieto dôsledky (v režime „len hlásenie“ sa uvedené situácie len hlásia v konzole, po vynútení
+pravidiel prestanú fungovať):
+
+| Čo je zakázané | Riešenie |
+|---|---|
+| JavaScript priamo v HTML: `<script>...</script>`, atribúty `onclick="..."`, `onsubmit="..."` a pod., odkazy `href="javascript:..."` | JavaScript píšte do súborov v `public/js` a udalosti obsluhujte cez `addEventListener()`. |
+| Štýly priamo v HTML: atribút `style="..."` a značka `<style>` | Štýly píšte do súborov v `public/css`, prípadne použite triedy Bootstrapu. |
+| Skripty a štýly z iných serverov alebo iných balíkov ako Bootstrap | Doplňte do `script-src`, resp. `style-src` čo najpresnejšiu adresu (pri CDN cestu k balíku, napr. `https://cdn.jsdelivr.net/npm/chart.js@4.4.1/`). |
+| Obrázky z iných serverov cez nezabezpečený protokol `http://` | Použite adresu `https://` (tie sú povolené), alebo obrázok uložte do `public/images`. |
+| Fonty z iných serverov (napr. Google Fonts, ikony Bootstrap Icons z CDN) | Doplňte direktívu `font-src`, napr. `font-src 'self' https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/`. |
+| Vložené stránky z iných serverov (`<iframe>`, napr. YouTube, mapy) | Doplňte direktívu `frame-src`, napr. `frame-src https://www.youtube.com`. |
+| Volania `fetch()` na iné servery | Doplňte direktívu `connect-src`, napr. `connect-src 'self' https://api.example.com`. |
+
+Napríklad pre použitie Google Fonts zmeňte v pravidlách šablóny len riadky `style-src` a `font-src`, ostatné nechajte tak, ako sú:
+
+```php
+    . "style-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/ https://fonts.googleapis.com; "
+    . "font-src 'self' https://fonts.gstatic.com; "
+```
+
+Pravidlá vždy upravujte doplnením, nepíšte ich nanovo – ľahko by ste vynechali niektoré z existujúcich (napr. mapu na stránke Kontakt
+alebo `form-action`).
+
+> __Tip:__ Porušenie pravidiel nájdete v konzole vo vývojárskych nástrojoch prehliadača (F12) v hlásení „Refused to ... because it violates the
+> following Content Security Policy directive: ...“ (v režime „len hlásenie“ s predponou `[Report Only]`). Hlásenie obsahuje aj názov direktívy,
+> ktorú treba upraviť.
+
+> __Poznámka:__ Povolenie hodnoty `'unsafe-inline'` v direktíve `script-src` (aby fungoval JavaScript priamo v HTML) má rovnaký účinok, ako keby ste
+> ochranu proti XSS vôbec nezapli.
+
+### Ďalšie bezpečnostné hlavičky
+
+Framework pri každej odpovedi posiela aj ďalšie hlavičky, ktoré zapínajú ochrany zabudované v prehliadači. Nemusíte ich nastavovať:
+
+| Hlavička | Čo zabezpečí |
+|---|---|
+| `X-Content-Type-Options: nosniff` | Prehliadač nehádá typ súboru podľa jeho obsahu. Napríklad nahraný textový súbor so skriptom nespustí ako JavaScript. |
+| `X-Frame-Options: SAMEORIGIN` | Cudzí web nemôže zobraziť vaše stránky v rámci (`<iframe>`). Bráni útoku _clickjacking_, pri ktorom útočník prekryje vašu stránku neviditeľnou vrstvou a používateľ nevedomky klikne na tlačidlo vo vašej aplikácii. |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Pri prechode odkazom na cudzí web sa mu pošle len doména vašej stránky, nie celá adresa s parametrami (tie môžu obsahovať napr. identifikátory alebo hľadané výrazy). |
+
+Ak aplikácia beží cez HTTPS, framework navyše nastaví cookie session príznak `Secure`, takže ju prehliadač nikdy nepošle nešifrovaným
+spojením.
+
+### Údaje o adrese od klienta (`Host`, `PHP_SELF`)
+
+Niektoré hodnoty v poli `$_SERVER` vyzerajú ako údaje servera, no v skutočnosti ich posiela prehliadač a útočník ich môže zmeniť:
+
+- __`$_SERVER['PHP_SELF']`__ obsahuje aj časť adresy za názvom skriptu. Adresa `http://localhost/index.php/"><img src=x onerror=alert(1)>/x`
+  vráti stránku aplikácie a `PHP_SELF` obsahuje útočníkov kód. Známa chyba `<form action="<?= $_SERVER['PHP_SELF'] ?>">` je preto XSS.
+  Na adresu skriptu používajte `$_SERVER['SCRIPT_NAME']`, vo Vaííčku však adresy vytvárajte len cez `$link->url()` a `$link->asset()`.
+- __Hlavička `Host`__ určuje názov servera v absolútnych adresách. Odkazy, ktoré opúšťajú aplikáciu (e-maily), preto vytvárajte s nastavenou
+  premennou `APP_URL` v `.env` (pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
 
 ## Kontrolný zoznam
 
@@ -483,7 +494,7 @@ Skontrolujte tiež, že parameter `showSqlQuery` v `App/Configuration.php` je `f
 |---|---|---|
 | XSS | Poskytuje funkciu `e()`, posiela hlavičku CSP (v šablóne v režime „len hlásenie“). | Ošetriť každý výpis v pohľadoch, nepoužívať `innerHTML` s dátami od používateľa, opraviť hlásenia CSP a zapnúť jej vynucovanie. |
 | SQL injection | Metódy modelu podporujú parametre `?`, `orderBy` povolí len stĺpce tabuľky. | Hodnoty posielať ako parametre, zoradenie od používateľa prekladať podľa zoznamu povolených hodnôt. |
-| Únik údajov cez API | Do JSON nikdy nezaradí atribúty s `password`, `token` alebo `secret` v názve. | Posielať klientovi len vybrané údaje (pole v kontroléri alebo `$visible`). |
+| Únik údajov cez API | Do JSON nikdy nezaradí atribúty s citlivým názvom (`password`, `heslo`, `token`, `secret`, `hash`...). | Posielať klientovi len vybrané údaje (pole v kontroléri alebo `$visible`). |
 | Clickjacking, MIME sniffing | Posiela hlavičky `X-Frame-Options`, `X-Content-Type-Options` a `Referrer-Policy`. | – |
 | Heslá | Vzorový autentifikátor overuje heslo cez `password_verify()`, po 5 zlých pokusoch prihlásenie na 5 minút zablokuje. | Pri registrácii ukladať len `password_hash()`. |
 | Autorizácia | Volá `authorize()` pred každou akciou, predvolene povolí len prihlásených. | Povoliť verejné akcie, kontrolovať vlastníka záznamu a roly. |

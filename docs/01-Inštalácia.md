@@ -85,7 +85,9 @@ definované v súbore `docker-compose.yml`.
 cp .env.example .env
 ```
 
-   Vo Windows (príkazový riadok `cmd`) použite príkaz `copy .env.example .env`. Tento krok stačí urobiť raz, po naklonovaní projektu.
+   Vo Windows (príkazový riadok `cmd`) použite príkaz `copy .env.example .env`. Potom v súbore `.env` zmeňte riadok `APP_DEBUG=false`
+   na `APP_DEBUG=true` – zapnete tak vývojový režim, v ktorom sa pri chybe zobrazí jej popis, súbor a riadok. Šablóna má zámerne `false`,
+   aby sa kópia nasadená na server nikdy nespustila vo vývojovom režime. Tento krok stačí urobiť raz, po naklonovaní projektu.
 3. V termináli prejdite do adresára `docker` vo vašom projekte a spustite všetky kontajnery:
 
 ```bash
@@ -150,6 +152,9 @@ Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie
   súbor `.env`. Vytvorte ho príkazom `cp .env.example .env` (krok 2 v časti [Prvé spustenie](#prvé-spustenie)) a kontajnery spustite znova.
 - __Aplikácia hlási chybu _Environment variable … is not set___ – aplikácia nenašla súbor `.env` alebo v ňom chýba uvedená premenná.
   Skontrolujte, či súbor `.env` existuje v koreňovom adresári projektu (nie v adresári `docker`) a obsahuje všetky premenné zo šablóny `.env.example`.
+- __Pri chybe sa zobrazí len _Internal Server Error_ alebo _500 - Internal Server Error_ bez podrobností__ – v súbore `.env` je
+  `APP_DEBUG=false` (hodnota zo šablóny). Pri vývoji ho zmeňte na `APP_DEBUG=true`. Podrobnosti chyby sú vždy aj vo výpise
+  `docker compose logs web`.
 - __Kontajner `web` sa nespustí, port 80 je obsadený__ – na počítači už beží iný web server (napr. XAMPP, IIS) alebo iný projekt
   v _Dockeri_ (napr. projekt z cvičenia). Zastavte ho, prípadne zmeňte port podľa návodu v kapitole
   [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).

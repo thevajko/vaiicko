@@ -39,7 +39,7 @@ V tomto návode nájdete:
 | `Model::save()` pri vkladaní | vkladal aj stĺpce s hodnotou `null` | stĺpce s `null` vynechá, použijú sa `DEFAULT` hodnoty z DB | [Ukladanie dát modelu do DB](docs/16-Ukladanie-modelu-do-DB.md) |
 | Detaily chýb | konštanta `SHOW_EXCEPTION_DETAILS` | premenná `APP_DEBUG` v `.env` (bez nej sa detaily nezobrazujú) | [Ošetrovanie chýb](docs/23-Ošetrovanie-chýb.md) |
 | `orderBy` v `getAll()` | ľubovoľný SQL | len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka | [Načítanie dát do modelu](docs/15-Načítanie-dát-do-modelu.md) |
-| Model v JSON | všetky atribúty | bez atribútov s `password`, `token`, `secret` v názve, ďalšie skryje `$hidden`, zoznam povolených `$visible` | [Tvorba Web API](docs/28-Tvorba-Web-API.md) |
+| Model v JSON | všetky atribúty | bez atribútov s citlivým názvom (`password`, `heslo`, `token`, `secret`, `hash`...), ďalšie skryje `$hidden`, zoznam povolených `$visible` | [Tvorba Web API](docs/28-Tvorba-Web-API.md) |
 | Content Security Policy | vypnutá | zapnutá v režime „len hlásenie“ (porušenia v konzole prehliadača) | [Bezpečnosť](docs/27-Bezpečnosť.md) |
 | Bezpečnostné hlavičky | žiadne | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, na HTTPS cookie session `Secure` | [Bezpečnosť](docs/27-Bezpečnosť.md) |
 | Presmerovanie na adresu od používateľa | len `redirect()` | `redirectLocal()` a `redirectBack()` (ochrana pred _open redirect_) | [Presmerovanie akcie](docs/10-Presmerovanie-akcie.md#presmerovanie-späť-a-na-adresu-od-používateľa) |
@@ -199,7 +199,7 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6).
   `blog_posts` namiesto `blogposts`. Premenujte tabuľku, alebo v modeli nastavte `protected static ?string $tableName = 'blogposts';`.
 - __Zoradenie (`orderBy`):__ ak `getAll()` dostáva v `orderBy` niečo iné ako stĺpce tabuľky s `ASC`/`DESC` (napr. `LENGTH(title)`),
   skončí výnimkou _Invalid orderBy_. Zložitejšie zoradenie napíšte ako vlastný dopyt cez `executeRawSQL()`.
-- __JSON z modelov:__ atribúty, ktorých názov obsahuje `password`, `token` alebo `secret`, sa do JSON nedostanú. Ak niektorý z nich klient
+- __JSON z modelov:__ atribúty, ktorých názov obsahuje `password`, `heslo`, `pwd`, `token`, `secret`, `hash` alebo `apiKey`, sa do JSON nedostanú. Ak niektorý z nich klient
   naozaj potrebuje (napr. verejný `token` na zdieľanie), vymenujte atribúty pre JSON v modeli v zozname `$visible`, alebo pole
   pre klienta zostavte v kontroléri.
 - __Content Security Policy:__ šablóna `App/Configuration.php` ju zapína v režime „len hlásenie“. Ak používate iné CDN alebo vložené stránky,

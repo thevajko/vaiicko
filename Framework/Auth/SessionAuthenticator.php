@@ -125,6 +125,10 @@ abstract class SessionAuthenticator implements IAuthenticator
      * - per account: guessing the password of one account from many computers (disabled by default, because anybody
      *   could then block the login of any user by entering a wrong password).
      *
+     * The counters use the login in lower case. authenticate() must therefore accept only the logins that give the
+     * same key, i.e. compare the login exactly except for the letter case. If it accepted also other spellings (e.g.
+     * "ädmin" for "admin", as the default comparison of MariaDB does), each spelling would have its own counter.
+     *
      * @param string $username The login entered by the user.
      * @param string $ip IP address of the client.
      * @return array<string, int> Keys of the counters and their limits.

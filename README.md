@@ -17,7 +17,8 @@ The framework source code is fully commented. The documentation of version 4 is 
 # Getting started
 
 1. Create the environment configuration: copy `.env.example` to `.env` in the project root (`cp .env.example .env`)
-   and adjust the values if needed.
+   and set `APP_DEBUG=true` in it for development (the template has `false`, so a deployed copy never shows error
+   details).
 2. Start the Docker services: `cd docker` and `docker compose up -d`.
 3. Open [http://localhost/](http://localhost/).
 4. Log in as `admin` / `admin` (created by the scripts in `docker/sql` when the database starts for the first time; delete

@@ -22,7 +22,7 @@ Každá HTTP žiadosť je pre server úplne nová. Server (a teda aj PHP skript)
 premenné, objekty aj načítané dáta zaniknú. Ak teda používateľ v jednej žiadosti pridá tovar do košíka a v ďalšej si otvorí stránku košíka, server
 bez ďalšej pomoci nevie, že ide o toho istého človeka. Rovnako by nefungovalo ani prihlásenie – server by pri každej žiadosti nevedel, kto ju poslal.
 
-### Cookies
+### Čo je cookie
 
 Riešením je __cookie__ – malý kúsok textu, ktorý server pošle prehliadaču v hlavičke odpovede `Set-Cookie`. Prehliadač si ho uloží a pri
 __každej ďalšej žiadosti__ na ten istý server ho automaticky pošle späť v hlavičke `Cookie`:
@@ -49,7 +49,7 @@ Okrem názvu a hodnoty má cookie aj ďalšie vlastnosti, ktoré zodpovedajú pa
 | `httponly` | Cookie sa posiela len v HTTP žiadostiach, JavaScript na stránke ju nemôže prečítať (ochrana pri útoku XSS). |
 | `samesite` | Či sa cookie pošle aj pri žiadosti, ktorú vyvolala iná stránka: `Strict` (nikdy), `Lax` (len pri bežnej navigácii odkazom, nie pri odoslaní formulára metódou POST z cudzej stránky) alebo `None` (vždy, vyžaduje `secure`). Chráni pred útokom CSRF (pozri [Bezpečnosť](27-Bezpečnosť.md)). |
 
-### Session
+### Čo je session
 
 Cookie má dve nevýhody: používateľ ju môže ľubovoľne meniť a jej veľkosť je obmedzená (približne 4 KB). Preto sa údaje, ktorým musí aplikácia
 dôverovať, ukladajú do __session__. Údaje session sú uložené __na serveri__ (v PHP štandardne v súbore) a prehliadač dostane len náhodný, ťažko
@@ -95,7 +95,10 @@ Objekt na prácu so _session_ získate v kontroléri volaním `$this->app->getSe
 | `regenerateId()` | Vygeneruje nový identifikátor session a údaje v nej ponechá. Framework ho volá sám po úspešnom prihlásení (ochrana pred útokom _session fixation_, pozri [Bezpečnosť](27-Bezpečnosť.md)). |
 
 Cookie session (`PHPSESSID`) framework nastavuje ako `httponly` (JavaScript ju neprečíta) a so `samesite=Lax` (prehliadač ju nepošle pri žiadosti
-POST z cudzej stránky). PHP navyše odmietne identifikátor session, ktorý nevygeneroval server.
+POST z cudzej stránky). PHP navyše odmietne identifikátor session, ktorý nevygeneroval server. Cookie platí len pre adresár aplikácie
+(napr. `/~student/projekt/public`), takže aplikácie v rôznych adresároch jedného servera nezdieľajú prihlásenie. Dva projekty spustené
+naraz na `localhost` (napr. na rôznych portoch) však session zdieľajú, lebo cookie nezávisí od portu – ak sa vám pri prechode medzi
+projektmi „prenáša“ prihlásenie, preto.
 
 Príklad: nákupný košík, do ktorého sa ukladajú identifikátory produktov a ich počet. Pridanie do košíka mení stav aplikácie, preto ho
 používateľ nevykoná odkazom (GET), ale tlačidlom vo formulári s metódou POST a CSRF tokenom:
@@ -124,8 +127,8 @@ používateľ nevykoná odkazom (GET), ale tlačidlom vo formulári s metódou P
 ```
 
 Prečo nie odkaz `<a href="?c=cart&a=addToCart&id=7">`? Framework kontroluje CSRF token len pri žiadostiach, ktoré menia dáta (POST,
-PUT, PATCH, DELETE). Odkaz by teda mohol vložiť ktorýkoľvek cudzí web napr. do obrázka `<img src="...">` a prehliadač návštevníka by
-mu potichu pridal tovar do košíka. Navyše odkazy predbežne načítavajú niektoré prehliadače a vyhľadávače, takže by sa akcia mohla vykonať
+PUT, PATCH, DELETE). Odkaz by teda mohol vložiť ktorýkoľvek cudzí web (alebo naň návštevníka rovno presmerovať) a prehliadač by pri
+prechode naň poslal cookie session – tovar by sa do košíka pridal bez vedomia návštevníka. Navyše odkazy predbežne načítavajú niektoré prehliadače a vyhľadávače, takže by sa akcia mohla vykonať
 aj bez kliknutia (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-get-a-csrf)).
 
 > __Pozor!__ V pohľadoch _session_ dostupná nie je. Údaje, ktoré potrebujete zobraziť, načítajte v kontroléri a pošlite ich do pohľadu.
@@ -199,9 +202,10 @@ Hodnotu cookie prečítate metódou `$request->cookie('názov')` (vráti `null`,
 ktorú akcia vracia. Parametre metódy sú rovnaké ako pri PHP funkcii [setcookie()](https://www.php.net/manual/en/function.setcookie.php):
 
 ```php
+    #[AllowedMethods('POST')] // zmena nastavenia, preto formulár s CSRF tokenom, nie odkaz
     public function setTheme(Request $request): Response
     {
-        $theme = $request->value('theme') === 'dark' ? 'dark' : 'light';
+        $theme = $request->postString('theme') === 'dark' ? 'dark' : 'light';
 
         $response = $this->redirect($this->url('home.index'));
         $response->setCookie('theme', $theme, time() + 365 * 24 * 60 * 60, '/'); // platnosť 1 rok
@@ -210,7 +214,8 @@ ktorú akcia vracia. Parametre metódy sú rovnaké ako pri PHP funkcii [setcook
 
     public function index(Request $request): Response
     {
-        return $this->html(['theme' => $request->cookie('theme') ?? 'light']);
+        // cookie posiela prehliadač, používateľ ju môže zmeniť na čokoľvek – do pohľadu pustíme len povolenú hodnotu
+        return $this->html(['theme' => $request->cookie('theme') === 'dark' ? 'dark' : 'light']);
     }
 ```
 

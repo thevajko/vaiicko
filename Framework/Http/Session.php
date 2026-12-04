@@ -45,12 +45,19 @@ class Session
      * and a new session ID is generated. A forgotten logged-in session (e.g. on a computer in a classroom) thus cannot
      * be used by somebody else later.
      *
+     * The cookie is sent only to the directory of the application ($cookiePath), so applications in different
+     * directories of one server (e.g. /~student1/ and /~student2/) do not share the session. Applications with the same
+     * path on one host (e.g. two projects on localhost on different ports) still share it, cookies do not depend on
+     * the port.
+     *
      * @param bool $secure Send the session cookie only over HTTPS (true if the request uses HTTPS).
      * @param int $idleTimeout Seconds of inactivity after which the session expires (0 = no limit).
+     * @param string $cookiePath URL path of the application, e.g. "/" or "/~student/project/public".
      */
-    public function __construct(bool $secure = false, int $idleTimeout = 0)
+    public function __construct(bool $secure = false, int $idleTimeout = 0, string $cookiePath = '/')
     {
         $options = [
+            'cookie_path' => $cookiePath,
             'cookie_httponly' => true,
             'cookie_samesite' => 'Lax',
             'cookie_secure' => $secure,

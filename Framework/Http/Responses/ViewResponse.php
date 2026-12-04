@@ -77,7 +77,7 @@ class ViewResponse extends Response
         $selectedLayout = $this->app->getConfig()->rootLayout;
         $view = new ViewHelper($selectedLayout);
 
-        // Render the main view; it may call $view->layout('name')
+        // Render the main view; it may call $view->setLayout('name')
         // Helpers first: data from the controller cannot override them (the + operator keeps the existing keys)
         $dataVars = $viewHelpers + ['view' => $view] + $this->data;
         extract($dataVars, EXTR_SKIP);

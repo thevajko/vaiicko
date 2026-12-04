@@ -116,6 +116,13 @@ prvok poľa bude v pohľade dostupný ako samostatná premenná:
     }
 ```
 
+> __Poznámka:__ Príklad trochu predbieha: načítanie modelov z databázy (`Post::getOne()`, `getAllRelated()`) vysvetľujú kapitoly
+> [Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md) a [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md), metódu `getInt()`
+> kapitola [Spracovanie URL GET parametrov](08-Spracovanie-URL-GET-parametrov.md), výnimku `HttpException` kapitola
+> [Ošetrovanie chýb](23-Ošetrovanie-chýb.md) a `$this->user` kapitola [Autentifikácia](25-Autentifikácia.md). Teraz si všimnite len to, že do
+> pohľadu ide pole s tromi prvkami. Kontrolér by na začiatku súboru potreboval `use App\Models\Post;`, `use App\Models\Comment;`
+> a `use Framework\Http\HttpException;`.
+
 V pohľade sú potom dostupné premenné `$post`, `$comments` a `$canEdit`. Pri objektoch v pohľade volajte ich _get_ metódy:
 
 ```php

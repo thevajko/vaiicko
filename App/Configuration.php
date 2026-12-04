@@ -80,12 +80,13 @@ class Configuration
             // X-CSRF-Token header (see csrfToken() in public/js/script.js).
             csrfProtection: true,
             // Content-Security-Policy header (extra protection against XSS), null = no header. The policy allows only own
-            // scripts and styles and the CDN used for Bootstrap; inline scripts (<script>...</script>) and event
-            // attributes (onclick="...") are forbidden. If you use another CDN or embed another page (iframe), add it.
+            // scripts and styles and Bootstrap from the CDN - only its path, the CDN serves also files of anybody. Inline
+            // scripts (<script>...</script>) and event attributes (onclick="...") are forbidden. If you use another
+            // CDN or embed another page (iframe), add its address (as exact as possible).
             contentSecurityPolicy: "default-src 'self'; "
-                . "script-src 'self' https://cdn.jsdelivr.net; "
-                . "style-src 'self' https://cdn.jsdelivr.net; "
-                . "font-src 'self' https://cdn.jsdelivr.net; "
+                . "script-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/; "
+                . "style-src 'self' https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/; "
+                . "font-src 'self'; "
                 . "img-src 'self' data: https:; "
                 . "frame-src https://www.openstreetmap.org; "
                 . "object-src 'none'; base-uri 'self'; form-action 'self'",
