@@ -121,30 +121,31 @@ Keďže kontrolér `AuthController` musí byť prístupný aj neprihláseným po
 ## Implementácia autentifikácie
 
 V metóde `framework()` triedy konfigurácie aplikácie `App\Configuration` sa nachádza parameter `authClass`, ktorý určuje, ktorá trieda sa použije
-pri autentifikácii (ak je `null`, aplikácia autentifikáciu nepoužíva). Vzorová
-jednoduchá autentifikácia je implementovaná v triede `Framework\Auth\DummyAuthenticator`. Táto trieda je potomkom abstraktnej triedy
-`Framework\Auth\SessionAuthenticator`, ktorá implementuje rozhranie `Framework\Core\IAuthenticator` a stará sa o uloženie prihláseného používateľa do
-_session_, jeho odhlásenie aj o jeho získanie zo _session_. Autentifikácia v triede `DummyAuthenticator` je veľmi jednoduchá, overuje len používateľa _admin_
-a správne heslo je _admin_ (v triede je uložený len jeho hash).
+pri autentifikácii (ak je `null`, aplikácia autentifikáciu nepoužíva). Šablóna aplikácie používa triedu `App\Auth\DbAuthenticator`, ktorá
+overuje používateľov uložených v databázovej tabuľke `users`. Tabuľku aj dvoch vzorových používateľov (`admin` s heslom `admin` a `user`
+s heslom `user`) vytvoria pri prvom spustení skripty v adresári `docker/sql` (pozri [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)).
 
 Rozdelenie zodpovedností medzi triedami je takéto:
 
 | Trieda / rozhranie | Zodpovednosť |
 |---|---|
 | `IAuthenticator` | Rozhranie s metódami `login()`, `logout()` a `getUser()`. Akúkoľvek triedu, ktorá ho implementuje, je možné nastaviť do `authClass`. |
-| `SessionAuthenticator` | Abstraktná trieda, ktorá rieši všetku prácu so session: pri úspešnom prihlásení vygeneruje nový identifikátor session (`Session::regenerateId()`) a uloží do nej identitu (pod kľúčom z konštanty `SessionAuthenticator::IDENTITY_SESSION_KEY`), pri odhlásení session zruší. |
-| `DummyAuthenticator` | Vzorový potomok – implementuje len samotné overenie loginu a hesla (metódu `authenticate()`). |
-| `IIdentity` | Rozhranie pre objekt, ktorý reprezentuje prihláseného používateľa. Vyžaduje jedinú metódu `getName()`. |
+| `SessionAuthenticator` | Abstraktná trieda frameworku, ktorá rieši všetku prácu so session: pri úspešnom prihlásení vygeneruje nový identifikátor session (`Session::regenerateId()`) a uloží do nej __identifikátor__ používateľa (pod kľúčom z konštanty `SessionAuthenticator::IDENTITY_SESSION_KEY`), pri každej žiadosti podľa neho používateľa načíta a pri odhlásení session zruší. |
+| `DbAuthenticator` | Potomok v aplikácii (`App/Auth/DbAuthenticator.php`) – implementuje len dva kroky: overenie loginu a hesla (`authenticate()`) a načítanie používateľa podľa identifikátora (`loadIdentity()`). |
+| `IIdentity` | Rozhranie pre objekt, ktorý reprezentuje prihláseného používateľa. Vyžaduje metódy `getId()` (identifikátor, ktorý sa uloží do session) a `getName()` (meno zobrazované v aplikácii). |
+| `User` | Model používateľa v aplikácii (`App/Models/User.php`), ktorý implementuje rozhranie `IIdentity`. |
 | `AppUser` | Obal nad identitou, ktorý dostanete v kontroléri a v pohľade. Funguje aj vtedy, keď nikto prihlásený nie je. |
 
-Ide o ukážku návrhového vzoru _Template Method_: predok (`SessionAuthenticator`) definuje celý postup prihlásenia a potomok dopĺňa len jeden
-krok – ako overiť meno a heslo.
+Ide o ukážku návrhového vzoru _Template Method_: predok (`SessionAuthenticator`) definuje celý postup prihlásenia a potomok dopĺňa len kroky,
+ktoré závisia od aplikácie – ako overiť meno a heslo a ako nájsť používateľa.
+
+> __Poznámka:__ Framework obsahuje aj triedu `Framework\Auth\DummyAuthenticator`, ktorá nepotrebuje databázu. Pozná jediného používateľa
+> _admin_ s heslom _admin_ (v triede je uložený len hash hesla). Hodí sa na úplný začiatok alebo do aplikácie bez databázy:
+> `authClass: \Framework\Auth\DummyAuthenticator::class`. Jej identita (`DummyUser`) však nemá rolu a nedá sa použiť ako vlastník záznamu.
 
 ### Overovanie používateľov z databázy
 
-Ak si chcete implementovať vlastný spôsob autentifikácie, napr. overovanie používateľa v databáze, stačí vytvoriť potomka triedy `SessionAuthenticator`
-a implementovať jedinú metódu `authenticate()`. Tá pri úspešnom overení vráti objekt reprezentujúci identitu používateľa (musí implementovať rozhranie
-`Framework\Core\IIdentity`, ktoré vyžaduje metódu `getName()`), inak vráti `null`. Identitou môže byť napr. priamo váš model používateľa:
+Trieda `App\Auth\DbAuthenticator` zo šablóny aplikácie:
 
 ```php
 <?php
@@ -161,9 +162,14 @@ class DbAuthenticator extends SessionAuthenticator
     {
         $user = User::getAll('`login` = ?', [$username])[0] ?? null;
         if ($user !== null && password_verify($password, $user->getPassword())) {
-            return $user; // trieda User musí implementovať rozhranie IIdentity
+            return $user; // trieda User implementuje rozhranie IIdentity
         }
         return null;
+    }
+
+    protected function loadIdentity(mixed $id): ?IIdentity
+    {
+        return User::getOne($id); // null, ak používateľ medzitým zanikol
     }
 }
 ```
@@ -175,9 +181,23 @@ Všimnite si niekoľko detailov:
 - Metóda `getAll()` vracia pole, preto sa berie prvý prvok `[0]`. Operátor `??` zabezpečí hodnotu `null`, ak sa používateľ nenašiel.
 - Pri neexistujúcom používateľovi aj pri zlom hesle metóda vráti rovnaký výsledok (`null`). Útočník tak z odpovede nezistí, či daný login
   v aplikácii existuje.
+- Metóda `loadIdentity()` dostane identifikátor, ktorý pri prihlásení vrátila metóda `getId()` identity, a podľa neho používateľa načíta.
 
-Model používateľa (tabuľka `users` so stĺpcami `id`, `login`, `password` a `role`, pozri vzorový SQL skript v článku
-[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)) implementuje rozhranie `IIdentity`, aby ho bolo možné použiť ako identitu:
+### Prečo je v session len identifikátor
+
+Po úspešnom prihlásení framework do _session_ neuloží celý objekt používateľa, ale len jeho identifikátor (napr. číslo `1`). Pri každej ďalšej
+žiadosti zavolá metódu `loadIdentity()` a používateľa načíta z databázy. Má to tri výhody:
+
+- __Aktuálne údaje.__ Ak administrátor používateľovi zmení rolu alebo ho zablokuje, zmena platí hneď pri jeho ďalšej žiadosti, nie až po
+  opätovnom prihlásení.
+- __Zmazaný používateľ je odhlásený.__ Ak `loadIdentity()` vráti `null` (používateľ už neexistuje), framework ho odhlási.
+- __Menej údajov v session.__ V session nie je kópia údajov používateľa, napr. hash hesla.
+
+Cenou je jeden SQL dopyt pri každej žiadosti prihláseného používateľa. Framework ho vykoná najviac raz za žiadosť, aj keď sa na používateľa
+pýtate viackrát.
+
+Model používateľa (tabuľka `users` so stĺpcami `id`, `login`, `password` a `role`) implementuje rozhranie `IIdentity`, aby ho bolo možné použiť
+ako identitu. Skrátená trieda `App\Models\User` zo šablóny aplikácie:
 
 ```php
 <?php
@@ -194,29 +214,16 @@ class User extends Model implements IIdentity
     protected ?string $password = null; // hash hesla, nie heslo
     protected ?string $role = null;
 
+    // metóda vyžadovaná rozhraním IIdentity – identifikátor uložený v session
     public function getId(): ?int
     {
         return $this->id;
     }
 
-    public function getLogin(): ?string
+    // metóda vyžadovaná rozhraním IIdentity – meno zobrazované v aplikácii
+    public function getName(): string
     {
-        return $this->login;
-    }
-
-    public function setLogin(string $login): void
-    {
-        $this->login = $login;
-    }
-
-    public function getPassword(): ?string
-    {
-        return $this->password;
-    }
-
-    public function setPassword(string $passwordHash): void
-    {
-        $this->password = $passwordHash;
+        return (string)$this->login;
     }
 
     public function getRole(): ?string
@@ -224,27 +231,22 @@ class User extends Model implements IIdentity
         return $this->role;
     }
 
-    public function setRole(string $role): void
+    public function isAdmin(): bool
     {
-        $this->role = $role;
+        return $this->role === 'admin';
     }
 
-    // metóda vyžadovaná rozhraním IIdentity
-    public function getName(): string
-    {
-        return $this->login;
-    }
+    // ... ďalšie get a set metódy (getLogin(), getPassword(), setPassword() a pod.)
 }
 ```
 
-Na záver nezabudnite v konfigurácii (metóda `App\Configuration::framework()`) nastaviť svoju novú triedu ako tú, ktorá sa bude používať
-v aplikácii:
+Trieda autentifikátora je nastavená v konfigurácii (metóda `App\Configuration::framework()`). Ak si vytvoríte vlastnú, nastavte ju tu:
 
 ```php
 public static function framework(): Config
 {
     return new Config(
-        authClass: \App\Auth\DbAuthenticator::class,
+        authClass: DbAuthenticator::class,
         loginUrl: self::LOGIN_URL,
         // ... ostatné parametre
     );
@@ -253,11 +255,6 @@ public static function framework(): Config
 
 Ak trieda neexistuje alebo neimplementuje rozhranie `IAuthenticator`, framework to zistí hneď pri štarte a vyhodí výnimku
 `InvalidArgumentException` so zrozumiteľnou správou.
-
-> __Poznámka:__ Pri úspešnom prihlásení sa do _session_ uloží celý objekt identity, ktorý vrátila metóda `authenticate()`. Ak potrebujete v aplikácii ďalšie
-> údaje o prihlásenom používateľovi (napr. jeho `id` alebo rolu), stačí ich pridať ako atribúty a metódy do triedy identity. Uložený objekt je však
-> len kópia stavu v čase prihlásenia. Ak sa údaje používateľa v DB zmenia (napr. rola), prejavia sa až po opätovnom prihlásení. Ak potrebujete vždy
-> aktuálne údaje, načítajte používateľa z DB podľa jeho `id`: `User::getOne($this->user->getId())`.
 
 > __Pozor!__ Model `User` obsahuje aj hash hesla. Ak ho posielate klientovi vo formáte JSON (napr. `$this->json($user)`), framework atribút
 > `password` do odpovede nezaradí, lebo atribúty s `password`, `token` alebo `secret` v názve predvolene skrýva. Ak v modeli nastavíte
@@ -431,8 +428,10 @@ ktoré ste do session uložili (napr. obsah košíka). Ak to vo vašej aplikáci
   Hash nikdy neporovnávajte operátorom `==` s novým výsledkom `password_hash()` – kvôli náhodnej soli by sa nezhodoval nikdy.
 - __Príliš krátky stĺpec `password`.__ Ak má stĺpec napr. 50 znakov, databáza hash pri uložení oreže (alebo uloženie zlyhá) a prihlásenie potom
   nikdy neprejde. Použite `VARCHAR(255)`.
-- __Zabudnuté nastavenie `authClass`.__ Vytvoríte `DbAuthenticator`, no v konfigurácii ostane `DummyAuthenticator` – prihlásiť sa dá len ako
-  _admin/admin_ a vaši používatelia z databázy nie.
+- __Zabudnuté nastavenie `authClass`.__ Vytvoríte vlastný autentifikátor, no v konfigurácii ostane pôvodný – vaše zmeny sa vôbec
+  neprejavia.
+- __Chýbajúca metóda `loadIdentity()`.__ Potomok `SessionAuthenticator` musí implementovať `authenticate()` aj `loadIdentity()`, inak PHP
+  ohlási, že trieda je abstraktná. Metóda `loadIdentity()` musí vrátiť rovnaký druh objektu ako `authenticate()`.
 - __Volanie metódy identity bez kontroly prihlásenia.__ Napr. `$user->getRole()` v pohľade, ktorý vidí aj neprihlásený používateľ, skončí
   výnimkou. Najskôr overte `$user->isLoggedIn()`.
 - __Identita bez rozhrania `IIdentity`.__ Ak metóda `authenticate()` vráti objekt, ktorý rozhranie neimplementuje, framework vyhodí výnimku

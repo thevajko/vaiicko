@@ -47,6 +47,16 @@ class AppUser
     }
 
     /**
+     * Returns the identifier of the logged-in user (IIdentity::getId(), e.g. the primary key of the User model).
+     *
+     * @return mixed The identifier, or null if no user is logged in.
+     */
+    public function getId(): mixed
+    {
+        return $this->identity?->getId();
+    }
+
+    /**
      * Retrieves the name of the current user.
      *
      * @return string|null The name of the user if logged in; null otherwise.

@@ -2,7 +2,7 @@
 
 namespace App;
 
-use Framework\Auth\DummyAuthenticator;
+use App\Auth\DbAuthenticator;
 use Framework\Core\Config;
 use Framework\Core\ErrorHandler;
 use Framework\DB\DefaultConventions;
@@ -59,7 +59,7 @@ class Configuration
 
         return new Config(
             // Class of the authenticator (must implement IAuthenticator), null if authentication is not used
-            authClass: DummyAuthenticator::class,
+            authClass: DbAuthenticator::class,
             // Anonymous users are redirected to this page if an action requires the login
             loginUrl: self::LOGIN_URL,
             // Class of the error handler (must implement IHandleError)

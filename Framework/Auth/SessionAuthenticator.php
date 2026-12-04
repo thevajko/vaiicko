@@ -7,12 +7,26 @@ use Framework\Core\IAuthenticator;
 use Framework\Core\IIdentity;
 use Framework\Http\Session;
 
+/**
+ * Class SessionAuthenticator
+ *
+ * Base class of authenticators that remember the logged-in user in the session. A subclass implements two steps:
+ * - authenticate(): verifies the login and the password and returns the identity of the user (e.g. a User model),
+ * - loadIdentity(): loads the identity by its identifier (e.g. User::getOne($id)).
+ *
+ * Only the identifier of the user (IIdentity::getId()) is stored in the session, not the whole object. The identity is
+ * loaded again in every request, so changes of the user (e.g. a new role, a deleted account) apply immediately, and
+ * the session does not contain a copy of user data (e.g. the password hash).
+ */
 abstract class SessionAuthenticator implements IAuthenticator
 {
     /**
-     * Session key for storing the user identity.
+     * Session key for storing the identifier of the logged-in user.
      */
     public const IDENTITY_SESSION_KEY = 'fw.session.user.identity';
+
+    // The current user, loaded once per request (null = not loaded yet)
+    private ?AppUser $user = null;
 
     // Application instance
     private App $app;
@@ -42,6 +56,17 @@ abstract class SessionAuthenticator implements IAuthenticator
     protected abstract function authenticate(string $username, string $password): ?IIdentity;
 
     /**
+     * Abstract method to load the identity of the logged-in user by its identifier stored in the session.
+     *
+     * It is called once in every request of a logged-in user. Return null if the user no longer exists (e.g. the
+     * account was deleted), the user is then logged out.
+     *
+     * @param mixed $id The identifier returned by IIdentity::getId() when the user logged in.
+     * @return IIdentity|null The identity of the user, or null if the user does not exist.
+     */
+    protected abstract function loadIdentity(mixed $id): ?IIdentity;
+
+    /**
      * Logs in a user with the specified credentials.
      * @inheritdoc
      */
@@ -53,8 +78,13 @@ abstract class SessionAuthenticator implements IAuthenticator
             $this->session->regenerateId();
             // A new CSRF token for the logged-in user (a token known before the login cannot be used)
             $this->app->getCsrf()->regenerate();
-            // Store the entire User object in the session
-            $this->session->set(self::IDENTITY_SESSION_KEY, $identity);
+            // Only the identifier is stored in the session, the identity is loaded in every request
+            $id = $identity->getId();
+            if (!is_int($id) && !is_string($id)) {
+                throw new \RuntimeException('IIdentity::getId() must return an int or a string, the user must be saved first.');
+            }
+            $this->session->set(self::IDENTITY_SESSION_KEY, $id);
+            $this->user = new AppUser($identity);
             return true;
         }
         elseif ($identity !== null) {
@@ -71,6 +101,7 @@ abstract class SessionAuthenticator implements IAuthenticator
     public function logout(): void
     {
         $this->session->destroy(); // Destroy the session to log out the user
+        $this->user = new AppUser();
     }
 
     /**
@@ -80,11 +111,22 @@ abstract class SessionAuthenticator implements IAuthenticator
      */
     public function getUser(): AppUser
     {
-        $identity = $this->session->get(self::IDENTITY_SESSION_KEY);
-        if ($identity !== null && !($identity instanceof IIdentity)) {
-            throw new \RuntimeException('Stored identity must implement IIdentity interface.');
+        if ($this->user !== null) {
+            return $this->user;
         }
-        return new AppUser($identity);
+        $id = $this->session->get(self::IDENTITY_SESSION_KEY);
+        $identity = null;
+        if (is_int($id) || is_string($id)) {
+            $identity = $this->loadIdentity($id);
+            if ($identity !== null && !($identity instanceof IIdentity)) {
+                throw new \RuntimeException('Loaded identity must implement IIdentity interface.');
+            }
+        }
+        if ($identity === null && $id !== null) {
+            // The user no longer exists (or the session contains data from an older version): log out
+            $this->session->remove(self::IDENTITY_SESSION_KEY);
+        }
+        return $this->user = new AppUser($identity);
     }
 
 }

@@ -136,8 +136,8 @@ aj bez kliknutia (pozri [Bezpečnosť](27-Bezpečnosť.md#zmena-dát-metódou-ge
 
 Session nepoužíva len vaša aplikácia, ale aj framework. Ukladá do nej najmä:
 
-- __identitu prihláseného používateľa__ – pod kľúčom z konštanty `Framework\Auth\SessionAuthenticator::IDENTITY_SESSION_KEY`
-  (pozri [Autentifikácia](25-Autentifikácia.md)),
+- __identifikátor prihláseného používateľa__ (nie celý objekt) – pod kľúčom z konštanty
+  `Framework\Auth\SessionAuthenticator::IDENTITY_SESSION_KEY` (pozri [Autentifikácia](25-Autentifikácia.md#prečo-je-v-session-len-identifikátor)),
 - __CSRF token__ – náhodný reťazec, ktorý framework vkladá do formulárov (`<?= $csrf->field() ?>`) a pri každej žiadosti POST ho porovnáva
   s hodnotou v session (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md#csrf-token-vo-formulári)). Keďže je token viazaný na session,
   po jej vypršaní alebo zmazaní cookie `PHPSESSID` prestane byť token v už otvorenom formulári platný a odoslanie skončí chybou 403,

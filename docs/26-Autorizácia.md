@@ -159,12 +159,9 @@ medzi najčastejšie chyby webových aplikácií (pozri aj [Bezpečnosť](27-Bez
 > __Poznámka:__ V tomto príklade sa príspevok načíta z DB dvakrát, raz v metóde `authorize()` a raz v akcii. Pri jednoduchých aplikáciách to nevadí.
 > Ak tomu chcete predísť, môžete načítaný model uložiť do privátneho atribútu kontroléra a v akcii ho znova použiť.
 
-> __Pozor!__ Ak používateľ nie je prihlásený, metóda `$this->user->getName()` vráti `null`. Ak by ste však volali inú metódu identity
-> (napr. `$this->user->getId()` alebo `$this->user->getRole()`), framework vyhodí výnimku a nepresmeruje používateľa na prihlasovaciu stránku,
+> __Pozor!__ Ak používateľ nie je prihlásený, metódy `$this->user->getId()` a `$this->user->getName()` vrátia `null`. Ak by ste však volali
+> inú metódu identity (napr. `$this->user->getRole()`), framework vyhodí výnimku a nepresmeruje používateľa na prihlasovaciu stránku,
 > pretože takto vytvorený kód je chybný. Preto vždy najskôr overte, či je používateľ prihlásený.
-
-> __Pozor!__ Pri vzorovom `DummyAuthenticator` je identitou trieda `DummyUser`, ktorá metódu `getId()` nemá. Kontrolu vlastníka preto môžete
-> používať až s vlastnou autentifikáciou, ktorej identitou je model `User` (pozri [Autentifikácia](25-Autentifikácia.md)).
 
 > __Tip:__ Autora nového príspevku nastavte v akcii `save` z prihláseného používateľa (`$post->setUserId($this->user->getId())`), nikdy nie
 > z hodnoty poslanej z formulára. Inak by si používateľ mohol „podvrhnúť“ ľubovoľného autora a potom upravovať príspevky v jeho mene. Atribút
@@ -173,7 +170,8 @@ medzi najčastejšie chyby webových aplikácií (pozri aj [Bezpečnosť](27-Bez
 ## Roly používateľov
 
 Ak majú používatelia priradené roly (napr. stĺpec `role` v tabuľke `users`, pozri model `User` v článku [Autentifikácia](25-Autentifikácia.md)), rolu
-prihláseného používateľa získate volaním `$this->user->getRole()`. Volanie sa prepošle objektu identity, ktorý bol uložený pri prihlásení. Napríklad
+prihláseného používateľa získate volaním `$this->user->getRole()`. Volanie sa prepošle objektu identity (modelu `User`), ktorý framework načítal
+pri tejto žiadosti, takže zmena roly v databáze platí okamžite. Napríklad
 kontrolér, v ktorom môžu zoznam a detail vidieť všetci prihlásení používatelia, ale ostatné akcie len administrátor:
 
 ```php
@@ -201,8 +199,8 @@ return $post === null
     || $post->getUserId() === $this->user->getId();
 ```
 
-> __Poznámka:__ Pri vzorovom `DummyAuthenticator` identita (trieda `DummyUser`) metódu `getRole()` nemá, takže jej volanie skončí výnimkou
-> _„Method getRole does not exist on current identity.“_ Roly môžete používať až s vlastnou triedou identity, napr. modelom `User`.
+> __Poznámka:__ Ak namiesto `DbAuthenticator` používate `DummyAuthenticator` (aplikácia bez databázy), identita (trieda `DummyUser`) metódu
+> `getRole()` nemá, takže jej volanie skončí výnimkou _„Method getRole does not exist on current identity.“_
 
 ## Autorizácia v pohľadoch
 

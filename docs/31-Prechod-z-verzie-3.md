@@ -26,6 +26,8 @@ V tejto kapitole nájdete:
 | Oznámenia po presmerovaní | ručne cez session | `$this->flash('success', 'text')`, layout ich zobrazí (`$flash`) | [Session a cookies](22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy) |
 | Povolené HTTP metódy akcie | ručná kontrola `isPost()` | atribút `#[AllowedMethods('POST')]`, inak _405_ | [Spracovanie formulárov](20-Spracovanie-formulárov.md#obmedzenie-http-metódy-akcie) |
 | Neprihlásený používateľ pri AJAX/fetch | presmerovanie na prihlásenie | chyba _401_ | [JavaScript a AJAX](29-JavaScript-a-AJAX.md) |
+| Prihlásený používateľ v session | celý objekt identity | len identifikátor (`IIdentity::getId()`), identita sa načíta pri každej žiadosti metódou `loadIdentity()` | [Autentifikácia](25-Autentifikácia.md#prečo-je-v-session-len-identifikátor) |
+| Autentifikácia v šablóne | `DummyAuthenticator` (len _admin_) | `App\Auth\DbAuthenticator` a model `User` (tabuľka `users`, skripty v `docker/sql`) | [Autentifikácia](25-Autentifikácia.md) |
 | Po prihlásení | vždy na pevne zadanú stránku | návrat na stránku, ktorú chcel používateľ otvoriť (`redirectToIntended()`) | [Autentifikácia](25-Autentifikácia.md) |
 | Presmerovanie | kód _301_ | kód _302_ | [Presmerovanie akcie](10-Presmerovanie-akcie.md) |
 | Nahrávanie súborov | len `store()` | `validate()`, `storeSafely()`, `public/uploads/.htaccess` | [Nahrávanie súborov](21-Nahrávanie-súborov.md) |
@@ -162,6 +164,19 @@ takže takýto odkaz by mohol zneužiť ktorýkoľvek cudzí web.
 
 ### 7. Prihlásenie
 
+Ak máte vlastný autentifikátor (potomka `SessionAuthenticator`), doplňte doň metódu `loadIdentity()`, ktorá načíta používateľa podľa
+identifikátora, a do triedy identity (napr. modelu `User`) metódu `getId()`, ak ju ešte nemá:
+
+```php
+protected function loadIdentity(mixed $id): ?IIdentity
+{
+    return User::getOne($id);
+}
+```
+
+Do session sa po novom ukladá len identifikátor používateľa. Používatelia prihlásení pred prechodom budú po aktualizácii odhlásení.
+Ak používate `DummyAuthenticator`, nemusíte meniť nič.
+
 V akcii `login` vášho `AuthController` nahraďte presmerovanie po úspešnom prihlásení:
 
 ```php
@@ -199,6 +214,7 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6).
 | Po prechode je databáza prázdna | nový názov _Docker_ projektu vytvoril novú databázu | obnovte zálohu (kroky 2 a 3) |
 | _Invalid orderBy ..._ | `orderBy` obsahuje funkciu alebo neexistujúci stĺpec | použite stĺpce tabuľky, inak `executeRawSQL()` |
 | Pri chybe sa nezobrazujú detaily | v `.env` chýba `APP_DEBUG=true` | doplňte riadok `APP_DEBUG=true` do `.env` |
+| _Class ... contains 1 abstract method ... loadIdentity_ | vlastný autentifikátor nemá metódu `loadIdentity()` | doplňte ju (krok 7) |
 | Odhlásenie končí chybou _405_ | odhlásenie je odkaz (GET) | použite formulár s metódou POST a CSRF tokenom |
 | _Configuration authClass: class ... does not exist or does not implement ..._ | v `framework()` je zlá trieda | skontrolujte názov triedy a `use` na začiatku súboru |
 | _Database table ... doesn't exist_ pri modeli s názvom z viacerých slov | zmena `SnakeConventions` | premenujte tabuľku alebo nastavte `$tableName` |
