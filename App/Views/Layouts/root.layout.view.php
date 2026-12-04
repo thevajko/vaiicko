@@ -7,7 +7,7 @@
 /** @var \Framework\Http\Flash $flash */
 ?>
 <!DOCTYPE html>
-<html lang="sk">
+<html lang="en">
 <head>
     <title><?= App\Configuration::APP_NAME ?></title>
     <!-- CSRF token for fetch() requests, see csrfToken() in js/script.js -->

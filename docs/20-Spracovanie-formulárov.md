@@ -94,6 +94,10 @@ sequenceDiagram
 
 ## Kontrolér
 
+> __Poznámka:__ Nasledujúci kontrolér je zjednodušená verzia kontroléra `PostController` zo šablóny aplikácie (bez kontroly vlastníka a bez
+> obrázkov). Ak máte v projekte vzorový príklad, neprepisujte ním súbor `App/Controllers/PostController.php`, ale porovnajte ich – úplná
+> verzia ukazuje, čo všetko reálna aplikácia ešte potrebuje.
+
 ```php
 <?php
 

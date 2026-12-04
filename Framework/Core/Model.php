@@ -306,14 +306,15 @@ abstract class Model implements \JsonSerializable
     /**
      * Deletes the current model instance from the database.
      *
-     * If the model does not exist, an exception is thrown. After deleting, the model no longer represents a record in
-     * the database, so a subsequent save() would insert it as a new record.
+     * If the model has no primary key value (it was never saved), nothing happens. If the record no longer exists in
+     * the database, an exception is thrown. After deleting, the model no longer represents a record in the database,
+     * so a subsequent save() would insert it as a new record.
      *
-     * @throws Exception If the model does not exist or if there is an error executing the SQL query.
+     * @throws Exception If the record does not exist in the database or if there is an error executing the SQL query.
      */
     public function delete(): void
     {
-        if ($this->getIdValue() == null) {
+        if ($this->getIdValue() === null) {
             return;
         }
         try {

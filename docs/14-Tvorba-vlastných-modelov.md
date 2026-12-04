@@ -79,6 +79,11 @@ tvary, ale aj niektoré výnimky:
 
 ## Príklad: model príspevku krok za krokom
 
+> __Pozor!__ Šablóna aplikácie už obsahuje hotový vzorový príklad príspevkov (tabuľka `posts`, model `App\Models\Post`, kontrolér
+> `PostController`, pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)). Ak si chcete postup v tejto
+> a nasledujúcich kapitolách vyskúšať od začiatku, najskôr vzorový príklad odstráňte (postup je uvedený v kapitole 05), alebo svoj model
+> pomenujte inak, napr. `Note` (tabuľka `notes`). Inak by ste si vzorové súbory prepísali a tabuľka `posts` by v databáze už existovala.
+
 __1. Vytvorte tabuľku.__ Najskôr pripravte tabuľku v databáze, ideálne v SQL skripte v adresári `docker/sql` (pozri
 [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)):
 
