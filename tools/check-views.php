@@ -32,7 +32,7 @@ $safePatterns = [
     '/^\$contentHTML$/',                                            // content of the page in a layout
     '/^\\\\?[A-Za-z_][\w\\\\]*::[A-Z][A-Z0-9_]*$/',                 // class constant, e.g. App\Configuration::APP_NAME
     '/^\(int\)\s*\$/',                                              // integer cast
-    '/^[^\'"?]+\?\s*\'[^\']*\'\s*:\s*\'[^\']*\'$/',                 // $condition ? 'literal' : 'literal'
+    '/^[^?]+\?\s*\'[^\']*\'\s*:\s*\'[^\']*\'$/',                    // $condition ? 'literal' : 'literal' (only literals are printed)
     '/\/\*\s*safe\s*\*\//',                                         // explicitly marked as safe
 ];
 
