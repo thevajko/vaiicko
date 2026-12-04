@@ -101,6 +101,8 @@ class App
     {
         $this->config = $config;
         Model::configure(new ($config->dbConventionsClass)(), $config->modelRequireFillable);
+        // SQL queries are recorded only if they are displayed, they may contain data of the users
+        Connection::enableQueryLog($config->showSqlQuery);
 
         $this->router = new Router($config->controllerNamespace);
         $this->request = new Request();
@@ -190,20 +192,11 @@ class App
         if ($this->config->showSqlQuery
             && ($sentResponse instanceof ViewResponse || $sentResponse instanceof RedirectResponse)
         ) {
-            $queries = array_map(function ($q) {
-                $lines = explode("\n", $q);
-                $query = "Sent ";
-                foreach ($lines as $line) {
-                    if (preg_match("/^Sent SQL: \[\d+]/", $line)) {
-                        $query = $line;
-                    } elseif (preg_match("/^Params:\s+\d+/", $line)) {
-                        break;
-                    } else {
-                        $query .= $line . "\n";
-                    }
-                }
-                return '<pre>' . trim($query) . '</pre>'; // Format the query for display.
-            }, Connection::getQueryLog());
+            // The queries contain values from the users, so they are escaped like any other output
+            $queries = array_map(
+                fn(string $query) => '<pre>' . htmlspecialchars($query, ENT_QUOTES, 'UTF-8') . '</pre>',
+                Connection::getQueryLog()
+            );
             echo implode(PHP_EOL . PHP_EOL, $queries);
         }
     }

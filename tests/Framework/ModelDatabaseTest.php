@@ -102,4 +102,21 @@ class ModelDatabaseTest extends TestCase
         $this->assertStringNotContainsString('password', $json);
         $this->assertStringContainsString('"title":"b"', $json);
     }
+
+    public function testQueryLogHasValuesAndMasksPassword(): void
+    {
+        Connection::enableQueryLog();
+        try {
+            $item = new DbItem();
+            $item->title = '<b>x</b>';
+            $item->password = 'secret-hash';
+            $item->save();
+            $insert = array_values(array_filter(Connection::getQueryLog(), fn($q) => str_starts_with($q, 'INSERT')))[0];
+            $this->assertStringContainsString("'<b>x</b>'", $insert);
+            $this->assertStringContainsString("'***'", $insert);
+            $this->assertStringNotContainsString('secret-hash', $insert);
+        } finally {
+            Connection::enableQueryLog(false);
+        }
+    }
 }

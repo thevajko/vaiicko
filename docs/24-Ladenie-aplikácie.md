@@ -152,7 +152,7 @@ __každej__ žiadosti pokúsi pripojiť k vývojovému prostrediu na porte __900
 * Ak potrebujete vidieť, aké SQL dopyty framework vykonal, nastavte v metóde `App\Configuration::framework()` parameter `showSqlQuery: true`
   (pozri [Ladenie SQL dopytov](19-Ladenie-SQL-dopytov.md)).
   Výpis sa pripája len k HTML stránkam a presmerovaniam, odpovede vo formáte JSON zostanú neporušené. Ak potrebujete vidieť dopyty akcie API, môžete
-  dočasne pridať do JSON odpovede výsledok metódy `Framework\DB\Connection::getQueryLog()`.
+  dočasne pridať do JSON odpovede výsledok metódy `Framework\DB\Connection::getQueryLog()` (zoznam sa plní len pri zapnutom `showSqlQuery`).
 * Pri chybe framework zobrazí jej popis, súbor a riadok, kde vznikla, ak je zapnutý parameter `showExceptionDetails` (pozri [Ošetrovanie chýb](23-Ošetrovanie-chýb.md)).
   Pozorne si prečítajte celý výpis. Pod hlavnou chybou sú vypísané aj pôvodné výnimky (napr. `PDOException`), v ktorých je často skutočná príčina chyby.
 * Pri ladení AJAX volaní použite vývojárske nástroje prehliadača (klávesa F12), kartu _Network_ (Sieť). Uvidíte tam každú žiadosť, jej parametre aj

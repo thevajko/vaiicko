@@ -39,28 +39,35 @@ namiesto neho zobrazí odkaz, cez ktorý môžete pokračovať, aby vypísané S
 ## Ako výpis vzniká
 
 Každý SQL príkaz, ktorý framework (alebo vy cez `Connection::getInstance()->prepare()`) vykoná, prechádza cez triedu `Framework\DB\DebugStatement`.
-Tá po vykonaní príkazu zaznamená jeho text do zoznamu (logu) v triede `Connection`, a to aj vtedy, keď sa príkaz nepodaril. Po odoslaní
-odpovede prehliadaču trieda `App` skontroluje nastavenie `showSqlQuery` a ak je zapnuté, celý zoznam vypíše – ale len za HTML stránku alebo
-za stránku s odkazom pri presmerovaní. Iné odpovede (napr. JSON) nechá bez zmeny.
+Tá po vykonaní príkazu zaznamená jeho text do zoznamu (logu) v triede `Connection`, a to aj vtedy, keď sa príkaz nepodaril. Dopyty sa
+zaznamenávajú len pri zapnutom nastavení `showSqlQuery`, inak sa log vôbec nevytvára. Po odoslaní odpovede prehliadaču trieda `App` celý zoznam
+vypíše – ale len za HTML stránku alebo za stránku s odkazom pri presmerovaní. Iné odpovede (napr. JSON) nechá bez zmeny.
 
-Framework pracuje s PDO v režime emulovaných pripravených príkazov – hodnoty parametrov dosadzuje do textu dopytu samotné PDO. Vďaka tomu výpis
-neobsahuje len zástupné znaky `?`, ale __skutočný dopyt aj s dosadenými hodnotami__, presne tak, ako ho dostal databázový server. Takýto dopyt
-môžete skopírovať a spustiť napr. v aplikácii _Adminer_.
+Výpis neobsahuje len zástupné znaky `?` a `:nazov`, ale __dopyt aj s dosadenými hodnotami parametrov__. Takýto dopyt môžete skopírovať
+a spustiť napr. v aplikácii _Adminer_. Hodnoty dosadzuje `DebugStatement` len pre výpis, do databázy sa posiela dopyt s parametrami ako
+zvyčajne, takže výpis nemá vplyv na ochranu pred SQL injection.
+
+Dosadené hodnoty často pochádzajú od používateľov (text príspevku, prihlasovacie meno), preto platia dve pravidlá:
+
+- __Výpis je escapovaný.__ Framework ho vypisuje cez `htmlspecialchars()` rovnako ako `e()` v pohľadoch. Hodnota `<script>` sa teda zobrazí ako
+  text a nevykoná sa (inak by zapnuté ladenie otvorilo dieru typu XSS).
+- __Citlivé hodnoty sú skryté.__ Hodnota pomenovaného parametra, ktorého názov obsahuje `password`, `token` alebo `secret` (napr. stĺpec
+  `password` pri `save()` modelu), sa vo výpise zobrazí ako `'***'`. Pri parametroch `?` (napr. vo vlastnom dopyte cez `executeRawSQL()`) názov
+  stĺpca nie je známy, takže sa neskryjú – heslá a tokeny do takých dopytov radšej neposielajte, alebo použite pomenované parametre.
 
 ## Ako výpis čítať
 
 Pri zobrazení detailu príspevku (`Post::getOne(5)`) uvidíte pod stránkou napríklad:
 
 ```
-Sent SQL: [14] DESCRIBE posts
+DESCRIBE `posts`
 
-Sent SQL: [43] SELECT id, text FROM `posts` WHERE `id`='5'
+SELECT `id`, `text` FROM `posts` WHERE `id`=5
 ```
 
-- Číslo v hranatých zátvorkách je dĺžka dopytu v znakoch, pre ladenie nie je podstatná.
 - Dopyt `DESCRIBE` framework vykonáva, aby zistil stĺpce tabuľky modelu. Pre každý model sa vykoná najviac raz počas spracovania žiadosti.
-- Hodnota parametra je uzavretá v apostrofoch (`'5'`), aj keď ide o číslo – parametre sa odovzdávajú ako reťazce. Databáza ich pri porovnaní
-  s číselným stĺpcom prevedie.
+- Reťazcová hodnota parametra je uzavretá v apostrofoch (`'5'`). Hodnota z formulára alebo URL je vždy reťazec, aj keď obsahuje číslo,
+  databáza ju pri porovnaní s číselným stĺpcom prevedie. Bez apostrofov sa zobrazí číslo (napr. po `(int)`) a `NULL`.
 
 Výpis vám pomôže odhaliť typické problémy:
 
@@ -107,7 +114,7 @@ sequenceDiagram
   na koniec.
 
 > __Tip:__ Zoznam zaznamenaných dopytov je dostupný aj programovo, metódou `Connection::getQueryLog()` (trieda `Framework\DB\Connection`).
-> Vracia pole textov s podrobnými informáciami o každom vykonanom príkaze a jeho parametroch.
+> Vracia pole dopytov s dosadenými hodnotami. Zoznam je naplnený len pri zapnutom `showSqlQuery`.
 
 ## Ďalšie postupy pri ladení dopytov
 

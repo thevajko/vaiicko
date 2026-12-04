@@ -23,6 +23,7 @@ class Connection
 {
     private static ?Connection $instance = null;
     private static array $log = [];
+    private static bool $logEnabled = false;
     private PDO $db;
 
     /**
@@ -69,20 +70,46 @@ class Connection
     }
 
     /**
-     * Appends a new SQL command to the query log for debugging purposes.
+     * Turns the recording of executed SQL queries on or off. The application turns it on only if the queries are
+     * displayed (Config::$showSqlQuery), because the logged queries contain the values of the parameters.
+     *
+     * @param bool $enabled True to record the queries.
+     */
+    public static function enableQueryLog(bool $enabled = true): void
+    {
+        self::$logEnabled = $enabled;
+        if (!$enabled) {
+            self::$log = [];
+        }
+    }
+
+    /**
+     * Tells whether the executed SQL queries are recorded.
+     *
+     * @return bool True if the query log is enabled.
+     */
+    public static function isQueryLogEnabled(): bool
+    {
+        return self::$logEnabled;
+    }
+
+    /**
+     * Appends a new SQL command to the query log for debugging purposes. Nothing is recorded if the log is disabled.
      *
      * @param string $query The SQL query to log.
      * @return void
      */
     public static function appendQueryLog(string $query): void
     {
-        self::$log[] = $query;
+        if (self::$logEnabled) {
+            self::$log[] = $query;
+        }
     }
 
     /**
-     * Retrieves the log of executed SQL queries.
+     * Retrieves the log of executed SQL queries (only if the log is enabled, see enableQueryLog()).
      *
-     * @return array An array containing the logged SQL queries.
+     * @return string[] The executed SQL queries with the values of the parameters filled in (sensitive values masked).
      */
     public static function getQueryLog(): array
     {

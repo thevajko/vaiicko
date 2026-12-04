@@ -7,21 +7,25 @@ use PDOStatement as PDOStatementAlias;
 /**
  * Class DebugStatement
  *
- * The DebugStatement class enhances the standard PDOStatement by adding logging functionality for SQL queries executed
- * against a database. It allows for capturing and storing the executed SQL commands and their parameters, which is
- * invaluable for debugging and monitoring database interactions.
+ * The DebugStatement class wraps a PDOStatement and records every executed SQL query in the query log of the
+ * Connection class (if the log is enabled, see Connection::enableQueryLog()), so the queries can be displayed for
+ * debugging.
+ *
+ * The recorded query has the values of the parameters filled in, so it can be copied and run e.g. in Adminer. Values
+ * of the named parameters whose name contains "password", "token" or "secret" are replaced by '***', so e.g.
+ * a password hash is not displayed.
  *
  * @package App\Core
  */
 class DebugStatement
 {
+    /** Placeholder shown instead of a sensitive value. */
+    public const MASK = '***';
+
     private PDOStatementAlias $stmt;
 
     /**
      * DebugStatement constructor.
-     *
-     * Initializes a new instance of the DebugStatement class by wrapping an existing PDOStatement object. This allows
-     * for enhanced functionality, such as logging executed queries.
      *
      * @param PDOStatementAlias $stmt The PDOStatement instance to wrap.
      */
@@ -33,9 +37,6 @@ class DebugStatement
     /**
      * Executes the prepared statement with the provided parameters and logs the query.
      *
-     * This method overrides the standard execute method of PDOStatement to add logging capabilities. It captures the
-     * SQL command and its parameters for debugging purposes before executing the statement.
-     *
      * @param array|null $params Optional parameters to bind to the statement.
      * @return bool Returns true on success or false on failure.
      */
@@ -45,17 +46,68 @@ class DebugStatement
             return $this->stmt->execute($params);
         } finally {
             // The query is logged also if it failed, so the failing query can be seen in the SQL debug output
-            ob_start(); // Start output buffering to capture debug output
-            $this->stmt->debugDumpParams(); // Dumps the parameters for logging
-            Connection::appendQueryLog(ob_get_clean()); // Log the captured output
+            if (Connection::isQueryLogEnabled()) {
+                Connection::appendQueryLog(self::interpolate($this->stmt->queryString, $params ?? []));
+            }
         }
     }
 
     /**
-     * Magic method to dynamically call methods on the underlying PDOStatement.
+     * Fills the values of the parameters into the SQL query, for display only (the query sent to the database is not
+     * affected). Placeholders inside string literals and quoted identifiers are left as they are. Values of the named
+     * parameters whose name contains "password", "token" or "secret" are masked.
      *
-     * This method proxies calls to any undefined methods directly to the wrapped PDOStatement instance, allowing for
-     * full access to PDO's methods.
+     * @param string $sql The SQL query with placeholders (? or :name).
+     * @param array $params The values of the parameters (a list for ?, an associative array for :name).
+     * @return string The SQL query with the values filled in.
+     */
+    public static function interpolate(string $sql, array $params): string
+    {
+        if ($params === []) {
+            return $sql;
+        }
+        $position = 0;
+        return preg_replace_callback(
+            '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|"(?:[^"\\\\]|\\\\.|"")*"|`[^`]*`|\?|(?<!:):([A-Za-z_]\w*)/s',
+            function (array $match) use ($params, &$position) {
+                if ($match[0] === '?') {
+                    $key = $position++;
+                    return array_key_exists($key, $params) ? self::quote($params[$key]) : '?';
+                }
+                if (isset($match[1]) && $match[1] !== '') {
+                    $name = $match[1];
+                    $key = array_key_exists($name, $params) ? $name : ':' . $name;
+                    if (!array_key_exists($key, $params)) {
+                        return $match[0];
+                    }
+                    return preg_match('/password|token|secret/i', $name) === 1
+                        ? "'" . self::MASK . "'"
+                        : self::quote($params[$key]);
+                }
+                return $match[0]; // a string literal or a quoted identifier
+            },
+            $sql
+        );
+    }
+
+    /**
+     * Formats a value as an SQL literal for display.
+     *
+     * @param mixed $value The value.
+     * @return string The SQL literal.
+     */
+    private static function quote(mixed $value): string
+    {
+        return match (true) {
+            $value === null => 'NULL',
+            is_bool($value) => $value ? '1' : '0',
+            is_int($value), is_float($value) => (string)$value,
+            default => "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], (string)$value) . "'",
+        };
+    }
+
+    /**
+     * Magic method to dynamically call methods on the underlying PDOStatement.
      *
      * @param string $name The name of the method to call on the PDOStatement.
      * @param array $arguments The arguments to pass to the method.
