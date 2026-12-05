@@ -128,9 +128,12 @@ class ViewResponse extends Response
             throw new \RuntimeException("The view file $file was not found. Check the name of the directory and the "
                 . "file, including the letter case (on Linux servers App/Views/Post and App/Views/post are different).");
         }
-        (static function (string $__file, array $__data): void {
-            extract($__data);
-            require $__file;
+        // The function has no named variables: extract() would overwrite them, so data with the key "__file" could
+        // change the file passed to require. The file and the data are read via func_get_arg(), which no key of the
+        // data can change, and EXTR_SKIP never overwrites an existing variable.
+        (static function (): void {
+            extract(func_get_arg(1), EXTR_SKIP);
+            require func_get_arg(0);
         })($file, $data);
     }
 
