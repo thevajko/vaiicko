@@ -158,6 +158,10 @@ class LoginThrottle
 
     /**
      * Deletes the counters not changed for longer than the time window (they have expired).
+     *
+     * Known limitation: the file is deleted without the lock. If another request starts a new window in the same file
+     * at the same moment, its first attempt may be lost (the request writes into the deleted file). Only expired
+     * counters are deleted, so at most the first attempt of a new window is not counted, the limit stays effective.
      */
     private function deleteExpired(): void
     {

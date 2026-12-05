@@ -311,12 +311,13 @@ a `docker/sql/02-data.sql` (pozri [Práca s Dockerom a databázou](02-Práca-s-D
 
 Autentifikátor je potomkom triedy frameworku `Framework\Auth\SessionAuthenticator`, ktorá urobí všetku spoločnú prácu: bezpečne overí
 heslo, obmedzí počet pokusov, vymení identifikátor session a CSRF token a zapamätá si používateľa v session. Potomok len povie, __kde__ sú
-používatelia uložení – implementuje tri krátke metódy:
+používatelia uložení – implementuje tri krátke metódy (štvrtá je nepovinná):
 
 | Metóda | Čo robí | Kedy ju framework volá |
 |---|---|---|
 | `findByLogin(string $login): ?IIdentity` | nájde používateľa podľa loginu z formulára, alebo vráti `null` | pri prihlásení |
 | `getPasswordHash(IIdentity $identity): ?string` | vráti hash hesla nájdeného používateľa | pri prihlásení |
+| `updatePasswordHash(IIdentity $identity, string $hash): void` | uloží nový hash hesla (nepovinná, pozri [Ako framework overuje heslo](#ako-framework-overuje-heslo)) | po úspešnom prihlásení, ak má uložený hash iné nastavenia |
 | `loadIdentity(mixed $id): ?IIdentity` | načíta používateľa podľa identifikátora uloženého v session, alebo vráti `null` | pri každej požiadavke prihláseného používateľa |
 
 Celá trieda `App\Auth\DbAuthenticator` zo šablóny (bez dokumentačných komentárov):
@@ -344,6 +345,13 @@ class DbAuthenticator extends SessionAuthenticator
     {
         /** @var User $identity */
         return $identity->getPassword();
+    }
+
+    protected function updatePasswordHash(IIdentity $identity, string $hash): void
+    {
+        /** @var User $identity */
+        $identity->setPassword($hash);
+        $identity->save();
     }
 
     protected function loadIdentity(mixed $id): ?IIdentity
@@ -606,7 +614,8 @@ $view->setTitle('Registrácia');
 
 ### Ako framework overuje heslo
 
-Metódu `authenticate()` triedy `SessionAuthenticator`, ktorá volá `findByLogin()` a `getPasswordHash()`, zvyčajne nemeníte:
+Metódu `authenticate()` triedy `SessionAuthenticator`, ktorá volá `findByLogin()` a `getPasswordHash()`, zvyčajne nemeníte (ukážka
+je mierne zjednodušená):
 
 ```php
 protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
@@ -616,7 +625,13 @@ protected function authenticate(string $username, #[\SensitiveParameter] string 
     // náhradný hash s predvolenou cenou tejto verzie PHP (pozri nižšie)
     $dummyHash = str_replace('$2y$10$', sprintf('$2y$%02d$', PASSWORD_BCRYPT_DEFAULT_COST), self::DUMMY_HASH);
     $valid = password_verify($password, $hash ?? $dummyHash);
-    return $identity !== null && $hash !== null && $valid ? $identity : null;
+    if ($identity === null || $hash === null || !$valid) {
+        return null;
+    }
+    if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {    // iná cena ako náhradný hash (pozri nižšie)
+        $this->updatePasswordHash($identity, password_hash($password, PASSWORD_DEFAULT));
+    }
+    return $identity;
 }
 ```
 
@@ -631,6 +646,12 @@ používateľov overujete úplne inak (napr. voči inému systému), prekryte v 
 - __Cena (cost) bcryptu.__ Framework náhradnému hashu nastaví predvolenú cenu danej verzie PHP (`PASSWORD_BCRYPT_DEFAULT_COST`: 10, od
   PHP 8.4 12), rovnakú, akú majú hashe z `password_hash()` s `PASSWORD_DEFAULT`. Overenie preto trvá pri neznámom aj existujúcom
   logine rovnako dlho.
+- __Obnovenie starého hashu.__ Uložený hash môže mať inú cenu: vzorový používateľ _admin_ z `docker/sql/02-data.sql` má cenu 10, hoci obraz
+  s PHP 8.5 vytvára hashe s cenou 12, inú cenu má aj hash z vlastných nastavení `password_hash()`. Overenie takého hashu trvá inak dlho ako
+  overenie náhradného hashu, takže by sa podľa času dal rozoznať. Po úspešnom prihlásení (vtedy je heslo známe) preto framework zistí funkciou
+  `password_needs_rehash()`, či má hash predvolené nastavenia, a ak nie, vytvorí nový a odovzdá ho metóde `updatePasswordHash()`.
+  `DbAuthenticator` ho uloží do databázy. Účet, ktorý sa od zmeny nastavení ešte neprihlásil, má starý hash, úplnú rovnosť času preto
+  zaručiť nemožno. Heslá vytvárajte vždy `password_hash($heslo, PASSWORD_DEFAULT)` bez vlastných nastavení.
 - __`#[\SensitiveParameter]`__ (PHP 8.2) zabezpečí, že ak počas prihlasovania vznikne chyba (napr. nedostupná databáza), heslo sa nezobrazí
   vo výpise zásobníka volaní na chybovej stránke ani v logu, namiesto neho tam bude `Object(SensitiveParameterValue)`. Uvádzajte ho pri
   každom parametri s heslom, aj vo vlastných metódach.

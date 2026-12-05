@@ -105,7 +105,34 @@ abstract class SessionAuthenticator implements IAuthenticator
         // as verifying the hashes created by password_hash()
         $dummyHash = str_replace('$2y$10$', sprintf('$2y$%02d$', PASSWORD_BCRYPT_DEFAULT_COST), self::DUMMY_HASH);
         $valid = password_verify($password, $hash ?? $dummyHash);
-        return $identity !== null && $hash !== null && $valid ? $identity : null;
+        if ($identity === null || $hash === null || !$valid) {
+            return null;
+        }
+        // A hash with another cost (an older PHP version, data from an SQL script, own options) would take another time
+        // to verify than the dummy hash, so the existing login could be told apart by the time. After a successful
+        // login it is replaced by a hash with the default settings (the password is known only now).
+        if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
+            try {
+                $this->updatePasswordHash($identity, password_hash($password, PASSWORD_DEFAULT));
+            } catch (\Throwable $e) {
+                // the login itself succeeded, the old hash stays valid
+                error_log('Vaiicko: the password hash of the user could not be updated: ' . $e->getMessage());
+            }
+        }
+        return $identity;
+    }
+
+    /**
+     * Saves a new password hash of the user (with the default settings of password_hash()). Called after a successful
+     * login if the stored hash was created with other settings, e.g. a lower cost on an older PHP version.
+     *
+     * The default implementation does nothing (the old hash stays). DbAuthenticator saves it to the database.
+     *
+     * @param IIdentity $identity The user found by findByLogin().
+     * @param string $hash The new hash created by password_hash($password, PASSWORD_DEFAULT).
+     */
+    protected function updatePasswordHash(IIdentity $identity, string $hash): void
+    {
     }
 
     /**

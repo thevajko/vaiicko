@@ -44,6 +44,20 @@ class DbAuthenticator extends SessionAuthenticator
     }
 
     /**
+     * Saves the new password hash after a successful login if the stored one used other settings (e.g. a lower cost
+     * from an older PHP version or from docker/sql/02-data.sql).
+     *
+     * @param IIdentity $identity The logged-in user.
+     * @param string $hash The new hash created by password_hash().
+     */
+    protected function updatePasswordHash(IIdentity $identity, string $hash): void
+    {
+        /** @var User $identity */
+        $identity->setPassword($hash);
+        $identity->save();
+    }
+
+    /**
      * Loads the logged-in user by the ID stored in the session (in every request).
      *
      * @param mixed $id The ID of the user.
