@@ -180,7 +180,6 @@ modelu, ktoré zodpovedajú stĺpcom tabuľky, musia byť `protected` (alebo `pu
 | `delete(): void` | Zmaže záznam. Ak už neexistuje, vyhodí `ModelNotFoundException` (→ _404_). Model, ktorý nebol uložený, nezmaže nič. |
 | `getOneRelated(string $modelClass, ?string $refColumn = null): mixed` | Záznam, na ktorý model odkazuje cudzím kľúčom (vzťah N:1), napr. `$post->getOneRelated(User::class)` cez stĺpec `userId`. |
 | `getAllRelated(string $modelClass, ?string $refColumn = null, ?string $where = null, array $whereParams = []): array` | Záznamy, ktoré odkazujú na tento model (vzťah 1:N), voliteľne s ďalšou podmienkou, napr. `$user->getAllRelated(Post::class, where: '`published` = ?', whereParams: [1])`. Pozri [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md). |
-| `setFromRequest(Request $request, ?array $fields = null): array` | __Zastarané__ (od verzie 4). Obal nad `fill($request->post(), $fields)`, pri inej metóde ako POST chyba 405. V novom kóde používajte `fill()`. |
 | `jsonSerialize(): array\|stdClass` | Volá ju `json_encode()` a `$this->json($model)`: vlastnosti zo zoznamu `$jsonFields` (prázdny zoznam dá `{}`). Bez neho chyba `LogicException` (pozri nižšie). |
 
 ### Statické vlastnosti a konštanty (nastavenie v modeli)

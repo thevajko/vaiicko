@@ -7,8 +7,6 @@ use Framework\DB\Connection;
 use Framework\DB\DefaultConventions;
 use Framework\DB\IDbConvention;
 use Framework\DB\ResultSet;
-use Framework\Http\HttpException;
-use Framework\Http\Request;
 use PDO;
 use PDOException;
 
@@ -160,26 +158,6 @@ abstract class Model implements \JsonSerializable
             $this->{$key} = $converted;
         }
         return $invalid;
-    }
-
-    /**
-     * Populates the model's properties with the data of a form sent by POST.
-     *
-     * @deprecated Since 4.0, use `$model->fill($request->post(), [...])` in an action with #[AllowedMethods('POST')].
-     *             The model should not depend on the HTTP request. Kept for the applications from version 3.
-     *
-     * @param Request $request The incoming HTTP request.
-     * @param string[]|null $fields Names of properties allowed to be set; null uses `static::$fillable`.
-     * @return string[] Names of the properties not set because their value does not fit the type.
-     * @throws Exception If the list of allowed properties is required but not defined.
-     * @throws HttpException 405 if the request is not POST.
-     */
-    public function setFromRequest(Request $request, ?array $fields = null): array
-    {
-        if (!$request->isPost()) {
-            throw new HttpException(405, 'setFromRequest() reads only the data of a form sent by the POST method.');
-        }
-        return $this->fill($request->post(), $fields);
     }
 
     /**

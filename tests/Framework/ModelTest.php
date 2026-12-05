@@ -3,7 +3,6 @@
 namespace Tests\Framework;
 
 use Framework\Core\Model;
-use Framework\Http\Request;
 use PHPUnit\Framework\TestCase;
 
 class ModelUser extends Model
@@ -81,45 +80,22 @@ class ModelTest extends TestCase
         }
     }
 
-    public function testSetFromRequestConvertsByType(): void
+    public function testFillConvertsByType(): void
     {
-        $_SERVER['REQUEST_METHOD'] = 'POST';
-        $_POST = ['id' => '9', 'name' => 'Pen', 'count' => '', 'price' => '1.5', 'active' => 'on'];
-        try {
-            $product = new ModelProduct();
-            $invalid = $product->setFromRequest(new Request(), ['id', 'name', 'count', 'price', 'active']);
-            $this->assertSame([], $invalid);
-            $this->assertNull($product->id, 'the primary key is never set');
-            $this->assertSame('Pen', $product->name);
-            $this->assertNull($product->count, 'an empty number field is null');
-            $this->assertSame(1.5, $product->price);
-            $this->assertTrue($product->active);
+        $product = new ModelProduct();
+        $data = ['id' => '9', 'name' => 'Pen', 'count' => '', 'price' => '1.5', 'active' => 'on'];
+        $this->assertSame([], $product->fill($data, ['id', 'name', 'count', 'price', 'active']));
+        $this->assertNull($product->id, 'the primary key is never set');
+        $this->assertSame('Pen', $product->name);
+        $this->assertNull($product->count, 'an empty number field is null');
+        $this->assertSame(1.5, $product->price);
+        $this->assertTrue($product->active);
 
-            $_POST = ['name' => ['x'], 'count' => '5abc', 'price' => 'abc', 'active' => 'maybe'];
-            $product = new ModelProduct();
-            $invalid = $product->setFromRequest(new Request(), ['name', 'count', 'price', 'active']);
-            $this->assertSame(['name', 'count', 'price', 'active'], $invalid);
-            $this->assertNull($product->name, 'an invalid value is not set');
-            $this->assertNull($product->count);
-        } finally {
-            $_POST = [];
-            unset($_SERVER['REQUEST_METHOD']);
-        }
-    }
-
-    public function testSetFromRequestRejectsGet(): void
-    {
-        $_SERVER['REQUEST_METHOD'] = 'GET';
-        $_GET = ['name' => 'set by a link'];
-        try {
-            (new ModelProduct())->setFromRequest(new Request(), ['name']);
-            $this->fail('No error for GET');
-        } catch (\Framework\Http\HttpException $e) {
-            $this->assertSame(405, $e->getCode());
-        } finally {
-            $_GET = [];
-            unset($_SERVER['REQUEST_METHOD']);
-        }
+        $product = new ModelProduct();
+        $data = ['name' => ['x'], 'count' => '5abc', 'price' => 'abc', 'active' => 'maybe'];
+        $this->assertSame(['name', 'count', 'price', 'active'], $product->fill($data, ['name', 'count', 'price', 'active']));
+        $this->assertNull($product->name, 'an invalid value is not set');
+        $this->assertNull($product->count);
     }
 
     public function testFillDoesNotNeedRequest(): void

@@ -101,8 +101,7 @@ Metóda `fill()` dodržiava tieto pravidlá:
 > __Pozor!__ `fill()` volajte len v akciách, ktoré prijímajú výhradne _POST_ (`#[AllowedMethods('POST')]`), a len s dátami formulára
 > (`$request->post()`), nikdy s parametrami z URL adresy. Prečo, vysvetľuje kapitola [Spracovanie formulárov](20-Spracovanie-formulárov.md).
 
-> __Poznámka:__ Aplikácie z verzie 3 používali metódu `setFromRequest($request, [...])`. Stále existuje, ale je zastaraná (_deprecated_) –
-> volá `fill($request->post(), [...])` a pri inej požiadavke ako _POST_ skončí chybou 405. V novom kóde používajte `fill()`.
+> __Poznámka:__ Aplikácie z verzie 3 používali metódu `setFromRequest($request, [...])`. Vo verzii 4 už nie je, nahrádza ju `fill()`.
 
 ## Ukladanie zmien v modeli
 

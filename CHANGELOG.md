@@ -26,6 +26,8 @@ Aplikácia napísaná pre verziu 3 vo verzii 4 bez úprav nebude fungovať. Post
 - __Akcia__ je len verejná, nestatická metóda kontroléra s návratovým typom `Response`. Názov akcie v URL musí presne zodpovedať názvu
   metódy a názov kontroléra názvu triedy, vrátane veľkosti písmen, na každom operačnom systéme. Verejné metódy zdedené od
   `BaseController` (napr. `authorize()`) nie sú akcie.
+- __Metóda `setFromRequest()` bola odstránená.__ Model nastavíte z formulára metódou `$model->fill($request->post(), [...])` so zoznamom
+  povolených vlastností.
 - __Presmerovanie__ posiela kód _302_ namiesto _301_.
 - __Neprihlásený používateľ pri AJAX/`fetch()`__ dostane _401_ namiesto presmerovania na prihlásenie.
 - __`orderBy` v `getAll()`__ prijme len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka.
@@ -117,7 +119,7 @@ Aplikácia napísaná pre verziu 3 vo verzii 4 bez úprav nebude fungovať. Post
 
 - `fill(array $data, ?array $fields)`: nastaví model z formulára so zoznamom povolených vlastností, prevedie hodnoty podľa typu vlastnosti
   (aj zjednotené typy, napr. `int|float`), nezaškrtnutý checkbox nastaví na `false` a vráti zoznam polí, ktorých hodnota sa do typu
-  nezmestila. `setFromRequest()` je zastaraná a prijme len POST.
+  nezmestila. Nahrádza metódu `setFromRequest()`, ktorá bola odstránená (model nezávisí od HTTP požiadavky).
 - `getOneOrFail()`, `$tableName`, `$jsonFields`, `Model::configure()`.
 - `save()` načíta hodnoty doplnené databázou (napr. `DEFAULT CURRENT_TIMESTAMP`), `delete()` neexistujúceho záznamu vyhodí
   `ModelNotFoundException`.

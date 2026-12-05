@@ -28,7 +28,7 @@ V tomto návode nájdete:
 | Vlastný autentifikátor | metóda `authenticate()` | stačí `findByLogin()`, `getPasswordHash()` a `loadIdentity()`, heslo bezpečne overí framework | [Autentifikácia](docs/25-Autentifikácia.md) |
 | Oznámenia po presmerovaní | ručne cez session | `$this->flash('success', 'text')`, layout ich zobrazí (`$flash`) | [Session a cookies](docs/22-Session-a-cookies.md#oznámenia-po-presmerovaní-flash-správy) |
 | Povolené HTTP metódy akcie | ručná kontrola `isPost()` | atribút `#[AllowedMethods('POST')]` (s riadkom `use Framework\Http\AllowedMethods;`, bez neho chyba), inak _405_ | [Spracovanie formulárov](docs/20-Spracovanie-formulárov.md) |
-| Nastavenie modelu z formulára | `setFromRequest($request)` | `$model->fill($request->post(), ['title', ...])` so zoznamom povolených vlastností; nezaškrtnutý checkbox nastaví `false` (`setFromRequest()` je zastaraná) | [Ukladanie dát modelu do DB](docs/16-Ukladanie-modelu-do-DB.md) |
+| Nastavenie modelu z formulára | `setFromRequest($request)` | `$model->fill($request->post(), ['title', ...])` so zoznamom povolených vlastností; nezaškrtnutý checkbox nastaví `false` (`setFromRequest()` už neexistuje) | [Ukladanie dát modelu do DB](docs/16-Ukladanie-modelu-do-DB.md) |
 | Neexistujúci záznam | ručná kontrola `getOne() === null` | `Model::getOneOrFail($id)`, inak _404_ | [Načítanie dát do modelu](docs/15-Načítanie-dát-do-modelu.md) |
 | Kontrola vlastníka | ručne `throw new HttpException(403)` | `$this->abortUnless($post->getUserId() === $this->user->getId())` | [Autorizácia](docs/26-Autorizácia.md) |
 | Validácia formulárov | ručne | trieda `Framework\Support\Validator` s chybami pri jednotlivých poliach | [Spracovanie formulárov](docs/20-Spracovanie-formulárov.md) |
@@ -183,7 +183,7 @@ Odkazy (`<a href="...">`), ktoré niečo mažú alebo menia, zmeňte na formulá
 ohlási chybu (predtým by obmedzenie potichu ignoroval). GET požiadavky CSRF token nekontrolujú, takže takýto odkaz by mohol zneužiť
 ktorýkoľvek cudzí web. Nástroj `php tools/routes.php` vypíše akcie, ktoré podľa názvu menia dáta a prijímajú GET.
 
-Ak používate `setFromRequest()`, nahraďte ho volaním `$model->fill($request->post(), [...])` v akcii s `#[AllowedMethods('POST')]`.
+Metóda `setFromRequest()` vo verzii 4 už nie je. Nahraďte ju volaním `$model->fill($request->post(), [...])` v akcii s `#[AllowedMethods('POST')]`.
 `fill()` nastaví povolenú vlastnosť typu `bool`, ktorá vo formulári chýba (nezaškrtnutý checkbox), na `false`.
 
 ### 7. Prihlásenie
@@ -251,6 +251,7 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6). Akcia `logout` po 
 | _The file .env is missing_ | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |
 | _The attribute #[AllowedMethods] ... means the class App\Controllers\AllowedMethods_ | chýba `use` | doplňte `use Framework\Http\AllowedMethods;` |
 | _The data for the view ... use the reserved name(s)_ | dáta pohľadu s názvom `user` a pod. | premenujte ich |
+| _Call to undefined method ...::setFromRequest()_ | metóda vo verzii 4 nie je | použite `$model->fill($request->post(), [...])` (krok 6) |
 | _The property $... of the model ... is private_ | súkromná vlastnosť modelu | zmeňte ju na `protected` |
 | _Model ... has no list of properties for JSON_ | model poslaný do JSON nemá `$jsonFields` | doplňte `$jsonFields` do modelu, alebo zostavte pole v kontroléri |
 | `docker compose up` hlási, že `../.env` neexistuje | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |

@@ -475,8 +475,6 @@ nastaviť aj z iného poľa než z formulára. Volajte ju však len v akciách s
 
 > __Poznámka:__ `Validator::number()` aj `fill()` prijmú desatinnú bodku aj čiarku (`12.5` aj `12,5`), do vlastnosti `?float` sa uloží číslo.
 
-> __Poznámka:__ Staršia metóda `setFromRequest($request, [...])` ešte existuje, ale je zastaraná (_deprecated_). V novom kóde používajte `fill()`.
-
 ## Ďalšie prvky formulára
 
 ### Zaškrtávacie pole (checkbox)
