@@ -122,8 +122,8 @@ Súbor `phpunit.phar` necommitujte – doplňte ho do súboru `.gitignore`.
 ### GitHub Actions
 
 Testy sa spúšťajú aj automaticky na GitHube (_GitHub Actions_) pri každom `push` do ľubovoľnej vetvy a pri každom _pull request_ do vetvy
-`master`. Postup je v súbore `.github/workflows/tests.yml`: na PHP 8.3 (najstaršia testovaná), PHP 8.5 (verzia v Docker obraze)
-a PHP 8.6 (najnovšia) s databázou MariaDB 11 sa postupne
+`master`. Postup je v súbore `.github/workflows/tests.yml`: na PHP 8.3 (najstaršia testovaná), PHP 8.5
+a PHP 8.6 (verzia v Docker obraze) s databázou MariaDB 11 sa postupne
 
 1. skontroluje syntax všetkých súborov PHP (`php -l`),
 2. spustia testy PHPUnit – na GitHube musia prebehnúť __všetky__, aj databázové: premenná `TESTS_REQUIRE_DB` zmení ich preskočenie

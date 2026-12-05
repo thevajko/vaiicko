@@ -647,7 +647,7 @@ používateľov overujete úplne inak (napr. voči inému systému), prekryte v 
   PHP 8.4 12), rovnakú, akú majú hashe z `password_hash()` s `PASSWORD_DEFAULT`. Overenie preto trvá pri neznámom aj existujúcom
   logine rovnako dlho.
 - __Obnovenie starého hashu.__ Uložený hash môže mať inú cenu: vzorový používateľ _admin_ z `docker/sql/02-data.sql` má cenu 10, hoci obraz
-  s PHP 8.5 vytvára hashe s cenou 12, inú cenu má aj hash z vlastných nastavení `password_hash()`. Overenie takého hashu trvá inak dlho ako
+  s PHP 8.6 vytvára hashe s cenou 12, inú cenu má aj hash z vlastných nastavení `password_hash()`. Overenie takého hashu trvá inak dlho ako
   overenie náhradného hashu, takže by sa podľa času dal rozoznať. Po úspešnom prihlásení (vtedy je heslo známe) preto framework zistí funkciou
   `password_needs_rehash()`, či má hash predvolené nastavenia, a ak nie, vytvorí nový a odovzdá ho metóde `updatePasswordHash()`.
   `DbAuthenticator` ho uloží do databázy. Účet, ktorý sa od zmeny nastavení ešte neprihlásil, má starý hash, úplnú rovnosť času preto

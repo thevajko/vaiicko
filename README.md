@@ -103,7 +103,7 @@ the chapter about security in `docs`).
 The Framework has a basic configuration for running and debugging web applications in the `<root>/docker` directory. 
 All necessary services are set in `docker-compose.yml` file. After starting them, it creates the following services:
 
-- web server (Apache) with the __PHP 8.5__
+- web server (Apache) with the __PHP 8.6__
 - MariaDB database server with a created _database_ named according `MARIADB_DATABASE` environment variable
 - Adminer application for MariaDB administration
 

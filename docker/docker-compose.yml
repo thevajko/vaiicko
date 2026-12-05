@@ -5,7 +5,7 @@ name: vaiicko_fw_v4
 
 services:
   web:
-    image: ghcr.io/thevajko/vaii-web-server:main
+    image: ghcr.io/thevajko/vaii-web-server:8.6
     environment:
       - APACHE_DOCUMENT_ROOT=/var/www/html/public
       # Xdebug does not print "Could not connect to debugging client" when no debugger (IDE) is listening

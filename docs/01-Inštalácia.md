@@ -20,7 +20,7 @@ Alternatívne je možné vytvoriť vlastné behové prostredie s týmito SW komp
 - Webový server s nainštalovanou podporou PHP (napr. Apache z balíka _XAMPP_), ktorého _document root_ môžete nastaviť na adresár `public`
   (pozri nižšie)
 - PHP vo verzii __8.2__ alebo vyššej s rozšíreniami `pdo_mysql`, `mbstring` a `fileinfo`. Odporúčame rovnakú verziu, ako obsahuje _Docker_
-  konfigurácia (PHP 8.5 – presnú verziu zistíte postupom uvedeným nižšie).
+  konfigurácia (PHP 8.6 – presnú verziu zistíte postupom uvedeným nižšie).
 - MariaDB v10 (MySQL v5.7) a vyššia
 
 ## Prečo Docker?
@@ -113,7 +113,7 @@ Ak používate vývojové prostredie _PhpStorm_ alebo _Visual Studio Code_, kont
 Niekoľko doplňujúcich informácií ku konfigurácii:
 
 - __www document root__ je nastavený na adresár `public` v adresári projektu. Aplikácia je dostupná na adrese [http://localhost/](http://localhost/)
-- __web server__ je vytvorený z obrazu [ghcr.io/thevajko/vaii-web-server:main](https://github.com/thevajko/vaii-web-server) a obsahuje Apache s __PHP 8.3__
+- __web server__ je vytvorený z obrazu [ghcr.io/thevajko/vaii-web-server:8.6](https://github.com/thevajko/vaii-web-server) a obsahuje Apache s __PHP 8.6__
   a rozšírením __Xdebug 3__ na ladenie PHP kódu (port __9003__, režim "auto-start"). Premenná `XDEBUG_CONFIG=log_level=0` v `docker-compose.yml`
   vypína hlásenie _Could not connect to debugging client_, ktoré by sa inak zapisovalo pri každej požiadavke, keď vo vývojovom prostredí
   nebeží ladenie.

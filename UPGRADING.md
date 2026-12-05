@@ -75,7 +75,7 @@ Z verzie 4 prevezmite aj tieto súbory:
 |---|---|
 | `public/index.php` | načítanie `.env` a vytvorenie aplikácie s konfiguráciou |
 | `public/uploads/.htaccess` | zákaz spúšťania skriptov v adresári s nahranými súbormi |
-| `docker/docker-compose.yml` | databáza číta heslá zo súboru `.env` |
+| `docker/docker-compose.yml` | databáza číta heslá zo súboru `.env`, web server je obraz s PHP 8.6 (`vaii-web-server:8.6`) |
 | `.env.example` | vzor súboru s heslami |
 | `.htaccess`, `public/.htaccess` | poistka: ak koreň webu nie je `public/` (napr. XAMPP), súbory mimo `public/` (aj `.env`) nie sú dostupné |
 | `tools/` | nástroje `routes.php`, `check-views.php` a `migrate.php` |
