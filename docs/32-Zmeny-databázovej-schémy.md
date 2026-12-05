@@ -107,6 +107,20 @@ s návratovým kódom 1. Zlyhaná migrácia sa __nezapíše__ ako vykonaná, tak
 2. Ak súbor obsahoval viac príkazov a niektoré pred chybou prebehli, vráťte ich ručne v _Admineri_ (alebo ich zo súboru odstráňte).
 3. Spustite `tools/migrate.php` znova.
 
+### Hranice nástroja
+
+`tools/migrate.php` je zámerne jednoduchý nástroj: vykoná nové súbory SQL v abecednom poradí a zapamätá si ich názvy. Na semestrálnu prácu
+stačí, ale veľké nástroje na migrácie (napr. _Doctrine Migrations_, _Phinx_) vedia viac. Počítajte s týmito hranicami:
+
+- __Zmena sa nedá vrátiť.__ Nástroj nemá „spätné“ migrácie (_rollback_). Chybnú zmenu opravíte novou migráciou.
+- __Zlyhaná migrácia môže zostať vykonaná čiastočne.__ Zmeny štruktúry (`CREATE`, `ALTER`, `DROP`) databáza potvrdí okamžite, preto platí
+  pravidlo jedna zmena v jednom súbore (pozri vyššie).
+- __Nekoordinuje súbežné spustenia.__ Ak nástroj spustíte dvakrát naraz (napr. v dvoch termináloch alebo ho spustí skript pri nasadení
+  a súčasne vy ručne), obe spustenia vidia tie isté nevykonané migrácie a obe ich začnú vykonávať. Druhé zvyčajne skončí chybou (tabuľka
+  alebo stĺpec už existuje), migrácia s príkazom `INSERT` však môže vložiť dáta dvakrát. Nástroj preto vždy spúšťajte len raz a počkajte,
+  kým skončí. Ak sa to predsa stane, pozrite `--status` a skontrolujte údaje v _Admineri_.
+- __Nepozná závislosti medzi migráciami__, len poradie podľa názvu. Preto názov začína dátumom a poradovým číslom.
+
 ## Typické zmeny: ALTER TABLE
 
 Štruktúru existujúcej tabuľky mení príkaz `ALTER TABLE`. Najčastejšie zmeny v syntaxi MariaDB:
