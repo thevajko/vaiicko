@@ -93,7 +93,8 @@ Metóda `fill()` dodržiava tieto pravidlá:
   nastaví na `false` – inak by sa zaškrtnuté pole nedalo nikdy odškrtnúť.
 * Hodnotu, ktorá k typu nesedí (aj pole hodnôt, napr. `title[]=...`), __nenastaví__ a názov vlastnosti vráti v poli:
   `$invalid = $post->fill(...)`. Tento zoznam neignorujte, inak sa záznam uloží s pôvodnou hodnotou a používateľ uvidí hlásenie o úspechu.
-  Metódou validátora `$validator->addInvalid($post->fill(...))` sa z neho stanú chyby formulára (príklad nižšie).
+  Metódou validátora `$validator->addInvalid($post->fill(...))` sa z neho stanú chyby formulára (pozri
+  [Spracovanie formulárov](20-Spracovanie-formulárov.md#nastavenie-modelu-metódou-fill)).
 * Obsah hodnôt (dĺžku textu, rozsah čísla, povinnosť) nekontroluje. Na to slúži trieda `Validator`
   (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)).
 
@@ -160,19 +161,12 @@ $this->abortUnless($post->getUserId() === $this->user->getId());  // cudzí → 
 ## Príklad: akcia na pridanie aj úpravu
 
 Často sa na pridanie aj úpravu používa jeden formulár a jedna akcia. Či ide o nový záznam, rozhodne skryté pole `id` vo formulári: pri novom
-príspevku je prázdne, pri úprave obsahuje identifikátor. Akcia `save` kontroléra `PostController` (celý kontrolér aj s formulárom nájdete
-v kapitole [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md), validáciu vysvetľuje kapitola
-[Spracovanie formulárov](20-Spracovanie-formulárov.md)):
+príspevku je prázdne, pri úprave obsahuje identifikátor. Akcia `save` kontroléra `PostController` preto
+najskôr podľa poľa `id` model buď načíta, alebo vytvorí. Ďalej už postupuje rovnako – `save()` sám rozhodne, či vykoná `INSERT` alebo
+`UPDATE`. Toto je jadro akcie; celú akciu aj s validáciou vysvetľuje kapitola [Spracovanie formulárov](20-Spracovanie-formulárov.md#kontrolér)
+a celý kontrolér je v kapitole [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md#krok-3-kontrolér-postcontroller):
 
 ```php
-use App\Models\Post;
-use Framework\Http\AllowedMethods;
-use Framework\Http\Request;
-use Framework\Http\Responses\Response;
-use Framework\Support\Validator;
-
-// ...
-
     #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
@@ -185,17 +179,8 @@ use Framework\Support\Validator;
             $post->setUserId($this->user->getId());   // autor je prihlásený používateľ, nikdy hodnota z formulára
         }
 
-        $validator = new Validator($request->post(),
-            ['title' => 'Nadpis', 'text' => 'Text', 'published' => 'Zverejnený']);
-        $validator->required('title')->maxLength('title', 100)
-                  ->required('text')->maxLength('text', 5000);
-        // fill() vráti polia, ktorých hodnota sa nezmestí do typu (napr. published=abc): aj to sú chyby formulára
-        $validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
+        // ... validácia a $validator->addInvalid($post->fill(...)), pri chybe znova formulár (kapitola 20)
 
-        if ($validator->fails()) {
-            // formulár znova, s chybami a so zadanými údajmi
-            return $this->html(['post' => $post, 'errors' => $validator->errors()], 'form');
-        }
         $post->save();                                // INSERT alebo UPDATE
         $this->flash('success', 'Príspevok bol uložený.');
         return $this->redirect($this->url('post.index'));

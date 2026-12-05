@@ -68,34 +68,17 @@ Prehľad všetkých metód triedy `Request` je v kapitole [Prehľad API framewor
 
 ## Kontrolér
 
-Toto je vzorový kontrolér `App/Controllers/PostController.php` pre správu príspevkov. Pracuje s tabuľkou `posts` a modelom `App\Models\Post`
-(vlastnosti `id`, `userId`, `title`, `text`, `published`, `createdAt`, pozri [Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md)).
-Ako ho vytvoriť krok za krokom, ukazuje kapitola [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md).
+Príklady v tejto kapitole patria ku kontroléru `App/Controllers/PostController.php` pre správu príspevkov. Pracuje s tabuľkou `posts`
+a modelom `App\Models\Post` (vlastnosti `id`, `userId`, `title`, `text`, `published`, `createdAt`, pozri
+[Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md)). Celý kontrolér aj s akciami `index` a `delete` a metódou `authorize()` je
+v kapitole [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md#krok-3-kontrolér-postcontroller). Formulára sa týkajú tieto
+tri akcie:
 
 ```php
-<?php
-
-namespace App\Controllers;
-
-use App\Models\Post;
-use Framework\Core\BaseController;
 use Framework\Http\AllowedMethods;
-use Framework\Http\Request;
-use Framework\Http\Responses\Response;
 use Framework\Support\Validator;
 
-class PostController extends BaseController
-{
-    // zoznam vidí každý, ostatné akcie len prihlásený používateľ (vlastníka kontrolujú akcie)
-    public function authorize(Request $request, string $action): bool
-    {
-        return $action === 'index' || $this->user->isLoggedIn();
-    }
-
-    public function index(Request $request): Response
-    {
-        return $this->html(['posts' => Post::getAll(orderBy: '`createdAt` DESC')]);
-    }
+// ...
 
     public function add(Request $request): Response
     {
@@ -136,46 +119,28 @@ class PostController extends BaseController
         $this->flash('success', 'Príspevok bol uložený.');
         return $this->redirect($this->url('post.index'));
     }
-
-    #[AllowedMethods('POST')]
-    public function delete(Request $request): Response
-    {
-        $post = Post::getOneOrFail($request->postInt('id', min: 1));
-        $this->abortUnless($post->getUserId() === $this->user->getId());
-        $post->delete();
-        $this->flash('success', 'Príspevok bol zmazaný.');
-        return $this->redirect($this->url('post.index'));
-    }
-}
 ```
 
 Všimnite si:
 
 * Akcie `add`, `edit` a `save` používajú __jeden spoločný pohľad__ `form.view.php` (druhý parameter metódy `html()`). Nový a existujúci
   príspevok sa rozlišujú podľa skrytého poľa `id`: prázdne pole znamená nový príspevok.
-* Každá akcia, ktorá pracuje s existujúcim príspevkom (`edit`, `save`, `delete`), ho načíta metódou `getOneOrFail()` (neexistuje → chyba 404)
-  a overí vlastníka metódou `abortUnless()` (cudzí príspevok → chyba 403). Kontrola musí byť aj v `edit`, nielen v `save`, inak by si ktokoľvek
-  mohol cudzí príspevok aspoň prečítať vo formulári. Podrobnosti sú v kapitole [Autorizácia](26-Autorizácia.md).
-* Autora nového príspevku nastaví akcia z prihláseného používateľa (`$this->user->getId()`). Formulár pole `userId` nemá a ani nesmie mať –
-  hodnotu z formulára by si používateľ mohol zmeniť. Preto `userId` nie je ani v zozname povolených polí metódy `fill()`.
-* Metóda `authorize()` pustí k zoznamu každého a k ostatným akciám len prihláseného používateľa, neprihláseného framework presmeruje na
-  prihlásenie. Prihlásiť sa môžete hneď (používateľ _admin_, heslo _admin_), podrobnosti sú v kapitole [Autentifikácia](25-Autentifikácia.md).
-* Akcie `save` a `delete` menia dáta, preto majú atribút `#[AllowedMethods('POST')]` a na začiatku súboru riadok
-  `use Framework\Http\AllowedMethods;`.
+* Akcie `edit` aj `save` existujúci príspevok načítajú metódou `getOneOrFail()` (neexistuje → 404) a overia vlastníka metódou
+  `abortUnless()` (cudzí → 403). Kontrola musí byť aj v `edit`, inak by si ktokoľvek mohol cudzí príspevok prečítať vo formulári
+  (pozri [Autorizácia](26-Autorizácia.md)).
+* Autora nového príspevku nastaví akcia z prihláseného používateľa. Formulár pole `userId` nemá a ani nesmie mať, preto nie je ani
+  v zozname povolených polí metódy `fill()`.
+* Akcia `save` mení dáta, preto má atribút `#[AllowedMethods('POST')]` a na začiatku súboru riadok `use Framework\Http\AllowedMethods;`.
 
 ## Pohľad s formulárom
 
-Pohľad `App/Views/Post/form.view.php`:
+Pohľad `App/Views/Post/form.view.php` (celý je v kapitole
+[Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md#krok-6-formulár-na-pridanie-a-úpravu)) má túto kostru:
 
 ```php
 <?php
-
 /** @var \App\Models\Post $post */
 /** @var array<string, string[]> $errors */
-/** @var \Framework\Support\LinkGenerator $link */
-/** @var \Framework\Http\Csrf $csrf */
-/** @var \Framework\Support\View $view */
-
 $view->setTitle($post->getId() === null ? 'Nový príspevok' : 'Úprava príspevku');
 ?>
 
@@ -192,24 +157,7 @@ $view->setTitle($post->getId() === null ? 'Nový príspevok' : 'Úprava príspev
         <?php endforeach ?>
     </div>
 
-    <div class="mb-3">
-        <label for="text" class="form-label">Text</label>
-        <textarea id="text" name="text" rows="6"
-                  class="form-control <?= isset($errors['text']) ? 'is-invalid' : '' ?>"><?= e($post->getText()) ?></textarea>
-        <?php foreach ($errors['text'] ?? [] as $error) : ?>
-            <div class="invalid-feedback"><?= e($error) ?></div>
-        <?php endforeach ?>
-    </div>
-
-    <div class="form-check mb-3">
-        <input type="checkbox" id="published" name="published" value="1"
-               class="form-check-input <?= isset($errors['published']) ? 'is-invalid' : '' ?>"
-            <?= $post->isPublished() ? 'checked' : '' ?>>
-        <label for="published" class="form-check-label">Zverejnený</label>
-        <?php foreach ($errors['published'] ?? [] as $error) : ?>
-            <div class="invalid-feedback"><?= e($error) ?></div>
-        <?php endforeach ?>
-    </div>
+    <!-- pole text (textarea) a zaškrtávacie pole published majú rovnakú stavbu -->
 
     <button type="submit" class="btn btn-primary">Uložiť</button>
     <a href="<?= $link->url('post.index') ?>" class="btn btn-secondary">Späť</a>
@@ -221,8 +169,8 @@ $view->setTitle($post->getId() === null ? 'Nový príspevok' : 'Úprava príspev
   a otvorili cestu pre útok XSS (pozri [Bezpečnosť](27-Bezpečnosť.md)).
 * Hodnoty polí sa berú z modelu `$post`. Pri pridaní je model prázdny, pri úprave načítaný z databázy a po neúspešnej validácii obsahuje to,
   čo používateľ zadal. Jeden pohľad tak slúži pre všetky tri situácie.
-* Chyby sa zobrazujú pri jednotlivých poliach (pozri [Zobrazenie chýb pri poliach](#zobrazenie-chýb-pri-poliach)).
-* Titulok stránky nastavuje `$view->setTitle()` (pozri [Rozloženie celej stránky](12-Rozloženie-celej-stránky.md)).
+* Chyby sa zobrazujú pri jednotlivých poliach (pozri [Zobrazenie chýb pri poliach](#zobrazenie-chýb-pri-poliach)), zaškrtávacie pole
+  opisuje časť [Zaškrtávacie pole (checkbox)](#zaškrtávacie-pole-checkbox).
 * Zaškrtávacie pole _Zverejnený_ len uloží príznak `published` do databázy. __Viditeľnosť príspevku samo neobmedzuje__ – akcia `index`
   v tomto príklade zobrazuje všetky príspevky každému návštevníkovi. Ak majú byť nezverejnené príspevky skryté, musí ich vynechať dopyt
   v akcii (napr. `` Post::getAll('`published` = 1') ``), pozri úlohu 1 v kapitole
@@ -534,12 +482,20 @@ nastaviť aj z iného poľa než z formulára. Volajte ju však len v akciách s
 ### Zaškrtávacie pole (checkbox)
 
 ```php
-<input type="checkbox" id="published" name="published" value="1" class="form-check-input"
-    <?= $post->isPublished() ? 'checked' : '' ?>>
+<div class="form-check mb-3">
+    <input type="checkbox" id="published" name="published" value="1"
+           class="form-check-input <?= isset($errors['published']) ? 'is-invalid' : '' ?>"
+        <?= $post->isPublished() ? 'checked' : '' ?>>
+    <label for="published" class="form-check-label">Zverejnený</label>
+    <?php foreach ($errors['published'] ?? [] as $error) : ?>
+        <div class="invalid-feedback"><?= e($error) ?></div>
+    <?php endforeach ?>
+</div>
 ```
 
 Zaškrtnuté pole pošle `published=1`, nezaškrtnuté sa __neodošle vôbec__. Ak je vlastnosť modelu typu `?bool` a je v zozname povolených polí,
-`fill()` ju v oboch prípadoch nastaví správne (`true`, resp. `false`). V databáze zodpovedá typu `TINYINT(1)`. Validovať ho netreba.
+`fill()` ju v oboch prípadoch nastaví správne (`true`, resp. `false`). V databáze zodpovedá typu `TINYINT(1)`. Pravidlo validátora nepotrebuje:
+podvrhnutú hodnotu (napr. `published=abc`) `fill()` nenastaví a `addInvalid()` z nej urobí chybu, ktorú pohľad zobrazí pri poli.
 
 ### Výber zo zoznamu (select)
 
@@ -624,27 +580,9 @@ Nahrávanie súborov je popísané v kapitole [Nahrávanie súborov](21-Nahráva
 
 ## Zmazanie záznamu
 
-Zmazanie mení dáta, preto ho nespúšťa odkaz, ale malý formulár s metódou POST, CSRF tokenom a identifikátorom v skrytom poli. Napríklad
-v zozname príspevkov `App/Views/Post/index.view.php`:
-
-```php
-<?php if ($user->isLoggedIn() && $post->getUserId() === $user->getId()) : ?>
-    <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>" class="btn btn-sm btn-primary">Upraviť</a>
-    <form method="post" action="<?= $link->url('post.delete') ?>" class="d-inline"
-          data-confirm="Naozaj chcete príspevok zmazať?">
-        <?= $csrf->field() ?>
-        <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
-        <button type="submit" class="btn btn-sm btn-danger">Zmazať</button>
-    </form>
-<?php endif ?>
-```
-
-Atribút `data-confirm` zobrazí pred odoslaním otázku a ak používateľ zvolí „Zrušiť“, formulár sa neodošle. Obsluha je už pripravená
-v súbore `public/js/script.js`, ktorý rozloženie načítava – stačí formuláru atribút pridať. Atribút `onsubmit="return confirm(...)"`
-nepoužívajte: JavaScript priamo v HTML zablokuje _Content Security Policy_ aplikácie (pozri [Bezpečnosť](27-Bezpečnosť.md)).
-
-Tlačidlá _Upraviť_ a _Zmazať_ sa zobrazia len pri vlastných príspevkoch. Je to len pohodlie pre používateľa, nie ochrana: požiadavku môže
-ktokoľvek poslať aj bez tlačidla. Skutočnou ochranou je `abortUnless()` v kontroléri.
+Zmazanie mení dáta, preto ho nespúšťa odkaz, ale malý formulár s metódou POST, CSRF tokenom a identifikátorom v skrytom poli. Tlačidlo
+aj s potvrdením (`data-confirm`) a akciu `delete` s kontrolou vlastníka opisuje kapitola
+[Zmazanie dát modelu z DB](17-Zmazanie-dát-modelu-z-DB.md#tlačidlo-na-zmazanie).
 
 ## Časté chyby
 

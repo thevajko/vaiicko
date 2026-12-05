@@ -141,7 +141,7 @@ use Framework\Support\Validator;
 
 class PostController extends BaseController
 {
-    // ... authorize(), index(), add(), edit() a delete() ako v kapitole Spracovanie formulárov ...
+    // ... authorize(), index(), add(), edit() a delete() ako v kapitole Prvá aplikácia krok za krokom ...
 
     #[AllowedMethods('POST')]
     public function save(Request $request): Response

@@ -284,19 +284,10 @@ pokusy o prihlásenie. Po __5 neúspešných pokusoch__ na rovnaký login z rovn
 správnym heslom. Prihlasovací formulár vtedy zobrazí správu _„Príliš veľa neúspešných pokusov o prihlásenie. Skúste to znova o N s.“_
 (stavový kód _429 Too Many Requests_). Úspešné prihlásenie neúspešné pokusy pre daný login a IP adresu vynuluje.
 
-Framework vedie tri počítadlá. Prihlásenie sa zablokuje, keď ktorékoľvek z nich dosiahne svoj limit:
-
-| Počítadlo | Parameter v `Configuration::framework()` (šablóna) | Proti čomu chráni |
-|---|---|---|
-| login + IP adresa | `loginMaxAttempts` (5) | hádanie hesla jedného účtu z jedného počítača |
-| IP adresa | `loginMaxAttemptsPerIp` (50) | skúšanie mnohých účtov z jedného počítača (napr. jedno časté heslo na všetky loginy) |
-| login | `loginMaxAttemptsPerAccount` (0 = vypnuté) | hádanie hesla jedného účtu z mnohých počítačov |
-
-Prvé počítadlo je prísne, ale týka sa len jednej dvojice login + IP adresa. Študenti v jednej učebni, ktorí majú navonok spoločnú IP adresu, si
-tak navzájom neblokujú účty, a útočník z inej IP adresy nemôže zablokovať účet obete. Limit pre IP adresu je preto vyšší, učebňa sa
-s ním bežne nestretne. Limit pre účet je vypnutý zámerne: zastavil by útočníka s mnohými IP adresami, ale ktokoľvek by mohol zadávaním
-zlých hesiel zablokovať prihlásenie ľubovoľnému používateľovi. Čas blokovania nastavíte parametrom `loginLockoutSeconds` (300), hodnota `0`
-v parametri počítadlo vypne. Ochranu zabezpečuje trieda `SessionAuthenticator`, takže ju má každý autentifikátor odvodený od nej, aj váš vlastný.
+Okrem toho framework obmedzuje aj počet pokusov z jednej IP adresy a voliteľne na jeden účet. Limity aj čas blokovania nastavíte
+v `App\Configuration::framework()` (parametre `loginMaxAttempts`, `loginMaxAttemptsPerIp`, `loginMaxAttemptsPerAccount`
+a `loginLockoutSeconds`), podrobnosti sú v časti [Počítadlá neúspešných pokusov](#počítadlá-neúspešných-pokusov). Ochranu zabezpečuje
+trieda `SessionAuthenticator`, takže ju má každý autentifikátor odvodený od nej, aj váš vlastný.
 
 > __Poznámka:__ Ak si pri vývoji účet zablokujete, počkajte 5 minút, alebo zmažte počítadlá v dočasnom adresári servera:
 > `docker compose -f docker/docker-compose.yml exec web rm -rf /tmp/vaiicko-login-throttle`.
@@ -645,6 +636,20 @@ používateľov overujete úplne inak (napr. voči inému systému), prekryte v 
   každom parametri s heslom, aj vo vlastných metódach.
 
 ### Počítadlá neúspešných pokusov
+
+Framework vedie tri počítadlá. Prihlásenie sa zablokuje, keď ktorékoľvek z nich dosiahne svoj limit:
+
+| Počítadlo | Parameter v `Configuration::framework()` (šablóna) | Proti čomu chráni |
+|---|---|---|
+| login + IP adresa | `loginMaxAttempts` (5) | hádanie hesla jedného účtu z jedného počítača |
+| IP adresa | `loginMaxAttemptsPerIp` (50) | skúšanie mnohých účtov z jedného počítača (napr. jedno časté heslo na všetky loginy) |
+| login | `loginMaxAttemptsPerAccount` (0 = vypnuté) | hádanie hesla jedného účtu z mnohých počítačov |
+
+Prvé počítadlo je prísne, ale týka sa len jednej dvojice login + IP adresa. Študenti v jednej učebni, ktorí majú navonok spoločnú IP adresu, si
+tak navzájom neblokujú účty, a útočník z inej IP adresy nemôže zablokovať účet obete. Limit pre IP adresu je preto vyšší, učebňa sa
+s ním bežne nestretne. Limit pre účet je vypnutý zámerne: zastavil by útočníka s mnohými IP adresami, ale ktokoľvek by mohol zadávaním
+zlých hesiel zablokovať prihlásenie ľubovoľnému používateľovi. Čas blokovania nastavíte parametrom `loginLockoutSeconds` (300), hodnota `0`
+v parametri počítadlo vypne.
 
 Počítadlá spravuje trieda `Framework\Auth\LoginThrottle`. Pokus sa započíta __ešte pred__ overením hesla (metóda `attempt()`), takže ani veľa
 súbežných požiadaviek naraz limit neobíde. Po úspešnom prihlásení metóda `forgive()` počítadlo pre dvojicu login + IP adresa __vynuluje__

@@ -204,17 +204,14 @@ sequenceDiagram
     V-->>P: 200 OK, pohľad vložený do rozloženia
 ```
 
-1. __Smerovač__ (trieda `Framework\Core\Router`) prečíta parameter `c`, zmení jeho prvé písmeno na veľké a pridá príponu `Controller`.
-   Overí tiež, že názov kontroléra aj akcie obsahuje len písmená bez diakritiky, číslice a podčiarnik – inak hneď vráti chybu 404.
-2. __Zavádzač tried__ (`ClassLoader`) premení plný názov triedy `App\Controllers\MyFirstController` na cestu k súboru
-   `App/Controllers/MyFirstController.php`. Ak súbor neexistuje alebo sa názov triedy líši vo veľkosti písmen, výsledkom je chyba 404.
-3. Smerovač overí, že trieda je potomkom `BaseController` a má __verejnú__ metódu s názvom akcie, ktorý sa zhoduje __presne, vrátane
-   veľkých a malých písmen__, a ktorá má __návratový typ `Response`__. Súkromná (`private`), chránená (`protected`) ani statická metóda akciou
-   byť nemôže, rovnako ako verejné metódy zdedené od predka `BaseController` (napr. `authorize()`) – výsledkom je opäť chyba 404. Verejná
-   pomocná metóda bez návratového typu `Response`, napr. `public function formatPrice(): string`, sa tak z URL adresy omylom zavolať nedá.
-4. __Aplikácia__ (trieda `App`) zavolá `authorize()` a ak vráti `true`, spustí samotnú akciu. Ak vráti `false`, neprihláseného používateľa
+1. __Smerovač__ (trieda `Framework\Core\Router`) z parametra `c` zostaví názov triedy `App\Controllers\MyFirstController` a __zavádzač
+   tried__ (`ClassLoader`) z neho cestu k súboru `App/Controllers/MyFirstController.php`.
+2. Smerovač overí, že `myPage` je akcia: verejná, nestatická metóda s návratovým typom `Response`, ktorej názov sa zhoduje presne, vrátane
+   veľkosti písmen. Ak čokoľvek nesedí, výsledkom je chyba 404 – pravidlá a typické chyby sú v kapitole
+   [Ako používať framework](05-Ako-používať-framework.md#čo-sa-stane-ak-kontrolér-alebo-akcia-neexistuje).
+3. __Aplikácia__ (trieda `App`) zavolá `authorize()` a ak vráti `true`, spustí samotnú akciu. Ak vráti `false`, neprihláseného používateľa
    presmeruje na prihlásenie a prihlásenému zobrazí chybu 403.
-5. Metóda `html()` zostaví názov pohľadu z názvu kontroléra a akcie a vytvorí odpoveď `ViewResponse`. Aplikácia ju odošle: pohľad sa vykoná
+4. Metóda `html()` zostaví názov pohľadu z názvu kontroléra a akcie a vytvorí odpoveď `ViewResponse`. Aplikácia ju odošle: pohľad sa vykoná
    a vloží do rozloženia.
 
 Celý životný cyklus požiadavky (aj s kontrolou metódy HTTP a CSRF tokenu pri formulároch) opisuje kapitola
@@ -241,11 +238,9 @@ Ak vaša metóda v zozname chýba, framework ju za akciu nepovažuje (pozri [Bez
 | _500_ s hláškou `Return value must be of type …Response, none returned` | Akcia nevracia odpoveď, typicky chýba príkaz `return`. |
 | _500_ „It is not allowed to send any output…“ | V kontroléri je `echo`, `var_dump` alebo prázdny riadok pred `<?php`. |
 
-Pozor na veľkosť písmen v názve akcie. Názvy metód v PHP síce __nerozlišujú__ veľké a malé písmená, framework však vyžaduje, aby sa názov
-akcie v URL adrese zhodoval s názvom metódy presne. Adresa `?a=MYPAGE` preto skončí chybou 404, hoci metóda `myPage()` existuje. Dôvod je
-praktický: podľa názvu akcie sa hľadá aj súbor pohľadu a názvy súborov v Linuxe veľkosť písmen rozlišujú, takže pohľad `MYPAGE.view.php`
-by sa aj tak nenašiel. Najlepšie je adresy nepísať ručne, ale nechať ich vygenerovať metódou `url()` (pozri
-[Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
+Prečo framework vyžaduje presnú zhodu veľkosti písmen v názve akcie, vysvetľuje kapitola
+[Ako používať framework](05-Ako-používať-framework.md#časté-chyby). Adresy preto nepíšte ručne, ale nechajte ich vygenerovať metódou `url()`
+(pozri [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
 
 > __Tip:__ Vo vývojovom režime (`APP_DEBUG=true` v súbore `.env`) framework pod chybovou hláškou zobrazí aj podrobnosti – napríklad presnú
 > cestu k súboru, ktorý sa nepodarilo nájsť. Čítajte ich pozorne, väčšinou z nich príčinu vyčítate okamžite. Ďalšie typické chyby nájdete
