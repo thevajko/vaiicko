@@ -122,13 +122,17 @@ Súbor `phpunit.phar` necommitujte – doplňte ho do súboru `.gitignore`.
 ### GitHub Actions
 
 Testy sa spúšťajú aj automaticky na GitHube (_GitHub Actions_) pri každom `push` do ľubovoľnej vetvy a pri každom _pull request_ do vetvy
-`master`. Postup je v súbore `.github/workflows/tests.yml`: na PHP 8.3 (najstaršia testovaná), PHP 8.5 (verzia v Docker obraze) a PHP 8.6 (najnovšia) s databázou
-MariaDB 11 sa postupne
+`master`. Postup je v súbore `.github/workflows/tests.yml`: na PHP 8.3 (najstaršia testovaná), PHP 8.5 (verzia v Docker obraze)
+a PHP 8.6 (najnovšia) s databázou MariaDB 11 sa postupne
 
 1. skontroluje syntax všetkých súborov PHP (`php -l`),
-2. spustia testy PHPUnit,
+2. spustia testy PHPUnit – na GitHube musia prebehnúť __všetky__, aj databázové: premenná `TESTS_REQUIRE_DB` zmení ich preskočenie
+   pri nedostupnej databáze na chybu,
 3. skontrolujú pohľady nástrojom `php tools/check-views.php` (zlyhá pri neošetrenom výpise),
 4. vypíšu akcie aplikácie nástrojom `php tools/routes.php` (zlyhá pri chybe v atribúte `#[AllowedMethods]`).
+
+Testy aj oba nástroje zlyhajú aj pri hlásení PHP typu _Deprecated_ alebo _Notice_ (napr. `strlen(null)`). Takéto hlásenie dnes aplikáciu
+nezastaví, ale v novšej verzii PHP sa z neho môže stať chyba. Lokálne sa databázové testy bez databázy len preskočia (`S` vo výpise).
 
 Ak máte projekt v repozitári na GitHube, súbor `tests.yml` sa vďaka tomu uplatní aj na vašu aplikáciu – výsledok nájdete na karte _Actions_
 repozitára. Červený krížik pri commite znamená, že niektorý krok zlyhal; kliknutím naň zobrazíte výpis.

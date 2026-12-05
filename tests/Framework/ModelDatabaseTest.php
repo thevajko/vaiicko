@@ -31,6 +31,10 @@ class ModelDatabaseTest extends TestCase
         try {
             $db = Connection::getInstance();
         } catch (\Throwable $e) {
+            // In CI (TESTS_REQUIRE_DB=1) a missing database is an error, the tests must not be silently skipped
+            if (getenv('TESTS_REQUIRE_DB')) {
+                $this->fail('Database is not available: ' . $e->getMessage());
+            }
             $this->markTestSkipped('Database is not available: ' . $e->getMessage());
         }
         $db->exec('DROP TEMPORARY TABLE IF EXISTS `test_items`');

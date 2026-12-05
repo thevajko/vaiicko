@@ -53,15 +53,29 @@ jobs:
           if [ -n "$out" ]; then echo "$out"; exit 1; fi
 
       - name: Framework tests (PHPUnit)
-        run: phpunit
+        # The database tests are skipped without a database (fine locally). In CI it is an error: TESTS_REQUIRE_DB
+        # makes the tests fail instead, --fail-on-skipped fails on any other skipped test (e.g. a wrong variable or
+        # a broken service would otherwise leave the tests of models silently not run)
+        run: phpunit --fail-on-skipped
         env:
+          TESTS_REQUIRE_DB: 1
           DB_HOST: 127.0.0.1
           MARIADB_DATABASE: vaiicko_test
           MARIADB_USER: vaiicko_test
           MARIADB_PASSWORD: vaiicko_test
 
       - name: Escaping of values in the views (XSS)
-        run: php tools/check-views.php
+        # A PHP error or deprecation printed by the tool fails the step too (the tool itself would end with 0)
+        run: |
+          status=0
+          php -d display_errors=stderr tools/check-views.php 2> php-errors.txt || status=$?
+          cat php-errors.txt
+          [ "$status" -eq 0 ] && [ ! -s php-errors.txt ]
 
       - name: Actions of the application (an #[AllowedMethods] without its "use" line fails the build)
-        run: php tools/routes.php
+        # A PHP error or deprecation printed by the tool fails the step too (the tool itself would end with 0)
+        run: |
+          status=0
+          php -d display_errors=stderr tools/routes.php 2> php-errors.txt || status=$?
+          cat php-errors.txt
+          [ "$status" -eq 0 ] && [ ! -s php-errors.txt ]

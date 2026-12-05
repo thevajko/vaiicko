@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Tests of the framework: run "phpunit" in the project root (PHPUnit 11, e.g. the phar from https://phpunit.de). -->
+<!-- Tests of the framework: run "phpunit" in the project root (PHPUnit 11, e.g. the phar from https://phpunit.de).
+     A deprecation or a notice (e.g. strlen(null)) fails the tests, so it is found before a newer PHP turns it into an
+     error. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
          colors="true"
          failOnWarning="true"
-         failOnRisky="true">
+         failOnNotice="true"
+         failOnDeprecation="true"
+         failOnRisky="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnSkippedTests="true">
     <testsuites>
         <testsuite name="Framework">
             <directory>tests/Framework</directory>
