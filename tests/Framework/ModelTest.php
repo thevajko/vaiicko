@@ -34,6 +34,18 @@ class ModelProduct extends Model
     public bool $active = false;
 }
 
+class ModelUnion extends Model
+{
+    public ?int $id = null;
+    public string $title = '';
+    public mixed $note = null;
+    public int|float $amount = 0;
+    public int|string|null $code = null;
+    public int|bool|null $flag = null;
+    public ?\DateTimeImmutable $date = null;
+    public \Countable&\ArrayAccess $both;
+}
+
 /**
  * Tests of Model that do not need the database (see ModelDatabaseTest for the others).
  */
@@ -138,6 +150,43 @@ class ModelTest extends TestCase
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('fillable');
         (new ModelProduct())->fill(['name' => 'Pen']);
+    }
+
+    public function testTextEqualToTheClassNameIsValid(): void
+    {
+        // fill() once marked an invalid value by the text "Framework\Core\Model", so this text was rejected
+        $model = new ModelUnion();
+        $this->assertSame([], $model->fill(['title' => Model::class, 'note' => Model::class], ['title', 'note']));
+        $this->assertSame(Model::class, $model->title);
+        $this->assertSame(Model::class, $model->note);
+    }
+
+    public function testUnionTypes(): void
+    {
+        $fields = ['amount', 'code', 'flag'];
+        $model = new ModelUnion();
+        $this->assertSame([], $model->fill(['amount' => '5', 'code' => '007', 'flag' => 'on'], $fields));
+        $this->assertSame(5, $model->amount);
+        $this->assertSame('007', $model->code, 'a union with string keeps the text');
+        $this->assertTrue($model->flag);
+
+        $this->assertSame([], $model->fill(['amount' => '2,5', 'code' => '', 'flag' => ''], $fields));
+        $this->assertSame(2.5, $model->amount);
+        $this->assertSame('', $model->code);
+        $this->assertNull($model->flag, 'an empty field of a nullable union is null');
+
+        // a value that fits no member of the union is reported, not a TypeError
+        $model = new ModelUnion();
+        $this->assertSame(['amount', 'flag'], $model->fill(['amount' => 'abc', 'flag' => 'abc'], $fields));
+        $this->assertSame(['amount'], $model->fill(['amount' => ''], $fields));
+        $this->assertSame(0, $model->amount);
+    }
+
+    public function testClassAndIntersectionTypesAreReported(): void
+    {
+        $model = new ModelUnion();
+        $this->assertSame(['date', 'both'], $model->fill(['date' => '2026-12-05', 'both' => 'x'], ['date', 'both']));
+        $this->assertNull($model->date);
     }
 
     public function testPrivatePropertyIsReported(): void

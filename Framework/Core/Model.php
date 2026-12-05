@@ -106,9 +106,11 @@ abstract class Model implements \JsonSerializable
      * `Config::$modelRequireFillable` is true, the list is required.
      *
      * The values are converted by the declared type of the property: an empty field sets null to a nullable number
-     * (`?int`, `?float`), a number is accepted only as a whole valid number ("5", not "5abc"). A value that does not
-     * fit the type (or an array, e.g. title[]=x) is not set, and the name of the property is returned, so the form can
-     * show an error at the field. The values are not validated otherwise (length, range...), use Validator for that.
+     * (`?int`, `?float`), a number is accepted only as a whole valid number ("5", not "5abc"). Union types of these
+     * (e.g. `int|float`) are supported too. A value that does not fit the type (or an array, e.g. title[]=x) is not
+     * set, and the name of the property is returned, so the form can show an error at the field (e.g. by
+     * `Validator::addInvalid()`). A property of a class type is never set, set it yourself. The values are not
+     * validated otherwise (length, range...), use Validator for that.
      *
      * A checkbox that is not checked is not sent by the browser at all. Therefore an allowed `bool` property that is
      * missing in the data is set to false (otherwise a checked box could never be unchecked).
@@ -155,8 +157,7 @@ abstract class Model implements \JsonSerializable
             if (!array_key_exists($key, $properties) || $key === $pkProperty) {
                 continue;
             }
-            $converted = self::convertToPropertyType(new \ReflectionProperty($this, $key), $value);
-            if ($converted === self::class) {
+            if (!self::convertToPropertyType(new \ReflectionProperty($this, $key), $value, $converted)) {
                 $invalid[] = $key;
                 continue;
             }
@@ -188,31 +189,59 @@ abstract class Model implements \JsonSerializable
     /**
      * Converts a value from the request (a string) to the declared type of the property.
      *
+     * Whether the value fits is returned separately from the value, so no value (e.g. a text equal to some marker) can
+     * be mistaken for an invalid one. Supported types: string, int, float, bool, mixed, no type, nullable types and
+     * union types of them (e.g. int|float). A text is kept as it is if the type allows string; otherwise it is
+     * converted to the first fitting type in the order int, float, bool (the order PHP uses). A class or intersection
+     * type never fits, set such a property yourself.
+     *
      * @param \ReflectionProperty $property The property.
      * @param mixed $value The value from the request.
-     * @return mixed The converted value, or self::class if the value does not fit the type.
+     * @param mixed $converted The converted value (null if the value does not fit).
+     * @return bool Whether the value fits the type of the property.
      */
-    private static function convertToPropertyType(\ReflectionProperty $property, mixed $value): mixed
+    private static function convertToPropertyType(\ReflectionProperty $property, mixed $value, mixed &$converted): bool
     {
+        $converted = null;
         // DB columns are scalar, an array (e.g. title[]=x) never fits
         if (!is_string($value)) {
-            return self::class;
+            return false;
         }
         $type = $property->getType();
-        if (!$type instanceof \ReflectionNamedType) {
-            return $value;  // no type or a union type: the value is set as it is
+        if ($type === null) {
+            $converted = $value;    // no type: the value is set as it is
+            return true;
         }
-        if ($value === '' && $type->allowsNull() && $type->getName() !== 'string') {
-            return null;    // an empty field of a nullable number, date, ...
+        if ($type instanceof \ReflectionNamedType) {
+            $names = [$type->getName()];
+        } elseif ($type instanceof \ReflectionUnionType) {
+            // members of a DNF type like (A&B)|null are intersection types, they never fit
+            $names = array_map(fn($t) => $t instanceof \ReflectionNamedType ? $t->getName() : '', $type->getTypes());
+        } else {
+            return false;           // an intersection type (A&B) is always an object
         }
-        $converted = match ($type->getName()) {
-            'string', 'mixed' => $value,
-            'int' => filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE),
-            'float' => filter_var(str_replace(',', '.', $value), FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE),
-            'bool' => filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE),
-            default => self::class,     // e.g. a class type, set it yourself
-        };
-        return $converted ?? self::class;
+
+        if (array_intersect($names, ['string', 'mixed']) !== []) {
+            $converted = $value;    // a text fits as it is, also in int|string (PHP keeps it a string too)
+            return true;
+        }
+        if ($value === '' && $type->allowsNull()) {
+            return true;            // an empty field of a nullable number or bool: null
+        }
+        foreach (['int', 'float', 'bool'] as $name) {
+            if (!in_array($name, $names, true)) {
+                continue;
+            }
+            $converted = match ($name) {
+                'int' => filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE),
+                'float' => filter_var(str_replace(',', '.', $value), FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE),
+                'bool' => filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE),
+            };
+            if ($converted !== null) {
+                return true;
+            }
+        }
+        return false;               // e.g. "abc" for int, or a class type
     }
 
     /**
