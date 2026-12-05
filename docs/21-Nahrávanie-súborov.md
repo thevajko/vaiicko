@@ -318,7 +318,9 @@ s nastaveniami pre web server _Apache_. Ten v adresári `uploads`:
 * __zakáže prístup__ (chyba 403) k súborom s príponami, ktoré môžu obsahovať spustiteľný kód: `.php`, `.phtml`, `.phar`, ale aj `.html`, `.svg`,
   `.js` či `.xml`,
 * pošle hlavičku `X-Content-Type-Options: nosniff`, aby prehliadač „nehádal“ typ súboru z jeho obsahu (napr. aby obrázok, ktorý v skutočnosti
-  obsahuje HTML kód, nezobrazil ako stránku), a prísnu hlavičku _Content-Security-Policy_ (ak má server zapnutý modul `mod_headers`).
+  obsahuje HTML kód, nezobrazil ako stránku), a prísnu hlavičku _Content-Security-Policy_. Tieto hlavičky
+  nastavuje modul Apache `mod_headers`, ktorý má Docker obraz frameworku zapnutý (staršiu verziu obrazu aktualizujete príkazom
+  `docker compose pull`). Na inom serveri overte, či ho hosting podporuje, inak sa hlavičky potichu nepošlú.
 
 Prečo sú zakázané aj súbory HTML a SVG, ktoré sa na serveri nespúšťajú? Spúšťajú sa totiž __v prehliadači__. Súbor HTML aj obrázok SVG môžu
 obsahovať JavaScript. Keďže sa načítajú z adresy vašej aplikácie, prehliadač ich považuje za súčasť aplikácie: skript v nich by mal prístup
