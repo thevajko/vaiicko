@@ -2,7 +2,7 @@
 
 Aplikácia často potrebuje, aby používateľ mohol nahrať súbor, napr. obrázok k príspevku alebo profilovú fotku. Framework na to poskytuje triedu
 `Framework\Http\UploadedFile`, ktorá súbor skontroluje a bezpečne uloží, a pripravený adresár `public/uploads` so súborom `.htaccess`, ktorý zakáže
-spúšťanie nahraných súborov. Aplikácia má v triede `App\Configuration` konštanty `UPLOAD_DIR` a `UPLOAD_URL`. Príklad nadväzuje na článok
+spúšťanie nahraných súborov. Aplikácia má v triede `App\Configuration` konštanty `UPLOAD_DIR` a `UPLOAD_URL`. Príklad nadväzuje na kapitolu
 [Spracovanie formulárov](20-Spracovanie-formulárov.md) a pridáva k príspevku obrázok.
 
 Nahrávanie súborov vyzerá na prvý pohľad ako obyčajné pole formulára navyše. V skutočnosti však ide o jednu z najrizikovejších častí webovej
@@ -13,7 +13,7 @@ V tejto kapitole sa dozviete:
 
 - ako prehliadač posiela súbory na server a čo s nimi urobí PHP,
 - ako nahraný súbor skontrolovať a bezpečne uložiť pomocou metód `validate()` a `storeSafely()` triedy `UploadedFile`,
-- čo tieto metódy robia vo vnútri a prečo,
+- ako používateľovi zobraziť zrozumiteľné slovenské hlásenie,
 - prečo sa nahrané súbory nesmú dať na serveri spustiť a ako to zabezpečuje súbor `public/uploads/.htaccess`,
 - ako nahraný súbor zobraziť na stránke,
 - aké obmedzenia nahrávania platia a na aké chyby si dať pozor.
@@ -21,7 +21,7 @@ V tejto kapitole sa dozviete:
 ## Ako sa súbor dostane na server
 
 Bežný formulár posiela údaje v tvare `názov=hodnota&názov2=hodnota2` (typ `application/x-www-form-urlencoded`). Takéto kódovanie je vhodné pre
-krátke texty, nie však pre binárne dáta, ako je obrázok. Formulár so súbormi preto používa kódovanie __`multipart/form-data`__: telo žiadosti sa
+krátke texty, nie však pre binárne dáta, ako je obrázok. Formulár so súbormi preto používa kódovanie __`multipart/form-data`__: telo požiadavky sa
 rozdelí na samostatné časti oddelené náhodným reťazcom (_boundary_) a každá časť nesie jeden prvok formulára aj s vlastnými hlavičkami.
 Zjednodušene:
 
@@ -41,29 +41,28 @@ Content-Type: image/jpeg
 ------WebKitFormBoundary7MA4YWxk--
 ```
 
-Na strane servera PHP žiadosť spracuje ešte __pred__ spustením vašej aplikácie:
+Na strane servera PHP požiadavku spracuje ešte __pred__ spustením vašej aplikácie:
 
-1. Textové časti uloží do poľa `$_POST`, takže ich prečítate ako obvykle metódou `$request->post()`.
+1. Textové časti uloží do poľa `$_POST`, takže ich prečítate ako obvykle (`$request->post()`, `postString()`...).
 2. Každý súbor uloží do __dočasného súboru__ (napr. `/tmp/phpA1b2C3`) a informácie o ňom (pôvodný názov, typ, veľkosť, cestu k dočasnému súboru
    a kód chyby) zapíše do poľa `$_FILES`. Framework tieto informácie zabalí do objektu triedy `UploadedFile`.
-3. Po skončení spracovania žiadosti PHP dočasný súbor __automaticky zmaže__. Ak si ho aplikácia nepresunie na trvalé miesto (metóda `storeSafely()`),
+3. Po skončení spracovania požiadavky PHP dočasný súbor __automaticky zmaže__. Ak si ho aplikácia nepresunie na trvalé miesto (metóda `storeSafely()`),
    súbor sa stratí.
 
-Všimnite si, že pôvodný názov súboru (`filename`) aj jeho typ (`Content-Type`) uvádza v žiadosti prehliadač. Sú to teda údaje od používateľa a
+Všimnite si, že pôvodný názov súboru (`filename`) aj jeho typ (`Content-Type`) uvádza v požiadavke prehliadač. Sú to teda údaje od používateľa a
 nedá sa im veriť – presne tak, ako ostatným hodnotám z formulára.
 
 ## Príprava
 
 1. Súbory sa ukladajú do adresára `public/uploads` (zodpovedá konštante `UPLOAD_DIR`). Adresár je súčasťou projektu, netreba ho vytvárať.
    Web server však musí mať právo do neho zapisovať. V OS Linux mu ho môžete nastaviť napr. príkazom `chmod 777 public/uploads`.
-2. Do tabuľky `posts` pridajte stĺpec na uloženie názvu súboru, napr. `` `image` VARCHAR(255) NULL ``, a do modelu `Post` atribút
-   `protected ?string $image = null;` s _get_ a _set_ metódami.
+2. Do tabuľky `posts` pridajte stĺpec na uloženie názvu súboru, `` `image` VARCHAR(255) NULL `` (napr. migráciou, pozri
+   [Zmeny databázovej schémy](32-Zmeny-databázovej-schémy.md)), a do modelu `Post` vlastnosť `protected ?string $image = null;` s metódami
+   `getImage()` a `setImage()`.
 
-> __Poznámka:__ Do databázy sa neukladá samotný súbor, ale len jeho názov. Súbor je uložený v adresári `public/uploads`.
-
-> __Poznámka:__ Nahrané súbory nepatria do git repozitára. Súbor `.gitignore` v projekte preto obsah adresára `public/uploads` ignoruje, okrem
-> súboru `public/uploads/.htaccess`, ktorý je súčasťou frameworku (pozri [Adresár uploads a súbor .htaccess](#adresár-uploads-a-súbor-htaccess)).
-> Tento súbor nemažte.
+Do databázy sa neukladá samotný súbor, ale len jeho názov. Súbor je uložený v adresári `public/uploads`. Nahrané súbory nepatria do git
+repozitára, súbor `.gitignore` preto obsah adresára `public/uploads` ignoruje, okrem súboru `public/uploads/.htaccess`, ktorý je súčasťou
+frameworku (pozri [Adresár uploads a súbor .htaccess](#adresár-uploads-a-súbor-htaccess)). Tento súbor nemažte.
 
 ## Formulár
 
@@ -77,11 +76,17 @@ formulár odosielaný metódou _POST_, musí obsahovať aj CSRF token (pozri [Sp
     <!-- ... ostatné prvky formulára ... -->
     <div class="mb-3">
         <label for="image" class="form-label">Obrázok</label>
-        <input type="file" id="image" name="image" class="form-control" accept="image/jpeg,image/png,image/webp">
+        <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/gif,image/webp"
+               class="form-control <?= isset($errors['image']) ? 'is-invalid' : '' ?>">
+        <?php foreach ($errors['image'] ?? [] as $error) : ?>
+            <div class="invalid-feedback"><?= e($error) ?></div>
+        <?php endforeach ?>
     </div>
     <button type="submit" class="btn btn-primary">Uložiť</button>
 </form>
 ```
+
+Atribút `accept` len uľahčí výber v dialógu prehliadača, nič nekontroluje.
 
 ## Spracovanie v kontroléri
 
@@ -93,17 +98,17 @@ Trieda poskytuje tieto metódy:
 |---|---|
 | `isOk()` | `true`, ak sa súbor nahral bez chyby. |
 | `getError()` | Kód chyby (konštanty `UPLOAD_ERR_*`), napr. `UPLOAD_ERR_NO_FILE`, ak používateľ nevybral žiadny súbor. |
-| `getErrorMessage()` | Popis chyby (v angličtine), alebo `null`, ak chyba nenastala. |
+| `getErrorMessage()` | Popis chyby v angličtine, alebo `null`, ak chyba nenastala. |
 | `getName()` | Pôvodný názov súboru na počítači používateľa (nedá sa mu veriť). |
 | `getType()` | MIME typ súboru, ktorý poslal prehliadač (nedá sa mu veriť). |
 | `getMimeType()` | Skutočný MIME typ súboru zistený na serveri z jeho obsahu (napr. `image/png`), alebo `null`, ak sa ho nepodarilo zistiť. |
 | `getSize()` | Veľkosť súboru v bajtoch. |
 | `getFileTempPath()` | Cesta k dočasnému súboru na serveri. |
-| `validate($typy, $maxVelkost)` | Skontroluje kód chyby, veľkosť (ak je zadaná) a skutočný typ súboru. Vráti popis chyby (v angličtine), alebo `null`, ak je súbor v poriadku. |
-| `storeSafely($adresar, $typy, $maxVelkost)` | Súbor znova skontroluje (ako `validate()`) a uloží ho do adresára pod novým náhodným názvom. Vráti tento názov (ten uložte do databázy). Pri chybe vyhodí výnimku `RuntimeException`. |
-| `store($cesta)` | Presunie súbor presne na zadané miesto __bez akejkoľvek kontroly__. Vráti `true`, ak sa to podarilo. Používajte radšej `storeSafely()`. |
+| `validate(array $allowedTypes = IMAGE_TYPES, ?int $maxSize = null)` | Skontroluje kód chyby, veľkosť (ak je zadaná) a skutočný typ súboru. Vráti popis chyby v angličtine, alebo `null`, ak je súbor v poriadku. |
+| `storeSafely(string $directory, array $allowedTypes = IMAGE_TYPES, ?int $maxSize = null)` | Súbor znova skontroluje (ako `validate()`) a uloží ho do adresára pod novým náhodným názvom. Vráti tento názov (ten uložte do databázy). Pri chybe vyhodí výnimku `RuntimeException`. |
+| `store(string $fileName)` | Presunie súbor presne na zadané miesto __bez akejkoľvek kontroly__. Vráti `true`, ak sa to podarilo. Používajte radšej `storeSafely()`. |
 
-Parameter `$typy` je pole povolených MIME typov a k nim prislúchajúcich prípon uloženého súboru. Predvolená hodnota je konštanta
+Parameter `$allowedTypes` je pole povolených MIME typov a k nim prislúchajúcich prípon uloženého súboru. Predvolená hodnota je konštanta
 `UploadedFile::IMAGE_TYPES`, ktorá povoľuje bežné obrázky:
 
 ```php
@@ -115,98 +120,125 @@ public const IMAGE_TYPES = [
 ];
 ```
 
-Ak potrebujete iné typy, zadajte vlastné pole, napr. `['application/pdf' => 'pdf']` pre dokumenty PDF. Parameter `$maxVelkost` je maximálna
+Ak potrebujete iné typy, zadajte vlastné pole, napr. `['application/pdf' => 'pdf']` pre dokumenty PDF. Parameter `$maxSize` je maximálna
 veľkosť v bajtoch (predvolene `null`, teda bez obmedzenia okrem limitov PHP).
 
-Úprava akcie `save` z článku o formulároch (pridané časti sú označené komentárom):
+Úprava akcie `save` z kapitoly [Spracovanie formulárov](20-Spracovanie-formulárov.md#kontrolér) (pridané časti sú označené komentárom `NOVÉ`):
 
 ```php
+<?php
+
+namespace App\Controllers;
+
+use App\Configuration;                     // NOVÉ
+use App\Models\Post;
+use Framework\Core\BaseController;
+use Framework\Http\AllowedMethods;
+use Framework\Http\Request;
+use Framework\Http\Responses\Response;
+use Framework\Http\UploadedFile;          // NOVÉ
+use Framework\Support\Validator;
+
+class PostController extends BaseController
+{
+    // ... authorize(), index(), add(), edit() a delete() ako v kapitole Spracovanie formulárov ...
+
+    #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
-        // ... načítanie príspevku a jeho údajov ako v článku Spracovanie formulárov ...
-        $errors = $this->validate($post);
+        $id = $request->postInt('id', min: 1);
+        if ($id !== null) {
+            $post = Post::getOneOrFail($id);
+            $this->abortUnless($post->getUserId() === $this->user->getId());
+        } else {
+            $post = new Post();
+            $post->setUserId($this->user->getId());
+        }
 
-        // kontrola nahraného súboru (obrázok JPG, PNG, GIF alebo WEBP, najviac 2 MB)
+        $validator = new Validator($request->post(), ['title' => 'Nadpis', 'text' => 'Text']);
+        $validator->required('title')->maxLength('title', 100)
+                  ->required('text')->maxLength('text', 5000);
+        $post->fill($request->post(), ['title', 'text', 'published']);
+
+        // NOVÉ: kontrola nahraného súboru (obrázok JPG, PNG, GIF alebo WEBP, najviac 2 MB)
         // instanceof: pri name="image[]" (útočník môže pole poslať aj sám) vráti file() pole objektov, nie jeden súbor
         $file = $request->file('image');
         $hasFile = $file instanceof UploadedFile && $file->getError() !== UPLOAD_ERR_NO_FILE;
-        if ($hasFile && ($error = $file->validate(maxSize: 2 * 1024 * 1024)) !== null) {
-            $errors[] = 'Obrázok sa nepodarilo nahrať: ' . $error;
+        if ($hasFile && $file->validate(maxSize: 2 * 1024 * 1024) !== null) {
+            $validator->addError('image', 'Obrázok musí byť vo formáte JPG, PNG, GIF alebo WEBP a mať najviac 2 MB.');
         }
 
-        if (count($errors) > 0) {
-            return $this->html(['post' => $post, 'errors' => $errors], 'form');
+        if ($validator->fails()) {
+            return $this->html(['post' => $post, 'errors' => $validator->errors()], 'form');
         }
 
-        // uloženie súboru pod náhodným názvom
+        // NOVÉ: uloženie súboru pod náhodným názvom
+        $oldImage = $post->getImage();
         if ($hasFile) {
             try {
-                $fileName = $file->storeSafely(Configuration::UPLOAD_DIR, maxSize: 2 * 1024 * 1024);
+                $post->setImage($file->storeSafely(Configuration::UPLOAD_DIR, maxSize: 2 * 1024 * 1024));
             } catch (\RuntimeException $e) {
-                // typicky web server nemôže zapisovať do public/uploads (v Dockeri: chmod 777 public/uploads)
-                $errors[] = 'Obrázok sa nepodarilo uložiť: ' . $e->getMessage();
-                return $this->html(['post' => $post, 'errors' => $errors], 'form');
+                // typicky web server nemôže zapisovať do public/uploads, anglický popis zapíšeme do logu
+                error_log('Upload failed: ' . $e->getMessage());
+                $validator->addError('image', 'Obrázok sa nepodarilo uložiť, skúste to znova.');
+                return $this->html(['post' => $post, 'errors' => $validator->errors()], 'form');
             }
-            // zmazanie pôvodného obrázka pri úprave príspevku
-            if ($post->getImage() !== null && is_file(Configuration::UPLOAD_DIR . $post->getImage())) {
-                unlink(Configuration::UPLOAD_DIR . $post->getImage());
-            }
-            $post->setImage($fileName);
         }
 
         $post->save();
+
+        // NOVÉ: starý obrázok zmažeme až po úspešnom uložení príspevku (ak by save() zlyhal, príspevok by naň stále odkazoval)
+        if ($hasFile && $oldImage !== null && is_file(Configuration::UPLOAD_DIR . $oldImage)) {
+            unlink(Configuration::UPLOAD_DIR . $oldImage);
+        }
+
+        $this->flash('success', 'Príspevok bol uložený.');
         return $this->redirect($this->url('post.index'));
     }
+}
 ```
 
-Na začiatok súboru kontroléra nezabudnite pridať `use App\Configuration;` a `use Framework\Http\UploadedFile;`.
-
-Metóda `validate()` sa volá spolu s ostatnou validáciou formulára, aby sa chyba súboru zobrazila používateľovi rovnako ako ostatné chyby.
+Metóda `validate()` sa volá spolu s ostatnou validáciou formulára, aby sa chyba súboru zobrazila pri poli rovnako ako ostatné chyby.
 Metóda `storeSafely()` kontrolu vykoná ešte raz (pre istotu, ak by ste `validate()` zabudli zavolať). Ak by súbor kontrolou neprešiel, alebo by
 sa ho nepodarilo uložiť (napr. pre chýbajúce právo na zápis), vyhodí výnimku `RuntimeException` – nikdy sa teda neuloží neskontrolovaný
 súbor. Príklad ju zachytí a zobrazí ako chybu formulára, inak by používateľ videl chybovú stránku 500.
 
-### Čo robí `storeSafely()` vo vnútri
+### Hlásenia sú v angličtine
 
-Metódu `storeSafely()` môžete používať bez toho, aby ste poznali jej kód. Je však dôležité rozumieť, __prečo__ robí to, čo robí – tie isté
-zásady platia v ktoromkoľvek inom jazyku či frameworku. Zjednodušene urobí toto:
+Hlásenia, ktoré vracajú metódy `getErrorMessage()` a `validate()` a ktoré nesie výnimka zo `storeSafely()`, sú __v angličtine__, napr.
+„The uploaded file exceeds the upload_max_filesize directive in php.ini.“ alebo „File type text/plain is not allowed. Allowed types: jpg,
+png, gif, webp.“ Sú určené vývojárovi a niektoré obsahujú aj interné údaje (cestu k adresáru). Používateľovi preto zobrazte vlastné
+slovenské hlásenie, ako v príklade vyššie. Ak chcete hlásenie podľa druhu chyby, rozlíšte ju podľa kódu chyby a veľkosti:
 
 ```php
-// 1. skutočný typ súboru zistený z jeho obsahu (to robí metóda getMimeType())
-$finfo = new \finfo(FILEINFO_MIME_TYPE);
-$type = $finfo->file($file->getFileTempPath());           // napr. "image/png"
-if (!isset($allowedTypes[$type])) {
-    throw new \RuntimeException('Nepovolený typ súboru.');
+$maxSize = 2 * 1024 * 1024;
+if ($hasFile && $file->validate(maxSize: $maxSize) !== null) {
+    $message = match (true) {
+        in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true),
+        $file->isOk() && $file->getSize() > $maxSize => 'Obrázok môže mať najviac 2 MB.',
+        $file->isOk() => 'Obrázok musí byť vo formáte JPG, PNG, GIF alebo WEBP.',
+        default => 'Obrázok sa nepodarilo nahrať, skúste to znova.',
+    };
+    $validator->addError('image', $message);
 }
-// 2. nový náhodný názov s príponou podľa zisteného typu (nie podľa pôvodného názvu)
-$fileName = bin2hex(random_bytes(16)) . '.' . $allowedTypes[$type];    // napr. "3f9c...e1.png"
-// 3. presun dočasného súboru na trvalé miesto (to robí metóda store())
-move_uploaded_file($file->getFileTempPath(), $directory . DIRECTORY_SEPARATOR . $fileName);
-return $fileName;
 ```
 
-Dôležité zásady, ktoré sú za tým:
-
-* __Typ súboru sa zisťuje z jeho obsahu__ (trieda `finfo` číta prvé bajty súboru, tzv. _magic bytes_), nie z názvu súboru ani z metódy
-  `getType()`. Obe hodnoty posiela prehliadač a používateľ ich môže ľubovoľne podvrhnúť.
-* __Súbor sa uloží pod vlastným, náhodným názvom__ s príponou podľa zisteného typu. Pôvodný názov môže obsahovať nebezpečné znaky (`../` – zápis
-  mimo adresára), príponu `.php`, a dvaja používatelia môžu nahrať súbory s rovnakým názvom. Názov z 32 náhodných znakov sa navyše nedá uhádnuť.
-* __Zoznam povolených typov je „biely zoznam“__ (_whitelist_) – povolené je len to, čo je v ňom výslovne uvedené. Opačný prístup (zakázať
-  `.php`) nefunguje, pretože nebezpečných typov je veľa a vždy na nejaký zabudnete.
-* Ak adresár neexistuje, `storeSafely()` ho vytvorí.
+Pôvodné anglické hlásenie si pri ladení zapíšte do logu, napr. `error_log($file->validate(maxSize: $maxSize));` (pozri
+[Ladenie aplikácie](24-Ladenie-aplikácie.md)).
 
 Ďalej pamätajte:
 
-* Pri zmazaní záznamu (akcia `delete`) zmažte aj súbor, napr. funkciou `unlink()`.
+* Pri zmazaní záznamu (akcia `delete`) zmažte aj súbor funkciou `unlink()`, opäť až po úspešnom `$post->delete()`.
 * Ak formulár obsahuje chyby a zobrazí sa znova, používateľ musí súbor vybrať znova (prehliadač hodnotu poľa typu `file` nezachová).
+* Ako `storeSafely()` funguje vo vnútri a prečo, sa dozviete v časti [Pre pokročilých](#pre-pokročilých).
 
 ## Viac súborov naraz
 
 Ak chcete používateľovi umožniť vybrať viac súborov naraz (napr. fotky do galérie), pridajte prvku atribút `multiple` a za názov prvku
 hranaté zátvorky `[]`. Zátvorky povedia PHP, že má hodnoty uložiť do poľa (rovnako ako pri zaškrtávacích poliach, pozri
-[Spracovanie formulárov](20-Spracovanie-formulárov.md)):
+[Spracovanie formulárov](20-Spracovanie-formulárov.md#viac-hodnôt-s-rovnakým-názvom)):
 
-```html
+```php
 <form method="post" action="<?= $link->url('gallery.upload') ?>" enctype="multipart/form-data">
     <?= $csrf->field() ?>
     <input type="file" name="photos[]" accept="image/jpeg,image/png,image/gif,image/webp" multiple>
@@ -215,34 +247,47 @@ hranaté zátvorky `[]`. Zátvorky povedia PHP, že má hodnoty uložiť do poľ
 ```
 
 Metóda `$request->file('photos')` potom vráti __pole__ objektov `UploadedFile` – jeden pre každý vybraný súbor. Každý súbor skontrolujete a uložíte
-rovnako ako jeden súbor, len v cykle:
+rovnako ako jeden súbor, len v cykle (kontrolér potrebuje riadky `use App\Configuration;`, `use Framework\Http\AllowedMethods;`
+a `use Framework\Http\UploadedFile;`):
 
 ```php
+    #[AllowedMethods('POST')]
     public function upload(Request $request): Response
     {
-        $errors = [];
-        $stored = [];
+        $files = $request->file('photos');
+        if (!is_array($files)) {
+            $files = [$files];   // pole "photos" bez [] (napr. podvrhnuté), alebo null
+        }
 
-        foreach ($request->file('photos') ?? [] as $file) {
-            if ($file->getError() === UPLOAD_ERR_NO_FILE) {
-                continue; // používateľ nevybral žiadny súbor
-            }
-            $error = $file->validate(maxSize: 5 * 1024 * 1024);
-            if ($error !== null) {
-                $errors[] = $file->getName() . ': ' . $error;
+        $stored = 0;
+        $failed = 0;
+        foreach ($files as $file) {
+            // file() môže vrátiť aj null, alebo pri photos[0][]=... vnorené pole – také položky preskočíme
+            if (!$file instanceof UploadedFile || $file->getError() === UPLOAD_ERR_NO_FILE) {
                 continue;
             }
-            $stored[] = $file->storeSafely(Configuration::UPLOAD_DIR); // napr. uložte ako nový záznam modelu Photo
+            if ($file->validate(maxSize: 5 * 1024 * 1024) !== null) {
+                $failed++;
+                continue;
+            }
+            $fileName = $file->storeSafely(Configuration::UPLOAD_DIR, maxSize: 5 * 1024 * 1024);
+            // ... napr. uložte $fileName ako nový záznam modelu Photo ...
+            $stored++;
         }
-        // ... zobrazenie chýb alebo presmerovanie ...
+
+        $this->flash('success', "Nahraných súborov: $stored.");
+        if ($failed > 0) {
+            $this->flash('warning', "Súbory, ktoré nie sú obrázky JPG, PNG, GIF alebo WEBP do 5 MB, sa nenahrali: $failed.");
+        }
+        return $this->redirect($this->url('gallery.index'));
     }
 ```
 
-> __Poznámka:__ Ak používateľ nevyberie žiadny súbor, pole obsahuje jeden objekt s chybou `UPLOAD_ERR_NO_FILE`. Preto ho v cykle preskakujeme.
-> Pôvodný názov súboru (`getName()`) tu používame len v chybovom hlásení. Keďže ho zadal používateľ, pri výpise do HTML ho ošetrite funkciou `e()`.
+Ak používateľ nevyberie žiadny súbor, pole obsahuje jeden objekt s chybou `UPLOAD_ERR_NO_FILE`, preto ho v cykle preskakujeme. Ak by ste
+v hlásení uvádzali pôvodný názov súboru (`getName()`), pri výpise do HTML ho ošetrite funkciou `e()` – zadal ho používateľ.
 
-> __Pozor!__ Limit `post_max_size` platí pre __celú__ žiadosť, teda pre súčet veľkostí všetkých súborov. PHP navyše obmedzuje aj počet súborov
-> v jednej žiadosti (nastavenie `max_file_uploads`, štandardne 20).
+> __Pozor!__ Limit `post_max_size` platí pre __celú__ požiadavku, teda pre súčet veľkostí všetkých súborov. PHP navyše obmedzuje aj počet súborov
+> v jednej požiadavke (nastavenie `max_file_uploads`, štandardne 20).
 
 ## Zobrazenie nahraného súboru
 
@@ -254,8 +299,8 @@ URL adresu nahraného súboru vytvoríte metódou `asset()`:
 <?php endif ?>
 ```
 
-> __Poznámka:__ Konfiguračná konštanta `UPLOAD_URL` (`/uploads/`) obsahuje URL adresu adresára s nahranými súbormi. Funguje však len vtedy, ak aplikácia
-> beží v koreňovom adresári web servera (napr. v _Docker_ konfigurácii). Metóda `asset()` funguje vždy.
+> __Poznámka:__ Konštanta `UPLOAD_URL` (`uploads/`) je cesta k nahraným súborom vzhľadom na adresár `public/`. Adresu súboru vytvorte vždy cez
+> `$link->asset(App\Configuration::UPLOAD_URL . $post->getImage())` – funguje aj vtedy, ak aplikácia beží v podadresári servera.
 
 ## Adresár uploads a súbor .htaccess
 
@@ -286,59 +331,95 @@ konštanta `UploadedFile::IMAGE_TYPES` typ `image/svg+xml` neobsahuje.
 
 ## Obmedzenia
 
-* PHP štandardne obmedzuje veľkosť nahrávaného súboru (nastavenie `upload_max_filesize`, zvyčajne 2 MB) a celej žiadosti (`post_max_size`, zvyčajne 8 MB).
-  Ak je súbor väčší ako `upload_max_filesize`, metóda `isOk()` vráti `false` a `validate()` vráti popis chyby. Ak je väčšia celá žiadosť, PHP zahodí
-  __všetky__ údaje z formulára, vrátane CSRF tokenu. Framework to rozpozná a namiesto chyby 403 (chýbajúci token) vráti chybu
-  __413 Payload Too Large__ s vysvetlením. Vaša akcia sa v takom prípade vôbec nezavolá. (Ak by ste ochranu CSRF vypli, akcia by sa zavolala
-  s prázdnym `$request->post()` a napr. akcia `save` by si pre chýbajúce pole `id` myslela, že ide o nový príspevok.)
-* Počet súborov v jednej žiadosti obmedzuje nastavenie `max_file_uploads` (štandardne 20). Súbory nad tento limit PHP potichu zahodí.
+* PHP štandardne obmedzuje veľkosť nahrávaného súboru (nastavenie `upload_max_filesize`, zvyčajne 2 MB) a celej požiadavky (`post_max_size`, zvyčajne 8 MB).
+  Ak je súbor väčší ako `upload_max_filesize`, metóda `isOk()` vráti `false` (kód `UPLOAD_ERR_INI_SIZE`) a `validate()` vráti popis chyby.
+* Ak je väčšia celá požiadavka, PHP zahodí __všetky__ údaje z formulára, vrátane CSRF tokenu. Framework to rozpozná a namiesto chyby 403
+  (chýbajúci token) vráti chybu __413__ s hlásením „The request is larger than the PHP limit post_max_size (8M), so all submitted data was
+  discarded.“ Vaša akcia sa v takom prípade vôbec nezavolá.
+* Počet súborov v jednej požiadavke obmedzuje nastavenie `max_file_uploads` (štandardne 20). Súbory nad tento limit PHP potichu zahodí.
 
 ## Časté chyby
 
 - __Chýbajúci `enctype`.__ Bez atribútu `enctype="multipart/form-data"` prehliadač pošle len názov súboru ako text a `$request->file('image')` vráti
   `null`. Je to najčastejšia príčina toho, že „nahrávanie nefunguje“.
-- __Chýbajúci CSRF token.__ Formulár bez `<?= $csrf->field() ?>` skončí po odoslaní chybou 403.
 - __Kontrola typu podľa prípony alebo `getType()`.__ Súbor `skript.php` premenovaný na `obrazok.jpg` prejde kontrolou prípony aj typu od
   prehliadača. Typ vždy zisťujte z obsahu súboru – robí to metóda `getMimeType()`, a teda aj `validate()` a `storeSafely()`.
 - __Uloženie pod pôvodným názvom metódou `store()`.__ Pôvodný názov môže obsahovať znaky ako `../` (zápis mimo adresára), príponu `.php` alebo
   jednoducho prepísať súbor iného používateľa s rovnakým názvom. Používajte `storeSafely()`, ktorá názov vygeneruje.
 - __Povolenie typu SVG alebo HTML.__ Tieto súbory môžu obsahovať JavaScript a ich zobrazenie z adresy vašej aplikácie umožní útok XSS.
 - __Zmazanie súboru `public/uploads/.htaccess`.__ Súbor nemažte ani ho nepremenúvajte, je to druhá vrstva ochrany pred spustením nahraného skriptu.
-- __Chýbajúce právo na zápis.__ Ak metóda `storeSafely()` vyhodí výnimku „The uploaded file cannot be stored…“, web server zvyčajne nemá právo
-  zapisovať do adresára `public/uploads`.
-- __Chyba 413 pri odoslaní formulára.__ Celá žiadosť prekročila `post_max_size` a PHP zahodilo všetky údaje formulára. Skontrolujte veľkosť
-  súboru a nastavenia PHP. Veľkosť súboru obmedzte aj v aplikácii (parameter `maxSize`), aby používateľ dostal zrozumiteľné hlásenie.
-- __Zabudnuté staré súbory.__ Pri zmene obrázka alebo zmazaní záznamu zmažte aj starý súbor. Inak sa bude adresár `uploads` postupne zapĺňať
-  súbormi, na ktoré už nič neodkazuje.
+- __Chýbajúce právo na zápis.__ Ak metóda `storeSafely()` vyhodí výnimku „The uploaded file cannot be stored in directory ...“, web server nemá
+  právo zapisovať do adresára `public/uploads`.
+- __Chyba 413 pri odoslaní formulára.__ Celá požiadavka prekročila `post_max_size`. Veľkosť súboru obmedzte aj v aplikácii (parameter `$maxSize`),
+  aby používateľ pri menšom prekročení dostal zrozumiteľné hlásenie vo formulári.
+- __Zmazanie starého súboru pred uložením záznamu.__ Ak by uloženie zlyhalo, záznam by odkazoval na súbor, ktorý už neexistuje. Starý súbor
+  mažte až po úspešnom `save()`, resp. `delete()`. Naopak, ak naň zabudnete úplne, adresár `uploads` sa postupne zaplní súbormi, na ktoré už nič
+  neodkazuje.
+- __Anglické hlásenie pre používateľa.__ Hlásenia z `validate()` a `storeSafely()` sú pre vývojára, používateľovi zobrazte vlastné.
 
 > __Poznámka:__ Príkaz `chmod 777` dáva právo zápisu do adresára úplne všetkým. Na lokálny vývoj v _Docker_ kontajneri to stačí, na skutočnom
 > serveri by sa však právo malo nastaviť len pre používateľa, pod ktorým beží web server.
 
 ## Zhrnutie
 
-- Formulár so súbormi musí mať metódu POST a `enctype="multipart/form-data"`.
-- Formulár musí obsahovať aj CSRF token `<?= $csrf->field() ?>`.
-- PHP uloží nahraný súbor do dočasného súboru, ktorý po skončení žiadosti zmaže. Aplikácia ho musí presunúť na trvalé miesto.
+- Formulár so súbormi musí mať metódu POST, `enctype="multipart/form-data"` a CSRF token `<?= $csrf->field() ?>`. Akcia, ktorá ho spracúva,
+  má `#[AllowedMethods('POST')]`.
+- PHP uloží nahraný súbor do dočasného súboru, ktorý po skončení požiadavky zmaže. Aplikácia ho musí presunúť na trvalé miesto.
 - Nahraný súbor získate metódou `$request->file('názov')`, ktorá vráti objekt `UploadedFile`; pri prvku `name="photos[]" multiple` vráti pole
-  týchto objektov.
-- Súbor skontrolujte metódou `validate()` (kód chyby, veľkosť, skutočný typ podľa obsahu). Pôvodnému názvu a typu od prehliadača neverte.
+  týchto objektov. Pred použitím overte `instanceof UploadedFile`.
+- Súbor skontrolujte metódou `validate()` (kód chyby, veľkosť, skutočný typ podľa obsahu) a používateľovi zobrazte vlastné slovenské hlásenie.
 - Súbor uložte metódou `storeSafely()` – uloží ho pod náhodným názvom do `public/uploads` a vráti tento názov. Do databázy uložte len názov
-  a súbor zobrazte pomocou `$link->asset()`.
+  a súbor zobrazte pomocou `$link->asset()`. Starý súbor zmažte až po úspešnom uložení záznamu.
 - Povoľujte len typy zo zoznamu (predvolene `UploadedFile::IMAGE_TYPES`), nikdy nie SVG či HTML.
 - Súbor `public/uploads/.htaccess` zabraňuje spusteniu nahraných súborov na serveri – nemažte ho.
 
+## Pre pokročilých
+
+### Čo robí `storeSafely()` vo vnútri
+
+Metódu `storeSafely()` môžete používať bez toho, aby ste poznali jej kód. Je však užitočné rozumieť, __prečo__ robí to, čo robí – tie isté
+zásady platia v ktoromkoľvek inom jazyku či frameworku. Zjednodušene urobí toto:
+
+```php
+// 1. skutočný typ súboru zistený z jeho obsahu (to robí metóda getMimeType())
+$finfo = new \finfo(FILEINFO_MIME_TYPE);
+$type = $finfo->file($file->getFileTempPath());           // napr. "image/png"
+if (!isset($allowedTypes[$type])) {
+    throw new \RuntimeException('File type ... is not allowed.');
+}
+// 2. nový náhodný názov s príponou podľa zisteného typu (nie podľa pôvodného názvu)
+$fileName = bin2hex(random_bytes(16)) . '.' . $allowedTypes[$type];    // napr. "3f9c...e1.png"
+// 3. presun dočasného súboru na trvalé miesto (to robí metóda store())
+move_uploaded_file($file->getFileTempPath(), $directory . DIRECTORY_SEPARATOR . $fileName);
+return $fileName;
+```
+
+Zásady, ktoré sú za tým:
+
+* __Typ súboru sa zisťuje z jeho obsahu__ (trieda `finfo` číta prvé bajty súboru, tzv. _magic bytes_), nie z názvu súboru ani z metódy
+  `getType()`. Obe hodnoty posiela prehliadač a používateľ ich môže ľubovoľne podvrhnúť.
+* __Súbor sa uloží pod vlastným, náhodným názvom__ s príponou podľa zisteného typu. Pôvodný názov môže obsahovať nebezpečné znaky (`../` – zápis
+  mimo adresára), príponu `.php`, a dvaja používatelia môžu nahrať súbory s rovnakým názvom. Názov z 32 náhodných znakov sa navyše nedá uhádnuť.
+* __Zoznam povolených typov je „biely zoznam“__ (_whitelist_) – povolené je len to, čo je v ňom výslovne uvedené. Opačný prístup (zakázať
+  `.php`) nefunguje, pretože nebezpečných typov je veľa a vždy na nejaký zabudnete.
+* Ak adresár neexistuje, `storeSafely()` ho vytvorí.
+
 ## Otázky a úlohy na precvičenie
 
-1. Odošlite formulár s obrázkom a v záložke _Network_ vývojárskych nástrojov si pozrite hlavičku `Content-Type` žiadosti. Akú hodnotu má
-   _boundary_? Ako sa žiadosť zmení, ak z formulára odstránite atribút `enctype`?
-2. Premenujte textový súbor na `test.jpg` a skúste ho nahrať. Ktorá kontrola ho zachytí a akú hodnotu vráti preň metóda `getType()`
-   a akú `getMimeType()`?
-3. Upravte akciu `delete` tak, aby pri zmazaní príspevku zmazala aj jeho obrázok.
+Úlohy 3 až 6 predpokladajú správu príspevkov z kapitoly [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md) rozšírenú
+o obrázok podľa tejto kapitoly.
+
+1. Odošlite formulár s obrázkom a v záložke _Network_ vývojárskych nástrojov si pozrite hlavičku `Content-Type` požiadavky. Akú hodnotu má
+   _boundary_? Ako sa požiadavka zmení, ak z formulára odstránite atribút `enctype`?
+2. Premenujte textový súbor na `test.jpg` a skúste ho nahrať. Ktorá kontrola ho zachytí? Zapíšte si do logu hodnoty `getType()`
+   a `getMimeType()` a porovnajte ich.
+3. Upravte akciu `delete` tak, aby po zmazaní príspevku zmazala aj jeho obrázok.
 4. Pridajte do formulára zaškrtávacie pole „Odstrániť obrázok“, ktoré pri úprave príspevku zmaže existujúci obrázok bez nahrania nového.
-5. Vysvetlite, prečo `storeSafely()` generuje názov súboru funkciou `random_bytes()` a nie napr. podľa aktuálneho času alebo identifikátora
-   príspevku.
+5. Doplňte rozlíšenie hlásení podľa druhu chyby (príliš veľký súbor, nepovolený typ) z časti [Hlásenia sú v angličtine](#hlásenia-sú-v-angličtine)
+   a vyskúšajte obe situácie.
 6. Upravte formulár a akciu tak, aby k príspevku bolo možné namiesto obrázka priložiť dokument PDF (najviac 5 MB). Aké pole povolených typov
    odovzdáte metódam `validate()` a `storeSafely()`?
 7. Vytvorte v adresári `public/uploads` súbor `test.php` s obsahom `<?php echo 'spustené';` a otvorte jeho adresu v prehliadači. Čo sa stane?
    Ktoré pravidlo súboru `.htaccess` to spôsobilo? Súbor potom zmažte.
-8. Prečo nestačí zakázať len príponu `.php` a prečo konštanta `UploadedFile::IMAGE_TYPES` neobsahuje typ `image/svg+xml`?
+8. Vysvetlite, prečo `storeSafely()` generuje názov súboru funkciou `random_bytes()` a nie napr. podľa aktuálneho času alebo identifikátora
+   príspevku, a prečo konštanta `UploadedFile::IMAGE_TYPES` neobsahuje typ `image/svg+xml`.

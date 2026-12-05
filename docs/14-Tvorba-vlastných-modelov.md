@@ -8,103 +8,124 @@ V tejto kapitole sa dozviete:
 
 - čo je objektovo-relačné mapovanie a vzor _Active Record_,
 - ako vytvoriť triedu modelu a aké pravidlá musí spĺňať,
-- ako framework odvodí z názvu triedy názov tabuľky a ako túto konvenciu zmeniť,
-- aké dátové typy atribútov zvoliť podľa typov stĺpcov,
-- ako modelovať väzby medzi tabuľkami vrátane väzby M:N,
+- ako framework odvodí z názvu triedy názov tabuľky a čo robiť, keď sa tabuľka volá inak,
+- aké dátové typy vlastností zvoliť podľa typov stĺpcov,
+- ako zapísať väzbu medzi tabuľkami,
 - na aké chyby si pri tvorbe modelov dať pozor.
 
 ## Objekty v PHP, riadky v databáze
 
-V PHP pracujete s __objektmi__, ktoré majú atribúty a metódy. Relačná databáza pozná __tabuľky__ so stĺpcami a riadkami. Ak chcete príspevok
-z databázy zobraziť, musíte riadok tabuľky preniesť do objektu, a ak chcete nový príspevok uložiť, musíte hodnoty atribútov objektu preniesť do
+V PHP pracujete s __objektmi__, ktoré majú vlastnosti a metódy. Relačná databáza pozná __tabuľky__ so stĺpcami a riadkami. Ak chcete príspevok
+z databázy zobraziť, musíte riadok tabuľky preniesť do objektu, a ak chcete nový príspevok uložiť, musíte hodnoty vlastností objektu preniesť do
 SQL príkazu `INSERT`. Tento prevod sa nazýva __objektovo-relačné mapovanie__ (angl. _Object-Relational Mapping_, ORM).
 
 | Svet PHP | Svet databázy |
 |---|---|
 | trieda `Post` | tabuľka `posts` |
 | inštancia `$post` | jeden riadok tabuľky |
-| atribút `$post->text` | stĺpec `text` |
-| atribút `$post->id` | primárny kľúč `id` |
+| vlastnosť `$post->title` | stĺpec `title` |
+| vlastnosť `$post->id` | primárny kľúč `id` |
 
 Bez frameworku by ste museli pre každú tabuľku písať SQL príkazy a ručne kopírovať hodnoty medzi poľami a objektmi. Vaííčko to robí za vás.
 Používa pritom prístup nazývaný __Active Record__: model nesie dáta jedného riadku a zároveň vie sám seba načítať, uložiť a zmazať
 (`Post::getOne()`, `$post->save()`, `$post->delete()`). Rovnaký prístup používajú aj veľké frameworky, napr. _Eloquent_ v Laraveli. Všetky tieto
 schopnosti model zdedí od spoločného predka `Framework\Core\Model`, a preto môže byť vaša trieda modelu veľmi jednoduchá.
 
-## Ako si vytvoriť vlastný model
+## Pravidlá pre triedu modelu
 
 Súbor s triedou modelu je potrebné umiestniť do adresára `App/Models` (menný priestor `App\Models`). Ak chcete, aby model mal schopnosť čítať a
-zapisovať z/do databázy, je potrebné, aby mal ako predka triedu `Framework\Core\Model`. Trieda modelu musí spĺňať tieto požiadavky:
+zapisovať z/do databázy, musí mať ako predka triedu `Framework\Core\Model`. Trieda modelu musí spĺňať tieto požiadavky:
 
-* Model musí mať konštruktor bez parametrov (alebo žiadny),
-* atribúty modelov musia byť označené `protected` (alebo `public`), atribúty označené `private` framework nedokáže uložiť do DB,
-* pre __každý__ stĺpec DB tabuľky musí model obsahovať atribút s rovnakým názvom. Ak v tabuľke existuje stĺpec, ku ktorému v modeli nie je atribút,
-  framework pri načítaní dát vyhodí výnimku so zoznamom chýbajúcich atribútov.
+* Model musí mať konštruktor bez parametrov (alebo žiadny).
+* Vlastnosti modelu musia byť označené `protected` (alebo `public`). Vlastnosť označenú `private` framework nedokáže načítať ani uložiť, preto
+  ohlási chybu _The property $title of the model App\Models\Post is private. Properties of a model must be protected (or public)..._
+* Pre __každý__ stĺpec DB tabuľky musí model obsahovať vlastnosť s rovnakým názvom. Ak v tabuľke existuje stĺpec, ku ktorému v modeli nie je
+  vlastnosť, framework pri načítaní dát vyhodí výnimku so zoznamom chýbajúcich vlastností.
+* Typované vlastnosti inicializujte (napr. `= null`), inak čítanie vlastnosti nového modelu skončí chybou _must not be accessed before
+  initialization_.
 
-Prečo práve tieto požiadavky? Pri načítaní dát framework vytvára inštancie modelu sám (pomocou PDO v režime `PDO::FETCH_CLASS`), a preto nemôže
-konštruktoru odovzdať žiadne parametre. Hodnoty atribútov pri ukladaní číta kód triedy `Model`, teda predka – a ten k atribútom označeným
-`private` v potomkovi nemá prístup. Zoznam stĺpcov tabuľky si framework zistí príkazom `DESCRIBE` a výsledok si pre každý model zapamätá, takže
-sa tento dopyt vykoná najviac raz za žiadosť.
+Prečo práve tieto požiadavky? Pri načítaní dát framework vytvára inštancie modelu sám, a preto nemôže konštruktoru odovzdať žiadne parametre.
+Hodnoty vlastností číta a nastavuje kód triedy `Model`, teda predka – a ten k vlastnostiam označeným `private` v potomkovi nemá prístup.
 
-Ďalšie konvencie nie sú povinné, ale značne vám zjednodušia prácu s modelom:
+### Názov tabuľky
 
-* Atribút modelu predstavujúci primárny kľúč je vhodné pomenovať `id`, v DB tabuľke by mal byť primárny kľúč označený atribútom `AUTO_INCREMENT`,
-* názov triedy by mal byť v angličtine a v jednotnom čísle,
-* názov tabuľky v DB by mal byť v angličtine, v množnom čísle a malými písmenami (napr. model `Post` a tabuľka `posts`), potom je framework schopný
-  automaticky prepojiť model a DB tabuľku.
+Názov tabuľky nemusíte nikde nastavovať, framework ho odvodí z názvu triedy: prevedie ho na malé písmená a vytvorí __anglické množné číslo__.
+Preto platia tieto odporúčania:
 
-Tento princíp sa nazýva __konvencia pred konfiguráciou__ (_convention over configuration_): ak dodržíte dohodnuté pravidlá pomenovania, nemusíte
-nič nastavovať. Nastavovať musíte len to, čím sa od konvencie odchyľujete.
-
-O preklad názvu modelu na názov tabuľky sa stará pomocná trieda `Framework\Support\Inflect`. Názov triedy prevedie na malé písmená a pomocou
-pravidiel anglickej gramatiky vytvorí jeho množné číslo. Preto je dôležité, aby názvy modelov boli v angličtine. Trieda pozná nielen pravidelné
-tvary, ale aj niektoré výnimky:
+* názov triedy modelu píšte v angličtine a v jednotnom čísle (`Post`, `Category`, `User`),
+* tabuľku pomenujte v angličtine, v množnom čísle a malými písmenami (`posts`, `categories`, `users`),
+* primárny kľúč pomenujte `id` a označte ho `AUTO_INCREMENT`.
 
 | Model | Tabuľka |
 |---|---|
 | `Post`, `User`, `Comment` | `posts`, `users`, `comments` |
 | `Category`, `Reply` | `categories`, `replies` |
-| `Address`, `Status` | `addresses`, `statuses` |
-| `Person`, `Child` | `people`, `children` |
-| `News` | `news` |
-| `BlogPost` | `blogposts` (predvolená konvencia veľké písmená v strede názvu nezachová a podčiarnik nepridá; s konvenciou `SnakeConventions` vznikne `blog_posts`) |
+| `BlogPost` | `blogposts` (veľké písmená v strede názvu sa nezachovajú a podčiarnik sa nepridá) |
 
-> __Pozor!__ Pravidlá triedy `Inflect` nepokrývajú všetky slová a niekedy vytvoria nesprávny tvar (napr. z modelu `Human` vznikne tabuľka `humen`).
-> Ak si nie ste istí, aký názov tabuľky framework odvodí, alebo sa vám odvodený názov nepáči, nastavte ho v modeli priamo pomocou statického atribútu
-> `$tableName` (pozri časť [Odlišné názvy tabuliek a stĺpcov](#odlišné-názvy-tabuliek-a-stĺpcov)). Na základe názvu triedy sa názov tabuľky odvodí
-> len vtedy, ak `$tableName` nie je nastavený.
+Tento princíp sa nazýva __konvencia pred konfiguráciou__ (_convention over configuration_): ak dodržíte dohodnuté pravidlá pomenovania, nemusíte
+nič nastavovať. Názvy tried, tabuliek a stĺpcov preto píšte anglicky; texty, ktoré vidí používateľ (nadpisy, tlačidlá, chybové hlášky), slovensky.
+
+Ak sa tabuľka volá inak, než by framework odvodil (napr. pracujete s existujúcou databázou), nastavte jej názov v modeli statickou vlastnosťou
+`$tableName`:
+
+```php
+class Article extends Model
+{
+    protected static ?string $tableName = 'clanky';   // namiesto odvodeného názvu "articles"
+    // ...
+}
+```
+
+Ak tabuľka s odvodeným názvom neexistuje, framework vypíše, aký názov odvodil, a poradí, ako chybu opraviť:
+
+```
+The table `clanoks` for the model App\Models\Clanok does not exist. The name of the table is derived from the name of the class as an
+English plural (e.g. Post -> posts, Category -> categories, but Clanok -> clanoks). Create the table, or set its name in the model:
+protected static ?string $tableName = 'clanoks';
+```
 
 > __Poznámka:__ Model nemusí nutne spolupracovať s databázou (napr. trieda, ktorá len drží údaje z kontaktného formulára). Potom ani nemusí mať
 > predka `Framework\Core\Model`.
 
 ## Príklad: model príspevku krok za krokom
 
-> __Tip:__ Hotovú a úplnú verziu modelu príspevku, ktorý v tejto a nasledujúcich kapitolách postupne vytvoríme, nájdete vo vzorovom
-> príklade [crud-example](https://github.com/thevajko/crud-example) (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+Model príspevku z tohto príkladu používajú aj nasledujúce kapitoly. Celú aplikáciu s príspevkami (zoznam, pridanie, úprava, zmazanie) postupne
+vytvoríte v kapitole [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md).
 
-__1. Vytvorte tabuľku.__ Najskôr pripravte tabuľku v databáze, ideálne v SQL skripte v adresári `docker/sql` (pozri
-[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md)). Každý príspevok má autora – stĺpec `userId` odkazuje na používateľa
-v tabuľke `users`, ktorú obsahuje už šablóna aplikácie (väzbám medzi tabuľkami sa venuje časť [Väzby medzi tabuľkami](#väzby-medzi-tabuľkami)).
-Autora budú ďalšie kapitoly potrebovať, aby príspevok mohol upraviť a zmazať len ten, kto ho napísal:
+__1. Vytvorte tabuľku.__ Každý príspevok má autora – stĺpec `userId` odkazuje na používateľa v tabuľke `users`, ktorú obsahuje už šablóna
+aplikácie. Autora budú ďalšie kapitoly potrebovať, aby príspevok mohol upraviť a zmazať len ten, kto ho napísal. Stĺpec `published` určuje, či
+je príspevok zverejnený, a `createdAt` čas vytvorenia, ktorý doplní databáza sama:
 
 ```sql
-CREATE TABLE `posts`
-(
-    `id`     INT AUTO_INCREMENT PRIMARY KEY,
-    `text`   TEXT NOT NULL,
-    `userId` INT  NOT NULL,
-    FOREIGN KEY (`userId`) REFERENCES `users` (`id`)
-) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+CREATE TABLE `posts` (
+    `id`        INT AUTO_INCREMENT PRIMARY KEY,
+    `userId`    INT NOT NULL,
+    `title`     VARCHAR(100) NOT NULL,
+    `text`      TEXT NOT NULL,
+    `published` TINYINT(1) NOT NULL DEFAULT 0,
+    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (`userId`) REFERENCES `users` (`id`) ON DELETE CASCADE
+);
 
 -- skúšobné príspevky používateľa admin (id 1 zo šablóny)
-INSERT INTO `posts` (`text`, `userId`)
-VALUES ('Prvý príspevok', 1),
-       ('Druhý príspevok', 1);
+INSERT INTO `posts` (`userId`, `title`, `text`, `published`)
+VALUES (1, 'Prvý príspevok', 'Text prvého príspevku.', 1),
+       (1, 'Druhý príspevok', 'Text druhého príspevku.', 0);
 ```
 
-__2. Vytvorte triedu modelu.__ Model by mal obsahovať všetky atribúty a ich _get_ a _set_ metódy. Okrem toho môže obsahovať ďalšie metódy, ktorých
-úlohou je pripraviť dáta pre aplikačnú logiku kontroléra (napr. metódu, ktorá vráti skrátený text na zobrazenie v zozname). Nemal by však obsahovať
-žiadnu aplikačnú logiku! Súbor `App/Models/Post.php`:
+Príkazy uložte do nového súboru v adresári `migrations/`, napr. `migrations/2026-12-05-01-create-posts.sql`, a spustite nástroj, ktorý ho
+v databáze vykoná:
+
+```bash
+docker compose -f docker/docker-compose.yml exec web php tools/migrate.php
+```
+
+Takto tabuľka vznikne bez straty existujúcich dát a vaši spolužiaci z tímu ju po stiahnutí zmien z gitu vytvoria rovnakým príkazom. Podrobnosti
+nájdete v kapitole [Zmeny databázovej schémy](32-Zmeny-databázovej-schémy.md).
+
+__2. Vytvorte triedu modelu.__ Model obsahuje vlastnosti pre všetky stĺpce a ich _get_ a _set_ metódy. Okrem toho môže obsahovať ďalšie metódy,
+ktoré pripravujú dáta na zobrazenie (napr. metódu, ktorá vráti skrátený text do zoznamu), nemal by však obsahovať aplikačnú logiku. Súbor
+`App/Models/Post.php`:
 
 ```php
 <?php
@@ -116,12 +137,35 @@ use Framework\Core\Model;
 class Post extends Model
 {
     protected ?int $id = null;
+    protected ?int $userId = null;        // autor príspevku (cudzí kľúč do tabuľky users)
+    protected ?string $title = null;
     protected ?string $text = null;
-    protected ?int $userId = null;   // autor príspevku (cudzí kľúč do tabuľky users)
+    protected ?bool $published = null;
+    protected ?string $createdAt = null;  // doplní databáza (DEFAULT CURRENT_TIMESTAMP)
 
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getUserId(): ?int
+    {
+        return $this->userId;
+    }
+
+    public function setUserId(int $userId): void
+    {
+        $this->userId = $userId;
+    }
+
+    public function getTitle(): ?string
+    {
+        return $this->title;
+    }
+
+    public function setTitle(string $title): void
+    {
+        $this->title = $title;
     }
 
     public function getText(): ?string
@@ -134,25 +178,28 @@ class Post extends Model
         $this->text = $text;
     }
 
-    public function getUserId(): ?int
+    public function isPublished(): bool
     {
-        return $this->userId;
+        return $this->published === true;
     }
 
-    public function setUserId(int $userId): void
+    public function setPublished(bool $published): void
     {
-        $this->userId = $userId;
+        $this->published = $published;
+    }
+
+    public function getCreatedAt(): ?string
+    {
+        return $this->createdAt;
     }
 }
 ```
 
-> __Poznámka:__ `setId()` metódu zvyčajne nevytvárate, pretože o vkladanie správnej hodnoty do tohto atribútu sa stará DB server pri vkladaní modelu do DB
-> (ak má primárny kľúč v DB tabuľke nastavený atribút `AUTO_INCREMENT`).
+> __Poznámka:__ Metódy `setId()` a `setCreatedAt()` zvyčajne nevytvárate. Hodnotu primárneho kľúča vygeneruje databáza pri vložení záznamu
+> (`AUTO_INCREMENT`) a čas vytvorenia doplní predvolená hodnota stĺpca. Framework obe hodnoty po uložení sám načíta do modelu.
 
-> __Pozor!__ Typované atribúty inicializujte (napr. `= null`). Ak by ste napr. pri novom modeli čítali neinicializovaný atribút, PHP vyhodí chybu.
-
-__3. Vyskúšajte model.__ Najrýchlejšie overíte, či model funguje, v ľubovoľnej akcii kontroléra, napr. tak, že všetky príspevky pošlete do
-pohľadu:
+__3. Vyskúšajte model.__ Najrýchlejšie overíte, či model funguje, v ľubovoľnej akcii kontroléra: všetky príspevky pošlete do pohľadu. Metóda
+`Post::getAll()` vráti pole všetkých príspevkov (podrobne v kapitole [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md)):
 
 ```php
 use App\Models\Post;
@@ -169,127 +216,52 @@ Ak framework nenájde tabuľku alebo sa model nezhoduje s tabuľkou, uvidíte v�
 s dátami ďalej pracovať, sa dozviete v kapitolách [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md),
 [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md) a [Zmazanie dát modelu z DB](17-Zmazanie-dát-modelu-z-DB.md).
 
-## Odlišné názvy tabuliek a stĺpcov
-
-Niekedy konvenciu dodržať nemôžete, napr. ak pracujete s existujúcou databázou. Ak sa názov tabuľky, primárneho kľúča alebo stĺpcov líši od
-konvencií, môžete ich v modeli nastaviť pomocou statických atribútov:
-
-```php
-class Post extends Model
-{
-    protected static ?string $tableName = 'articles';        // názov DB tabuľky (namiesto odvodeného posts)
-    protected static ?string $primaryKey = 'post_id';        // názov stĺpca s primárnym kľúčom
-    protected static array $columnsMap = [                   // mapovanie: stĺpec v DB => atribút modelu
-        'post_id' => 'id',
-        'created_at' => 'createdAt',
-    ];
-
-    protected ?int $id = null;
-    protected ?string $text = null;
-    protected ?string $createdAt = null;
-}
-```
-
-Statické atribúty patria triede, nie jednotlivým inštanciám, a framework ich preto pri načítaní ani ukladaní dát nepovažuje za stĺpce.
-
-Ak v DB používate názvy stĺpcov v tvare `snake_case` (napr. `created_at`) a v modeloch `camelCase` (napr. `createdAt`), nemusíte mapovanie uvádzať pre
-každý stĺpec. Stačí v metóde `framework()` v súbore `App/Configuration.php` nastaviť
-`dbConventionsClass: \Framework\DB\SnakeConventions::class` (alebo triedu importovať príkazom `use`). Porovnanie oboch konvencií:
-
-| | `DefaultConventions` (predvolená) | `SnakeConventions` |
-|---|---|---|
-| model `BlogPost` → tabuľka | `blogposts` | `blog_posts` |
-| stĺpec → atribút | `createdAt` → `createdAt` (bez zmeny) | `created_at` → `createdAt` |
-| primárny kľúč | `id` | `id` |
-| cudzí kľúč na model `User` | `userId` | `user_id` |
-
-> __Poznámka:__ `SnakeConventions` názov modelu najskôr prevedie na `snake_case` a až potom na množné číslo, takže z modelu `BlogPost` vznikne
-> tabuľka `blog_posts`. Ak sa vaša tabuľka volá inak (napr. `blogposts`), nastavte v modeli `$tableName`.
-
-Konvenciu si zvoľte na začiatku projektu a dodržiavajte ju vo všetkých tabuľkách. Ak by ste potrebovali úplne vlastné pravidlá, môžete si vytvoriť
-triedu implementujúcu rozhranie `Framework\DB\IDbConvention` a nastaviť ju v parametri `dbConventionsClass`. Ak trieda neexistuje alebo
-rozhranie neimplementuje, framework hneď pri štarte vyhodí výnimku `InvalidArgumentException` so zrozumiteľnou správou.
-
 ## Dátové typy
 
-Pri načítaní z databázy framework vloží hodnoty stĺpcov do atribútov modelu. Typy atribútov zvoľte podľa typu stĺpca:
+Pri načítaní z databázy framework vloží hodnoty stĺpcov do vlastností modelu. Typy vlastností zvoľte podľa typu stĺpca:
 
-| Typ stĺpca v DB | Typ atribútu v PHP | Poznámka |
+| Typ stĺpca v DB | Typ vlastnosti v PHP | Poznámka |
 |---|---|---|
 | `INT`, `BIGINT` | `?int` | |
 | `FLOAT`, `DOUBLE` | `?float` | |
 | `DECIMAL` | `?string` | Hodnota príde ako reťazec, napr. `"12.50"`, aby sa nestratila presnosť. |
 | `VARCHAR`, `TEXT` | `?string` | |
-| `DATE`, `DATETIME`, `TIMESTAMP` | `?string` | Napr. `"2024-03-15 14:30:00"`. Pri ukladaní použite rovnaký formát, napr. `date('Y-m-d H:i:s')`. |
-| `TINYINT(1)` (logická hodnota) | `?int` | V DB je `0` alebo `1`. _Get_ metóda môže vracať `bool`, napr. `return $this->active === 1;` |
+| `TINYINT(1)` (logická hodnota) | `?bool` | V DB je `0` alebo `1`, v modeli `false` alebo `true`. _Get_ metódu pomenujte napr. `isPublished()`. |
+| `DATE`, `DATETIME`, `TIMESTAMP` | `?string` | Napr. `"2026-03-15 14:30:00"`. Pri ukladaní použite rovnaký formát, napr. `date('Y-m-d H:i:s')`. |
 
-Ak stĺpec v DB môže obsahovať hodnotu `NULL`, atribút musí byť typu, ktorý `null` pripúšťa (napr. `?string`). Atribúty typu objekt (napr. `DateTime`)
-framework do DB uložiť nevie. Ak chcete s dátumom pracovať ako s objektom, ponechajte atribút typu `?string` a objekt vytvorte v _get_ metóde:
-
-```php
-    public function getCreatedAt(): ?\DateTimeImmutable
-    {
-        return $this->createdAt === null ? null : new \DateTimeImmutable($this->createdAt);
-    }
-```
+Dátum v pohľade naformátujete napr. takto: `<?= date('j. n. Y', strtotime($post->getCreatedAt())) ?>` (vypíše `15. 3. 2026`).
 
 > __Prečo `?int` a nie `int`, keď je stĺpec `NOT NULL`?__ Nový model, ktorý ešte nie je uložený v databáze, primárny kľúč nemá – jeho hodnota je
-> `null` až do zavolania `save()`. Podobne atribúty, ktoré ešte používateľ nevyplnil. Typ s `?` vám umožní model vytvoriť „prázdny“ a naplniť ho
-> postupne.
+> `null` až do zavolania `save()`. Podobne vlastnosti, ktoré ešte používateľ nevyplnil. Typ s `?` vám umožní model vytvoriť „prázdny“ a naplniť
+> ho postupne.
 
-## Atribúty, ktoré nie sú v databáze
+## Vlastnosti, ktoré nie sú v databáze
 
-Model môže obsahovať aj atribúty, ktoré nemajú zodpovedajúci stĺpec v DB tabuľke (napr. pomocné hodnoty). Framework ich pri načítaní ani ukladaní
-nepoužije. Pozor však, ak sú `protected` alebo `public`, objavia sa v JSON reprezentácii modelu (pozri [Tvorba Web API](28-Tvorba-Web-API.md)).
+Model môže obsahovať aj vlastnosti, ktoré nemajú zodpovedajúci stĺpec v DB tabuľke (napr. pomocné hodnoty). Framework ich pri načítaní ani
+ukladaní nepoužije. Pozor však, ak sú `protected` alebo `public`, objavia sa v JSON reprezentácii modelu (pozri [Tvorba Web API](28-Tvorba-Web-API.md)).
 
 ## Väzby medzi tabuľkami
 
 Väzby medzi tabuľkami sa v relačnej databáze vytvárajú pomocou __cudzích kľúčov__. Pri väzbe 1:N (napr. jeden používateľ napíše veľa príspevkov)
 má tabuľka na strane „N“ stĺpec, ktorý obsahuje primárny kľúč záznamu na strane „1“. Presne tak vyzerá tabuľka `posts` z príkladu vyššie:
 stĺpec `userId` obsahuje `id` autora z tabuľky `users` a riadok ``FOREIGN KEY (`userId`) REFERENCES `users` (`id`)`` z neho robí cudzí kľúč.
-V modeli je takýto stĺpec obyčajným atribútom (`protected ?int $userId`) s metódami `getUserId()` a `setUserId()`.
+V modeli je takýto stĺpec obyčajnou vlastnosťou (`protected ?int $userId`) s metódami `getUserId()` a `setUserId()`.
 
-Ak pomenujete stĺpec s cudzím kľúčom podľa konvencie (názov modelu s malým začiatočným písmenom + `Id`, pri `SnakeConventions` `user_id`),
-framework vie súvisiace záznamy načítať bez ďalšieho nastavovania metódami `getOneRelated()` a `getAllRelated()` (pozri
-[Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md)).
+Stĺpec s cudzím kľúčom pomenujte podľa konvencie: názov modelu s malým začiatočným písmenom a `Id` (`userId`, `categoryId`, `postId`). Framework
+potom vie súvisiace záznamy (napr. autora príspevku) načítať bez ďalšieho nastavovania – ako, sa dozviete v kapitole
+[Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md#načítanie-súvisiacich-záznamov).
 
 > __Tip:__ Obmedzenie `FOREIGN KEY` v databáze nie je pre framework povinné, ale odporúčame ho. Databáza potom sama zabráni uloženiu príspevku
-> s neexistujúcim používateľom alebo zmazaniu používateľa, ktorý má príspevky.
+> s neexistujúcim používateľom. Časť `ON DELETE CASCADE` určuje, že pri zmazaní používateľa sa zmažú aj jeho príspevky (pozri
+> [Zmazanie dát modelu z DB](17-Zmazanie-dát-modelu-z-DB.md)).
 
-### Väzba M:N
-
-Väzbu „mnoho k mnohým“ (napr. príspevok môže mať viac štítkov a štítok môže byť pri viacerých príspevkoch) vytvoríte pomocou spojovacej tabuľky, ktorá
-má vlastný model. Framework nepodporuje zložené primárne kľúče, preto aj spojovacia tabuľka musí mať vlastný primárny kľúč `id`:
-
-```sql
-CREATE TABLE `posttags`
-(
-    `id`     INT AUTO_INCREMENT PRIMARY KEY,
-    `postId` INT NOT NULL,
-    `tagId`  INT NOT NULL
-);
-```
-
-Model `PostTag` (tabuľka `posttags`) bude mať atribúty `id`, `postId` a `tagId`. Štítky príspevku potom načítate takto:
-
-```php
-$tags = [];
-foreach ($post->getAllRelated(PostTag::class) as $postTag) {
-    $tags[] = $postTag->getOneRelated(Tag::class);
-}
-```
-
-Viac o načítaní súvisiacich záznamov nájdete v článku [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md).
-
-> __Poznámka:__ Model môže obsahovať aj statický atribút `$fillable` so zoznamom atribútov, ktoré je možné nastaviť z formulára metódou
-> `setFromRequest()`. Pozri [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md).
+Väzbu „mnoho k mnohým“ (M:N, napr. príspevok má viac štítkov a štítok patrí viacerým príspevkom) vytvoríte pomocou spojovacej tabuľky
+s vlastným modelom. Ako ju vytvoriť, čítať a zapisovať, nájdete v kapitole [Zložitejšie SQL dopyty](18-Zložitejšie-SQL-dopyty.md#väzba-mn).
 
 ## Práca s modelom v kontroléri
 
 Všetky operácie s modelom by sa mali vykonávať v samostatnom kontroléri určenom pre daný model. Preto je napríklad vhodné, aby model `Post` mal svoj
 kontrolér `PostController`, ktorý bude obsahovať všetku aplikačnú logiku spojenú s týmto modelom.
-
-> __Poznámka:__ Nezabudnite, že aplikačnú logiku by ste mali v architektúre MVC vždy riešiť vo vrstve kontrolérov!
 
 > __Pozor!__ Nový kontrolér je predvolene prístupný len prihláseným používateľom. Ak majú byť niektoré jeho akcie (napr. zoznam príspevkov)
 > dostupné aj bez prihlásenia, prepíšte v ňom metódu `authorize()`, napr. `return $action === 'index' || $this->user->isLoggedIn();`.
@@ -301,15 +273,14 @@ Rozhodnutie, či smie používateľ príspevok upraviť, čo sa stane po uložen
 
 ## Časté chyby
 
-- __Tabuľka neexistuje.__ Výnimka _Query failed: SQLSTATE[42S02]: Base table or view not found: 1146 Table 'vaiicko_db.xyz' doesn't exist_
-  znamená, že framework odvodil iný názov tabuľky, ako máte v databáze. Skontrolujte názov triedy, pravidlá triedy `Inflect`, alebo nastavte
-  `$tableName`.
-- __V tabuľke je stĺpec navyše.__ Výnimka _Database table `posts` contains columns that do not have corresponding properties in model class..._
-  vymenúva stĺpce, ku ktorým v modeli chýba atribút. Doplňte atribút, alebo stĺpec z tabuľky odstráňte.
-- __Atribút je `private`.__ Dáta sa síce načítajú, ale pri ukladaní framework hodnotu nevidí a do databázy uloží `NULL` (alebo príkaz zlyhá na
-  obmedzení `NOT NULL`). Používajte `protected`.
-- __Neinicializovaný typovaný atribút.__ Zápis `protected ?string $text;` bez `= null` spôsobí chybu _must not be accessed before initialization_
-  pri čítaní atribútu nového modelu.
+- __Tabuľka neexistuje.__ Výnimka _The table \`...\` for the model ... does not exist_ znamená, že framework odvodil iný názov tabuľky, ako máte
+  v databáze, alebo ste tabuľku ešte nevytvorili (nespustili ste migráciu). Skontrolujte názov triedy, alebo nastavte `$tableName`.
+- __V tabuľke je stĺpec navyše.__ Výnimka _Database table \`posts\` contains columns that do not have corresponding properties in model class..._
+  vymenúva stĺpce, ku ktorým v modeli chýba vlastnosť. Typicky ste pridali stĺpec do tabuľky a zabudli upraviť model. Doplňte vlastnosť (aj
+  s _get_ a _set_ metódou).
+- __Vlastnosť je `private`.__ Framework ohlási chybu _The property $... of the model ... is private_. Používajte `protected`.
+- __Neinicializovaná typovaná vlastnosť.__ Zápis `protected ?string $text;` bez `= null` spôsobí chybu _must not be accessed before
+  initialization_ pri čítaní vlastnosti nového modelu.
 - __Slovenské názvy tried.__ Z modelu `Prispevok` vznikne tabuľka `prispevoks`. Pomenúvajte modely anglicky, alebo nastavte `$tableName`.
 - __Zabudnutý menný priestor alebo `use`.__ Trieda modelu musí mať `namespace App\Models;` a v kontroléri ju musíte importovať
   (`use App\Models\Post;`), inak PHP triedu nenájde.
@@ -317,18 +288,79 @@ Rozhodnutie, či smie používateľ príspevok upraviť, čo sa stane po uložen
 ## Zhrnutie
 
 - Model je trieda v `App/Models`, ktorá dedí od `Framework\Core\Model` a reprezentuje jednu tabuľku; jedna inštancia zodpovedá jednému riadku.
-- Každý stĺpec tabuľky musí mať v modeli atribút s rovnakým názvom, označený `protected` (alebo `public`) a inicializovaný.
-- Názov tabuľky sa odvodí z anglického názvu triedy v množnom čísle; odlišnosti nastavíte atribútmi `$tableName`, `$primaryKey` a `$columnsMap`.
-- Väzby 1:N vytvoríte cudzím kľúčom pomenovaným podľa konvencie, väzby M:N spojovacou tabuľkou s vlastným primárnym kľúčom `id`.
+- Každý stĺpec tabuľky musí mať v modeli vlastnosť s rovnakým názvom, označenú `protected` (alebo `public`) a inicializovanú.
+- Názov tabuľky sa odvodí z anglického názvu triedy v množnom čísle; iný názov nastavíte vlastnosťou `$tableName`.
+- Väzby 1:N vytvoríte cudzím kľúčom pomenovaným podľa konvencie (`userId`).
 - Model pripravuje dáta, aplikačná logika patrí do kontroléra.
 
 ## Otázky a úlohy na precvičenie
 
 1. Aké tabuľky odvodí framework pre modely `Category`, `Person`, `Address` a `OrderItem`? Overte si odpoveď vytvorením modelu bez tabuľky a
    prečítaním chybovej hlášky.
-2. Vytvorte tabuľku `products` so stĺpcami `id`, `name` (`VARCHAR`), `price` (`DECIMAL(10,2)`), `inStock` (`TINYINT(1)`) a `createdAt`
-   (`DATETIME`) a k nej model `Product` so správnymi typmi atribútov a _get_ metódou `isInStock(): bool`.
+2. Vytvorte (migráciou) tabuľku `products` so stĺpcami `id`, `name` (`VARCHAR`), `price` (`DECIMAL(10,2)`), `inStock` (`TINYINT(1)`) a
+   `createdAt` (`DATETIME`) a k nej model `Product` so správnymi typmi vlastností a _get_ metódou `isInStock(): bool`.
 3. Pridajte do tabuľky `posts` nový stĺpec bez toho, aby ste upravili model. Akú chybu uvidíte a prečo ju framework hlási?
-4. Vysvetlite, prečo framework nedokáže uložiť atribút označený `private`, ale atribút označený `protected` áno.
+4. Zmeňte v modeli `Post` jednu vlastnosť na `private` a otvorte zoznam príspevkov. Akú chybu uvidíte? Vysvetlite, prečo framework nedokáže
+   pracovať s vlastnosťou označenou `private`, ale s vlastnosťou označenou `protected` áno.
 5. Navrhnite tabuľky a modely pre jednoduchý systém hodnotenia filmov: používatelia, filmy a hodnotenia (každý používateľ môže hodnotiť veľa filmov
    a každý film môže mať veľa hodnotení). Aké cudzie kľúče budú tabuľky obsahovať?
+
+## Pre pokročilých
+
+### Nepravidelné množné čísla
+
+O preklad názvu modelu na názov tabuľky sa stará pomocná trieda `Framework\Support\Inflect`. Pozná nielen pravidelné tvary, ale aj niektoré
+výnimky: `Person` → `people`, `Child` → `children`, `News` → `news`, `Address` → `addresses`, `Status` → `statuses`. Jej pravidlá však nepokrývajú
+všetky slová a niekedy vytvoria nesprávny tvar (napr. z modelu `Human` vznikne tabuľka `humen`). Ak si nie ste istí, nastavte `$tableName`.
+
+### Odlišné názvy primárneho kľúča a stĺpcov
+
+Okrem `$tableName` môžete v modeli nastaviť aj názov primárneho kľúča a mapovanie stĺpcov na vlastnosti:
+
+```php
+class Post extends Model
+{
+    protected static ?string $tableName = 'articles';        // názov DB tabuľky (namiesto odvodeného posts)
+    protected static ?string $primaryKey = 'post_id';        // názov stĺpca s primárnym kľúčom
+    protected static array $columnsMap = [                   // mapovanie: stĺpec v DB => vlastnosť modelu
+        'post_id' => 'id',
+        'created_at' => 'createdAt',
+    ];
+
+    protected ?int $id = null;
+    protected ?string $text = null;
+    protected ?string $createdAt = null;
+}
+```
+
+Statické vlastnosti patria triede, nie jednotlivým inštanciám, a framework ich preto pri načítaní ani ukladaní dát nepovažuje za stĺpce.
+
+### Konvencie SnakeConventions a vlastné konvencie
+
+Ak v DB používate názvy stĺpcov v tvare `snake_case` (napr. `created_at`) a v modeloch `camelCase` (napr. `createdAt`), nemusíte mapovanie uvádzať
+pre každý stĺpec. Stačí v metóde `framework()` v súbore `App/Configuration.php` nastaviť `dbConventionsClass: \Framework\DB\SnakeConventions::class`.
+Porovnanie oboch konvencií:
+
+| | `DefaultConventions` (predvolená) | `SnakeConventions` |
+|---|---|---|
+| model `BlogPost` → tabuľka | `blogposts` | `blog_posts` |
+| stĺpec → vlastnosť | `createdAt` → `createdAt` (bez zmeny) | `created_at` → `createdAt` |
+| primárny kľúč | `id` | `id` |
+| cudzí kľúč na model `User` | `userId` | `user_id` |
+
+Pri `SnakeConventions` teda názov vlastnosti __nie je__ rovnaký ako názov stĺpca. Konvenciu si zvoľte na začiatku projektu a dodržiavajte ju vo
+všetkých tabuľkách. Ak by ste potrebovali úplne vlastné pravidlá, môžete si vytvoriť triedu implementujúcu rozhranie `Framework\DB\IDbConvention`
+a nastaviť ju v parametri `dbConventionsClass`. Ak trieda neexistuje alebo rozhranie neimplementuje, framework hneď pri štarte vyhodí výnimku
+`InvalidArgumentException` so zrozumiteľnou správou.
+
+### Dátum ako objekt
+
+Vlastnosti typu objekt (napr. `DateTime`) framework do DB uložiť nevie. Ak chcete s dátumom pracovať ako s objektom, ponechajte vlastnosť typu
+`?string` a objekt vytvorte v samostatnej metóde:
+
+```php
+    public function getCreatedAtDate(): ?\DateTimeImmutable
+    {
+        return $this->createdAt === null ? null : new \DateTimeImmutable($this->createdAt);
+    }
+```

@@ -1,7 +1,8 @@
 -- Database schema of the application. The MariaDB container runs the scripts in this directory (in alphabetical order)
 -- only when the database is created for the first time. To run them again, recreate the database:
 --     docker compose down -v && docker compose up -d     (this deletes all data!)
--- Add the tables of your application here (or into another script, e.g. 03-my-tables.sql).
+-- These scripts create the INITIAL database. Later changes of the schema (new tables, new columns) belong to the
+-- directory migrations/ and are applied by tools/migrate.php (see docs/32-Zmeny-databázovej-schémy.md).
 
 -- Users of the application, used by App\Auth\DbAuthenticator and App\Models\User
 CREATE TABLE `users`

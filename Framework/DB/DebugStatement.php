@@ -44,7 +44,23 @@ class DebugStatement
     public function execute(?array $params = null): bool
     {
         try {
-            return $this->stmt->execute($params);
+            if ($params === null || $params === []) {
+                return $this->stmt->execute();
+            }
+            // Each value is bound with the type of its PHP value. PDO::execute($params) would send every value as
+            // a string, so e.g. "LIMIT ?" with the number 10 would become "LIMIT '10'", which is an SQL error.
+            if (array_filter(array_keys($params), 'is_string') === []) {
+                $params = array_values($params); // positional parameters (?) are numbered from 1
+            }
+            foreach ($params as $key => $value) {
+                $this->stmt->bindValue(is_int($key) ? $key + 1 : $key, $value, match (true) {
+                    $value === null => \PDO::PARAM_NULL,
+                    is_bool($value) => \PDO::PARAM_BOOL,
+                    is_int($value) => \PDO::PARAM_INT,
+                    default => \PDO::PARAM_STR,
+                });
+            }
+            return $this->stmt->execute();
         } finally {
             // The query is logged also if it failed, so the failing query can be seen in the SQL debug output
             if (Connection::isQueryLogEnabled()) {

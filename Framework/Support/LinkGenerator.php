@@ -108,6 +108,24 @@ class LinkGenerator
     }
 
     /**
+     * Tells whether the destination is the current page, e.g. to highlight the active item of the menu:
+     * `<a class="nav-link <?= $link->isCurrent('home.contact') ? 'active' : '' ?>" ...>`.
+     *
+     * @param string $destination "controller.action", "controller.*" (any action of the controller), or "action" (an
+     *                            action of the current controller). The letter case of the controller does not matter.
+     * @return bool True if the current request is handled by the destination.
+     */
+    public function isCurrent(string $destination): bool
+    {
+        if (!str_contains($destination, '.')) {
+            $destination = $this->router->getControllerName() . '.' . $destination;
+        }
+        [$controller, $action] = explode('.', $destination, 2);
+        return strcasecmp($controller, $this->router->getControllerName()) === 0
+            && ($action === '*' || $action === $this->router->getAction());
+    }
+
+    /**
      * Generates a URL to a static asset under the public web root.
      *
      * Examples:

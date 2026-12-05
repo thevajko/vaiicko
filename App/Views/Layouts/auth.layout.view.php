@@ -3,13 +3,18 @@
 /** @var string $contentHTML */
 /** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
+/** @var \Framework\Http\Csrf $csrf */
 /** @var \Framework\Http\Flash $flash */
+/** @var \Framework\Support\View $view */
 ?>
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sk">
 <head>
-    <title><?= App\Configuration::APP_NAME ?></title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= e($view->getTitle() !== '' ? $view->getTitle() . ' | ' . App\Configuration::APP_NAME : App\Configuration::APP_NAME) ?></title>
+    <!-- CSRF token for fetch() requests (every layout needs it), see csrfToken() in js/script.js -->
+    <?= $csrf->meta() ?>
     <!-- Favicons -->
     <link rel="apple-touch-icon" sizes="180x180" href="<?= $link->asset('favicons/apple-touch-icon.png') ?>">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= $link->asset('favicons/favicon-32x32.png') ?>">

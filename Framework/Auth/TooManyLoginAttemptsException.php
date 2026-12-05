@@ -19,6 +19,7 @@ class TooManyLoginAttemptsException extends HttpException
     public function __construct(int $retryAfter)
     {
         $this->retryAfter = $retryAfter;
-        parent::__construct(429, "Too many failed login attempts. Try again in $retryAfter seconds.");
+        // The message is shown to the user in the login form
+        parent::__construct(429, "Príliš veľa neúspešných pokusov o prihlásenie. Skúste to znova o $retryAfter s.");
     }
 }

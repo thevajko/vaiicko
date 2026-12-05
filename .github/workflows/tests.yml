@@ -63,5 +63,5 @@ jobs:
       - name: Escaping of values in the views (XSS)
         run: php tools/check-views.php
 
-      - name: Actions of the application (informative)
+      - name: Actions of the application (an #[AllowedMethods] without its "use" line fails the build)
         run: php tools/routes.php

@@ -1,7 +1,7 @@
 # Inštalácia
 
 Skôr ako napíšete prvý riadok vlastného kódu, potrebujete framework stiahnuť a spustiť. Webová aplikácia v PHP na rozdiel od desktopovej aplikácie
-nebeží sama osebe – potrebuje __webový server__, ktorý prijíma HTTP žiadosti z prehliadača, __interpret PHP__, ktorý vykoná váš kód, a väčšinou aj
+nebeží sama osebe – potrebuje __webový server__, ktorý prijíma HTTP požiadavky z prehliadača, __interpret PHP__, ktorý vykoná váš kód, a väčšinou aj
 __databázový server__, v ktorom sú uložené dáta. Tejto trojici sa hovorí _behové prostredie_ aplikácie.
 
 V tejto kapitole sa dozviete:
@@ -17,9 +17,10 @@ V tejto kapitole sa dozviete:
 
 Alternatívne je možné vytvoriť vlastné behové prostredie s týmito SW komponentami:
 
-- Webový server s nainštalovanou podporou PHP
-- PHP min. vo verzii 8.0 a vyššej (s rozšírením PDO). Odporúčame rovnakú verziu, ako obsahuje _Docker_ konfigurácia (PHP 8.3 – presnú verziu
-  zistíte postupom uvedeným nižšie).
+- Webový server s nainštalovanou podporou PHP (napr. Apache z balíka _XAMPP_), ktorého _document root_ môžete nastaviť na adresár `public`
+  (pozri nižšie)
+- PHP vo verzii __8.2__ alebo vyššej s rozšíreniami `pdo_mysql`, `mbstring` a `fileinfo`. Odporúčame rovnakú verziu, ako obsahuje _Docker_
+  konfigurácia (PHP 8.3 – presnú verziu zistíte postupom uvedeným nižšie).
 - MariaDB v10 (MySQL v5.7) a vyššia
 
 ## Prečo Docker?
@@ -40,8 +41,8 @@ kontajnery naraz vytvorí, prepojí do spoločnej siete a spustí.
 
 Framework sa nachádza v repozitári [https://github.com/thevajko/vaiicko](https://github.com/thevajko/vaiicko) na serveri [github.com](https://github.com).
 Odporúčame buď z projektu spraviť `fork` a ten si naklonovať (`git clone`), alebo si projekt stiahnuť ako `.zip` a rozbaliť ho do adresára, ktorý najskôr
-prepojíte so svojím git repozitárom. Ak máte nainštalovaný _Docker_, môže byť umiestnenie adresára ľubovoľné. Ak používate vlastný web server, napr. XAMPP
-a pod., rozbaľte súbory do __WWW ROOT__ adresára (alebo podadresára).
+prepojíte so svojím git repozitárom. Ak máte nainštalovaný _Docker_, môže byť umiestnenie adresára ľubovoľné. Ak používate vlastný web server (napr. XAMPP), postupujte podľa
+časti [Vlastný web server (XAMPP)](#vlastný-web-server-xampp).
 
 Postup pri použití _forku_ môže vyzerať takto:
 
@@ -59,13 +60,13 @@ cd moja-semestralka
 > __Tip:__ Výhodou _forku_ je, že zostáva prepojený s pôvodným repozitárom. Ak autori vo frameworku opravia chybu, môžete si opravu do svojho
 > projektu jednoducho stiahnuť.
 
-> __Pozor!__ Verejne dostupný má byť len adresár `public`, v ktorom sa nachádza vstupný skript `index.php`. Ak používate vlastný web server, nastavte
-> __document root__ na adresár `<root>/public`. Ak ste framework rozbalili do podadresára, aplikácia bude dostupná na adrese
-> `http://localhost/<podadresár>/public/`.
+> __Pozor!__ Verejne dostupný má byť len adresár `public`, v ktorom sa nachádza vstupný skript `index.php`. V _Dockeri_ je to už nastavené,
+> pri vlastnom web serveri musíte __document root__ nastaviť na adresár `<root>/public` sami.
 
 Prečo je dôležité sprístupniť len adresár `public`? V ostatných adresároch sú zdrojové kódy a konfigurácia aplikácie vrátane prihlasovacích údajov
-k databáze (súbor `.env` v koreňovom adresári projektu). Ak by bol verejný celý projekt, útočník by si mohol niektoré z týchto súborov priamo stiahnuť alebo
-spustiť. Keď je verejný len adresár `public`, jedinou cestou do aplikácie je vstupný skript `index.php`, ktorý všetko riadi.
+k databáze (súbor `.env` v koreňovom adresári projektu) a SQL skriptov s heslami používateľov (`docker/sql`). Ak by bol verejný celý projekt,
+útočník by si mohol niektoré z týchto súborov priamo stiahnuť alebo spustiť. Keď je verejný len adresár `public`, jedinou cestou do aplikácie je
+vstupný skript `index.php`, ktorý všetko riadi.
 
 ## Docker
 
@@ -100,8 +101,8 @@ docker compose up -d
 5. Otvorte v prehliadači adresu [http://localhost/](http://localhost/). Ak sa zobrazí úvodná stránka frameworku s jeho logom a verziou, inštalácia
    je úspešná.
 6. Pri prvom spustení databáza vykoná skripty z adresára `docker/sql`, ktoré vytvoria tabuľku používateľov a používateľa _admin_
-   s heslom _admin_. Kompletný vzorový príklad aplikácie nájdete v samostatnom repozitári [crud-example](https://github.com/thevajko/crud-example)
-   (pozri [Ako používať framework](05-Ako-používať-framework.md#vzorový-príklad-príspevky)).
+   s heslom _admin_. Prihlásiť sa môžete cez položku _Prihlásiť sa_ v menu. Ako na framework postaviť vlastnú aplikáciu, ukazuje kapitola
+   [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md).
 
 Ak používate vývojové prostredie _PhpStorm_ alebo _Visual Studio Code_, kontajnery môžete spúšťať aj priamo z neho (po otvorení súboru
 `docker-compose.yml`). Ďalšie príkazy na zastavenie a správu kontajnerov nájdete v kapitole
@@ -113,9 +114,13 @@ Niekoľko doplňujúcich informácií ku konfigurácii:
 
 - __www document root__ je nastavený na adresár `public` v adresári projektu. Aplikácia je dostupná na adrese [http://localhost/](http://localhost/)
 - __web server__ je vytvorený z obrazu [ghcr.io/thevajko/vaii-web-server:main](https://github.com/thevajko/vaii-web-server) a obsahuje Apache s __PHP 8.3__
-  a rozšírením __Xdebug 3__ na ladenie PHP kódu (port __9003__, režim "auto-start")
-- __databázový server__ je MariaDB server, pri spustení kontajnera sa vytvorí databáza, jej meno a prihlasovacie údaje k nej sú uvedené v súbore `.env` v koreňovom adresári projektu.
-  Databázu je možné pri spustení inicializovať a naplniť dátami pomocou vlastného sql skriptu (skriptov). Skripty musia byť umiestnené v adresári `docker/sql` (v repozitári je pripravený prázdny). Skripty sa spustia len raz, pri vytvorení kontajnera. Pri reštarte sa skripty už opätovne nespúšťajú.
+  a rozšírením __Xdebug 3__ na ladenie PHP kódu (port __9003__, režim "auto-start"). Premenná `XDEBUG_CONFIG=log_level=0` v `docker-compose.yml`
+  vypína hlásenie _Could not connect to debugging client_, ktoré by sa inak zapisovalo pri každej požiadavke, keď vo vývojovom prostredí
+  nebeží ladenie.
+- __databázový server__ je MariaDB server, pri prvom spustení kontajnera sa vytvorí databáza, jej meno a prihlasovacie údaje k nej sú uvedené
+  v súbore `.env` v koreňovom adresári projektu. Potom sa vykonajú SQL skripty z adresára `docker/sql`: `01-schema.sql` vytvorí tabuľku
+  `users` a `02-data.sql` do nej vloží používateľa _admin_. Skripty sa spustia len raz, pri vytvorení databázy, pri reštarte kontajnera už nie
+  (ako meniť štruktúru existujúcej databázy, sa dozviete v kapitole [Zmeny databázovej schémy](32-Zmeny-databázovej-schémy.md)).
   Databázový server je lokálne dostupný na porte __3306__.
 - __adminer__ (webová aplikácia na správu DB) beží na porte __8080__ a je dostupná cez prehliadač na adrese [http://localhost:8080/](http://localhost:8080/)
 
@@ -141,8 +146,24 @@ prejaví okamžite, stačí obnoviť stránku v prehliadači. Kontajnery nie je 
 > __Tip:__ Presnú verziu PHP v kontajneri zistíte príkazom `docker compose exec web php -v` (spusteným v adresári `docker`). Príkaz
 > `docker compose exec web <príkaz>` vo všeobecnosti spustí ľubovoľný príkaz vo vnútri kontajnera `web`.
 
-Podrobnejšie informácie o práci s _Docker_ konfiguráciou a databázou nájdete v článku [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
-Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie](24-Ladenie-aplikácie.md).
+Podrobnejšie informácie o práci s _Docker_ konfiguráciou a databázou nájdete v kapitole [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+Nastavenie ladenia pomocou _Xdebug_ je popísané v kapitole [Ladenie aplikácie](24-Ladenie-aplikácie.md).
+
+## Vlastný web server (XAMPP)
+
+_Docker_ odporúčame, framework však funguje aj na vlastnom web serveri, napr. v balíku _XAMPP_. Postup:
+
+1. Projekt umiestnite do ľubovoľného adresára (napr. `C:\projekty\moja-semestralka`).
+2. V konfigurácii web servera nastavte __document root__ na jeho adresár `public` (v _XAMPP_ v súbore `apache/conf/httpd.conf` direktívy
+   `DocumentRoot` a `<Directory ...>`, napr. `DocumentRoot "C:/projekty/moja-semestralka/public"`) a web server reštartujte.
+3. Vytvorte súbor `.env` (`copy .env.example .env`) a nastavte v ňom prístup k vášmu databázovému serveru, databázu vytvorte ručne
+   (pozri [Vlastný web server](02-Práca-s-Dockerom-a-databázou.md#vlastný-web-server-xampp-a-pod)).
+4. Aplikácia je dostupná na adrese `http://localhost/`.
+
+> __Pozor!__ Nerozbaľujte projekt do adresára `htdocs` (WWW root) tak, aby bol verejný celý. V koreňovom adresári projektu je síce súbor
+> `.htaccess` s pravidlom `Require all denied`, ktorý web serveru Apache zakáže vydať čokoľvek mimo adresára `public` (súbor `.env`, adresáre
+> `App`, `docker/sql`...), je to však len __poistka__ pre prípad chybného nastavenia. Funguje len v Apache, ktorý súbory `.htaccess` číta.
+> Správne nastavenie je _document root_ = adresár `public`.
 
 ## Časté problémy pri inštalácii
 
@@ -150,8 +171,9 @@ Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie
   nainštalovaný alebo nie je spustený. V MS Windows spustite aplikáciu _Docker Desktop_ a počkajte, kým sa úplne naštartuje.
 - __Príkaz `docker compose up` skončí chybou, že súbor `../.env` neexistuje__ (_env file … not found_) – v koreňovom adresári projektu chýba
   súbor `.env`. Vytvorte ho príkazom `cp .env.example .env` (krok 2 v časti [Prvé spustenie](#prvé-spustenie)) a kontajnery spustite znova.
-- __Aplikácia hlási chybu _Environment variable … is not set___ – aplikácia nenašla súbor `.env` alebo v ňom chýba uvedená premenná.
-  Skontrolujte, či súbor `.env` existuje v koreňovom adresári projektu (nie v adresári `docker`) a obsahuje všetky premenné zo šablóny `.env.example`.
+- __Aplikácia zobrazí len text _The file .env is missing. Copy .env.example to .env in the project root…___ – aplikácia nenašla súbor `.env`.
+  Skontrolujte, či súbor `.env` existuje v koreňovom adresári projektu (nie v adresári `docker`). Ak súbor existuje, ale chýba v ňom niektorá
+  premenná, aplikácia skončí chybou s jej názvom (napr. _Environment variable MARIADB_USER is not set…_) – doplňte ju podľa šablóny `.env.example`.
 - __Pri chybe sa zobrazí len _Internal Server Error_ alebo _500 - Internal Server Error_ bez podrobností__ – v súbore `.env` je
   `APP_DEBUG=false` (hodnota zo šablóny). Pri vývoji ho zmeňte na `APP_DEBUG=true`. Podrobnosti chyby sú vždy aj vo výpise
   `docker compose logs web`.
@@ -160,8 +182,11 @@ Nastavenie ladenia pomocou _Xdebug_ je popísané v článku [Ladenie aplikácie
   [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
 - __Prehliadač zobrazí zoznam súborov alebo zdrojový kód PHP__ – pri vlastnom web serveri nie je správne nastavený _document root_ alebo
   nie je zapnutá podpora PHP.
-- __Stránka sa zobrazí bez štýlov a obrázkov__ – pri vlastnom web serveri pravdepodobne pristupujete k aplikácii cez nesprávnu adresu
-  (napr. bez `/public/`).
+- __Prehliadač zobrazí chybu _403 Forbidden_ (od web servera, nie od aplikácie)__ – pri vlastnom web serveri je _document root_ nastavený na
+  koreňový adresár projektu a zasiahla poistka v súbore `.htaccess`. Nastavte _document root_ na adresár `public`.
+- __Kontajnery iného projektu sa „prepíšu“__ – názov projektu je v `docker-compose.yml` pevne nastavený (`name: vaiicko_fw_v4`), preto dve
+  kópie frameworku (napr. cvičenie a semestrálna práca) zdieľajú tie isté kontajnery. Pozri
+  [Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md#najčastejšie-problémy).
 
 ## Zhrnutie
 

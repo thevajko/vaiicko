@@ -18,7 +18,7 @@ use Framework\Http\Responses\Response;
 class Router
 {
     private string $controllerNamespace;
-    private object $controller;
+    private BaseController $controller;
     private string $controllerName;
     private string $action;
 
@@ -56,6 +56,14 @@ class Router
         if (!is_subclass_of($fullControllerName, BaseController::class)) {
             throw self::notFound("Class {$fullControllerName} is not a controller (it must extend "
                 . BaseController::class . ").");
+        }
+        // PHP ignores the letter case of class names and Windows ignores it in file names, so "?c=blogpost" would find
+        // BlogPostController.php on Windows, but not on a Linux server. The same error is therefore reported everywhere.
+        $declaredName = (new \ReflectionClass($fullControllerName))->getName();
+        if ($declaredName !== $fullControllerName) {
+            throw self::notFound("Controller {$fullControllerName} was not found, the class is named {$declaredName}. "
+                . "The letter case must match (on a Linux server the file would not be found at all), "
+                . "use \$link->url() to create the URLs.");
         }
         $this->controller = new $fullControllerName();
 
@@ -128,28 +136,44 @@ class Router
     }
 
     /**
-     * Checks whether the method can be run as an action of the controller.
-     *
-     * An action is a public non-static method declared in the controller (or in its ancestor from the application).
-     * Methods of the framework's BaseController are never actions, even if the controller overrides them (e.g.
-     * setApp() or authorize()); the only exception are its abstract methods (index()), which the controller must
-     * implement. The name must match exactly, including the letter case, because the view of the action is searched
-     * by the same name.
-     *
-     * @param object $controller The controller instance.
-     * @param string $action The name of the action from the URL.
-     * @return bool True if the method is an action.
-     */
-    /**
      * Returns the HTTP methods allowed for the current action by the #[AllowedMethods(...)] attribute.
      *
      * @return string[]|null Allowed methods (e.g. ['POST']), or null if the action has no attribute (any method).
+     * @throws \LogicException If the action has an attribute named AllowedMethods that is not the framework's class.
      */
     public function getAllowedMethods(): ?array
     {
-        $attributes = (new \ReflectionMethod($this->controller, $this->action))
-            ->getAttributes(\Framework\Http\AllowedMethods::class);
-        return $attributes === [] ? null : $attributes[0]->newInstance()->methods;
+        return self::allowedMethodsOf($this->controller, $this->action);
+    }
+
+    /**
+     * Returns the HTTP methods allowed for the action by the #[AllowedMethods(...)] attribute.
+     *
+     * PHP does not check the class of an attribute until it is instantiated. Without the line
+     * "use Framework\Http\AllowedMethods;" the attribute #[AllowedMethods('POST')] would mean the class
+     * App\Controllers\AllowedMethods, which does not exist, and the restriction would be silently ignored (the action
+     * would accept GET, which is not protected by the CSRF token). Such an attribute is therefore an error.
+     *
+     * @param object|string $controller The controller or its class name.
+     * @param string $action Name of the action.
+     * @return string[]|null Allowed methods, or null if the action has no attribute (any method).
+     * @throws \LogicException If the action has an attribute named AllowedMethods that is not the framework's class.
+     */
+    public static function allowedMethodsOf(object|string $controller, string $action): ?array
+    {
+        foreach ((new \ReflectionMethod($controller, $action))->getAttributes() as $attribute) {
+            $name = $attribute->getName();
+            if ($name === \Framework\Http\AllowedMethods::class) {
+                return $attribute->newInstance()->methods;
+            }
+            $shortName = substr($name, (int)strrpos('\\' . $name, '\\'));
+            if (strcasecmp($shortName, 'AllowedMethods') === 0) {
+                throw new \LogicException("The attribute #[$shortName] of the action $action() means the class $name, "
+                    . "which does not exist. Add the line \"use Framework\\Http\\AllowedMethods;\" at the beginning of "
+                    . "the controller, otherwise the restriction of the HTTP method would be ignored.");
+            }
+        }
+        return null;
     }
 
     /**
@@ -212,9 +236,9 @@ class Router
      * Returns the instance of the controller determined from the URL. This instance can be used to invoke the
      * specified action.
      *
-     * @return object The instantiated controller object.
+     * @return BaseController The instantiated controller.
      */
-    public function getController(): object
+    public function getController(): BaseController
     {
         return $this->controller;
     }

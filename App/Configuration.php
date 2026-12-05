@@ -28,6 +28,9 @@ class Configuration
 
     /**
      * URL for the login page. Users will be redirected here if authentication is required for an action.
+     *
+     * It is written by hand, because the configuration is created before the URLs can be generated. In views and
+     * controllers always use $link->url('auth.login') / $this->url('auth.login').
      */
     public const LOGIN_URL = '?c=auth&a=login';
 
@@ -39,10 +42,10 @@ class Configuration
     public const UPLOAD_DIR = 'uploads' . DIRECTORY_SEPARATOR;
 
     /**
-     * Public URL path prefix for uploaded files (always uses forward slashes for web URLs).
-     * Example: /uploads/
+     * Path of the uploaded files relative to public/ (always uses forward slashes for web URLs). Create the URL by
+     * $link->asset(Configuration::UPLOAD_URL . $fileName), which works also if the application is in a subdirectory.
      */
-    public const UPLOAD_URL = '/uploads/';
+    public const UPLOAD_URL = 'uploads/';
 
     /**
      * Creates the configuration of the framework. It is passed to the App constructor in public/index.php.
@@ -72,7 +75,7 @@ class Configuration
             showSqlQuery: false,
             // Display exception details and stack traces (development only), set by APP_DEBUG in .env
             showExceptionDetails: $debug,
-            // Require a whitelist for Model::setFromRequest(): static::$fillable in the model, or the $fields argument
+            // Require a whitelist for Model::fill(): static::$fillable in the model, or the $fields argument
             // (protection against mass assignment)
             modelRequireFillable: true,
             // Protection against the CSRF attack: every request that can change data (POST, PUT, PATCH, DELETE) must
@@ -90,9 +93,10 @@ class Configuration
                 . "img-src 'self' data: https:; "
                 . "frame-src https://www.openstreetmap.org; "
                 . "object-src 'none'; base-uri 'self'; form-action 'self'",
-            // Report-only mode: the browser does not block anything, it only reports violations in the developer
-            // console (F12). Check the console, fix the violations and then set it to false to enforce the policy.
-            contentSecurityPolicyReportOnly: true,
+            // The policy is enforced from the start, so a violation (e.g. an inline script) shows up immediately and
+            // not only before the deployment. The browser reports what it blocked in the developer console (F12).
+            // true = report-only mode (nothing is blocked), only for finding violations in an older application.
+            contentSecurityPolicyReportOnly: false,
             // Public URL of the application for absolute links (e.g. in e-mails), from APP_URL in .env. If it is not
             // set, the host from the request is used, which the client can change (Host header).
             appUrl: Env::get('APP_URL') ?: null,

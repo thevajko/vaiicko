@@ -10,9 +10,14 @@ use Framework\Http\Session;
 /**
  * Class SessionAuthenticator
  *
- * Base class of authenticators that remember the logged-in user in the session. A subclass implements two steps:
- * - authenticate(): verifies the login and the password and returns the identity of the user (e.g. a User model),
- * - loadIdentity(): loads the identity by its identifier (e.g. User::getOne($id)).
+ * Base class of authenticators that remember the logged-in user in the session. A subclass implements three simple
+ * methods, the framework does the rest (verifying the password safely, limiting the login attempts, the session):
+ * - findByLogin(): finds the user by the login (e.g. a User model), or returns null,
+ * - getPasswordHash(): returns the password hash of the user (created by password_hash()),
+ * - loadIdentity(): loads the user by its identifier (e.g. User::getOne($id)).
+ *
+ * A subclass that verifies the users in another way (e.g. DummyAuthenticator) overrides authenticate() instead of the
+ * first two methods.
  *
  * Only the identifier of the user (IIdentity::getId()) is stored in the session, not the whole object. The identity is
  * loaded again in every request, so changes of the user (e.g. a new role, a deleted account) apply immediately, and
@@ -24,6 +29,11 @@ abstract class SessionAuthenticator implements IAuthenticator
      * Session key for storing the identifier of the logged-in user.
      */
     public const IDENTITY_SESSION_KEY = 'fw.session.user.identity';
+
+    /**
+     * A valid password hash used for unknown logins, see authenticate().
+     */
+    private const DUMMY_HASH = '$2y$10$wp4tEysil4lU2i9zTYvikOrHzf7O2g2XzuhCOMByvf/TZrXEJHUmi';
 
     // The current user, loaded once per request (null = not loaded yet)
     private ?AppUser $user = null;
@@ -45,16 +55,58 @@ abstract class SessionAuthenticator implements IAuthenticator
     }
 
     /**
-     * Abstract method to authenticate a user based on provided username and password.
-     * 
-     * This method must be implemented by subclasses to provide the actual authentication logic.
+     * Finds the user by the login (user name, e-mail...) typed in the login form.
+     *
+     * Compare the login exactly, e.g. User::getAll('`login` = ? COLLATE utf8mb4_bin', [$login]): the default comparison
+     * of MariaDB ignores the letter case and accents ("ädmin" = "Admin"), so different spellings of one login would
+     * each get their own limit of failed attempts.
+     *
+     * @param string $login The login from the form.
+     * @return IIdentity|null The user, or null if there is no user with the login.
+     * @throws \LogicException If the subclass implements neither this method nor authenticate().
+     */
+    protected function findByLogin(string $login): ?IIdentity
+    {
+        throw new \LogicException(static::class . ' must implement findByLogin() and getPasswordHash() (or override '
+            . 'authenticate()).');
+    }
+
+    /**
+     * Returns the password hash of the user, created by password_hash() when the password was set.
+     *
+     * @param IIdentity $identity The user found by findByLogin().
+     * @return string|null The hash, or null if the user cannot log in by a password.
+     * @throws \LogicException If the subclass implements neither this method nor authenticate().
+     */
+    protected function getPasswordHash(IIdentity $identity): ?string
+    {
+        throw new \LogicException(static::class . ' must implement findByLogin() and getPasswordHash() (or override '
+            . 'authenticate()).');
+    }
+
+    /**
+     * Verifies the login and the password and returns the identity of the user.
+     *
+     * The default implementation finds the user by findByLogin() and verifies the password by password_verify().
+     * The password is verified also for an unknown login (against a dummy hash): verifying takes tens of milliseconds,
+     * so without it an unknown login would be answered faster and an attacker could find out the existing logins by
+     * measuring the time.
      *
      * @param string $username User's login attempt.
      * @param string $password User's password attempt. #[\SensitiveParameter] hides it in stack traces (error pages, logs),
      *                         implementations should mark the parameter the same way.
-     * @return IIdentity|null Implementations should return an IIdentity on successful authentication, or null on failure.
+     * @return IIdentity|null The identity on successful authentication, or null on failure.
      */
-    protected abstract function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity;
+    protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
+    {
+        $identity = $this->findByLogin($username);
+        $hash = $identity !== null ? $this->getPasswordHash($identity) : null;
+        // The dummy hash gets the default cost of this PHP version (10, since PHP 8.4 12), so verifying it takes as long
+        // as verifying the hashes created by password_hash()
+        $dummyHash = str_replace('$2y$10$', sprintf('$2y$%02d$', PASSWORD_BCRYPT_DEFAULT_COST), self::DUMMY_HASH);
+        $valid = password_verify($password, $hash ?? $dummyHash);
+        return $identity !== null && $hash !== null && $valid ? $identity : null;
+    }
 
     /**
      * Abstract method to load the identity of the logged-in user by its identifier stored in the session.
@@ -99,9 +151,6 @@ abstract class SessionAuthenticator implements IAuthenticator
             $this->user = new AppUser($identity);
             return true;
         }
-        elseif ($identity !== null) {
-            throw new \RuntimeException('Authenticated identity must implement IIdentity interface.');
-        }
         return false;
     }
 
@@ -144,13 +193,17 @@ abstract class SessionAuthenticator implements IAuthenticator
     }
 
     /**
-     * Logs out the user by destroying the session.
+     * Logs out the user: deletes all data of the session and gives it a new ID.
      *
      * @return void
      */
     public function logout(): void
     {
-        $this->session->destroy(); // Destroy the session to log out the user
+        // All data of the user are deleted and the session gets a new ID (the old one cannot be used any more). The
+        // session itself is kept, so the next page can still show a flash message (e.g. "You have been logged out").
+        $this->session->clear();
+        $this->session->regenerateId();
+        $this->app->getCsrf()->regenerate();
         $this->user = new AppUser();
     }
 
@@ -168,9 +221,6 @@ abstract class SessionAuthenticator implements IAuthenticator
         $identity = null;
         if (is_int($id) || is_string($id)) {
             $identity = $this->loadIdentity($id);
-            if ($identity !== null && !($identity instanceof IIdentity)) {
-                throw new \RuntimeException('Loaded identity must implement IIdentity interface.');
-            }
         }
         if ($identity === null && $id !== null) {
             // The user no longer exists (or the session contains data from an older version): log out

@@ -5,11 +5,15 @@
 /** @var \Framework\Support\LinkGenerator $link */
 /** @var \Framework\Http\Csrf $csrf */
 /** @var \Framework\Http\Flash $flash */
+/** @var \Framework\Support\View $view */
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sk">
 <head>
-    <title><?= App\Configuration::APP_NAME ?></title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- The title set by the view: $view->setTitle('...') -->
+    <title><?= e($view->getTitle() !== '' ? $view->getTitle() . ' | ' . App\Configuration::APP_NAME : App\Configuration::APP_NAME) ?></title>
     <!-- CSRF token for fetch() requests, see csrfToken() in js/script.js -->
     <?= $csrf->meta() ?>
     <!-- Favicons -->
@@ -30,35 +34,44 @@
 <nav class="navbar navbar-expand-sm bg-light">
     <div class="container-fluid">
         <a class="navbar-brand" href="<?= $link->url('home.index') ?>">
-            <img src="<?= $link->asset('images/vaiicko_logo.png') ?>" title="<?= App\Configuration::APP_NAME ?>" alt="Framework Logo">
+            <img src="<?= $link->asset('images/vaiicko_logo.png') ?>" title="<?= e(App\Configuration::APP_NAME) ?>"
+                 alt="Logo">
         </a>
         <ul class="navbar-nav me-auto">
             <li class="nav-item">
-                <a class="nav-link" href="<?= $link->url('home.contact') ?>">Contact</a>
+                <!-- $link->isCurrent() highlights the item of the current page -->
+                <a class="nav-link <?= $link->isCurrent('home.contact') ? 'active' : '' ?>"
+                   href="<?= $link->url('home.contact') ?>">Kontakt</a>
             </li>
+            <?php if ($user->isLoggedIn()) : ?>
+                <li class="nav-item">
+                    <a class="nav-link <?= $link->isCurrent('dashboard.*') ? 'active' : '' ?>"
+                       href="<?= $link->url('dashboard.index') ?>">Nástenka</a>
+                </li>
+            <?php endif ?>
         </ul>
-        <?php if ($user->isLoggedIn()) { ?>
-            <span class="navbar-text">Logged in user: <b><?= e($user->getName()) ?></b></span>
+        <?php if ($user->isLoggedIn()) : ?>
+            <span class="navbar-text">Prihlásený: <b><?= e($user->getName()) ?></b></span>
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item">
                     <!-- Logout changes the state, so it is a POST form with the CSRF token, not a link -->
                     <form method="post" action="<?= $link->url('auth.logout') ?>">
                         <?= $csrf->field() ?>
-                        <button type="submit" class="btn btn-link nav-link">Log out</button>
+                        <button type="submit" class="btn btn-link nav-link">Odhlásiť sa</button>
                     </form>
                 </li>
             </ul>
-        <?php } else { ?>
+        <?php else : ?>
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item">
-                    <a class="nav-link" href="<?= App\Configuration::LOGIN_URL ?>">Log in</a>
+                    <a class="nav-link" href="<?= $link->url('auth.login') ?>">Prihlásiť sa</a>
                 </li>
             </ul>
-        <?php } ?>
+        <?php endif ?>
     </div>
 </nav>
 <div class="container-fluid mt-3">
-    <!-- One-time messages from the previous action, e.g. $this->flash('success', 'Saved.') before a redirect -->
+    <!-- One-time messages from the previous action, e.g. $this->flash('success', 'Uložené.') before a redirect -->
     <?php foreach ($flash->pull() as [$type, $message]) : ?>
         <div class="alert alert-<?= e($type) ?>" role="alert"><?= e($message) ?></div>
     <?php endforeach ?>

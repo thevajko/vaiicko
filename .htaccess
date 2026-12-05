@@ -1,0 +1,4 @@
+# Safety net for a web server whose document root is NOT the directory public/ (e.g. the project unpacked into
+# the WWW root of XAMPP): nothing outside public/ (.env with the passwords, App/, docker/sql...) may be downloaded.
+# The correct setup is the document root set to public/ (as in Docker), then this file is not used at all.
+Require all denied

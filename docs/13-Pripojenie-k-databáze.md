@@ -1,7 +1,7 @@
 # Pripojenie k databázovému serveru
 
 Väčšina webových aplikácií si potrebuje dáta niekam trvalo ukladať – príspevky, používateľov, objednávky, komentáre. Premenné v PHP žijú len počas
-spracovania jednej HTTP žiadosti a po odoslaní odpovede zaniknú. Na trvalé uloženie dát preto aplikácia využíva __databázový server__. Skôr než
+spracovania jednej HTTP požiadavky a po odoslaní odpovede zaniknú. Na trvalé uloženie dát preto aplikácia využíva __databázový server__. Skôr než
 začnete vytvárať modely a čítať či zapisovať dáta, je dobré rozumieť tomu, ako sa aplikácia k databáze pripojí.
 
 V tejto kapitole sa dozviete:
@@ -40,8 +40,10 @@ $db = new PDO('mysql:dbname=vaiicko_db;host=db', 'vaiicko_user', 'dtb456');
 ```
 
 Nad takto vytvoreným spojením je potom možné pripravovať a vykonávať SQL príkazy. Najdôležitejšia vlastnosť PDO z pohľadu bezpečnosti sú
-__pripravené príkazy__ (_prepared statements_): SQL príkaz sa najskôr pošle so zástupnými znakmi `?` namiesto hodnôt a hodnoty sa doplnia až pri
-vykonaní. Vďaka tomu hodnota od používateľa nikdy nezmení štruktúru príkazu (viac v kapitole [Zložitejšie SQL dopyty](18-Zložitejšie-SQL-dopyty.md)).
+__pripravené príkazy__ (_prepared statements_): v texte SQL príkazu sú namiesto hodnôt zástupné znaky `?` a hodnoty sa odovzdávajú zvlášť,
+v poli parametrov. Aplikácia teda hodnoty nikdy sama nepripája do textu príkazu. Vo Vaííčku ich PDO pred odoslaním na server správne ošetrí
+(reťazce uzavrie do apostrofov a špeciálne znaky v nich zneškodní) a dosadí na miesto zástupných znakov. Hodnota od používateľa preto nikdy
+nezmení štruktúru príkazu (viac v kapitole [Zložitejšie SQL dopyty](18-Zložitejšie-SQL-dopyty.md)).
 
 Tento kód však vo Vaííčku písať nemusíte – presne toto za vás robí trieda `Framework\DB\Connection`.
 
@@ -87,8 +89,10 @@ Ten istý súbor `.env` čítajú dvaja „čitatelia“:
   prečíta údaje na pripojenie. Vďaka tomu súbor funguje aj bez Dockera.
 
 Keďže obe strany čítajú ten istý súbor, údaje sa nemôžu „rozísť“. Ak súbor `.env` chýba, `docker compose up` skončí chybou, že súbor `../.env`
-neexistuje, a aplikácia pri prvom pokuse o prácu s databázou vyhodí výnimku _Environment variable MARIADB_DATABASE is not set. Copy the file
-.env.example to .env in the project root and set the value there._
+neexistuje, a aplikácia namiesto stránky vypíše len text _The file .env is missing. Copy .env.example to .env in the project root
+(cp .env.example .env) and set the values there._ Ak súbor existuje, ale niektorá z povinných premenných v ňom chýba, prvý pokus o prácu
+s databázou skončí výnimkou _Environment variable MARIADB_DATABASE is not set. Copy the file .env.example to .env in the project root and set
+the value there._ (s názvom chýbajúcej premennej).
 
 > __Pozor!__ Hodnoty z `.env` použije MariaDB len pri __vytvorení__ databázy (pri prvom štarte s prázdnym úložiskom dát). Ak neskôr zmeníte
 > heslo v `.env`, aplikácia sa bude prihlasovať novým heslom, no v databáze zostane staré. Je preto potrebné úložisko databázy zmazať príkazom
@@ -97,8 +101,8 @@ neexistuje, a aplikácia pri prvom pokuse o prácu s databázou vyhodí výnimku
 
 Premenné prostredia si môžete prečítať aj vo vlastnom kóde metódami triedy `Framework\Support\Env`: `Env::get('KLUC', 'predvolená')` vráti
 hodnotu alebo predvolenú hodnotu (prípadne `null`), `Env::getBool('KLUC')` vráti logickú hodnotu (`true`, `false`, `1`, `0` a pod.)
-a `Env::require('KLUC')` vyhodí výnimku, ak premenná nie je nastavená. Premenné nastavené
-priamo prostredím (napr. web serverom alebo Dockerom) majú prednosť pred hodnotami zo súboru `.env`.
+a `Env::require('KLUC')` vyhodí výnimku, ak premenná nie je nastavená. Premenné nastavené priamo prostredím (napr. web serverom alebo Dockerom)
+majú prednosť pred hodnotami zo súboru `.env`.
 
 ### Prečo heslá nepatria do kódu ani do gitu
 
@@ -110,7 +114,8 @@ zostane navždy. Preto platí:
   s ukážkovými hodnotami.
 - Každé prostredie (váš počítač, školský server, produkčný server) má vlastný súbor `.env` s vlastnými údajmi. Kód aplikácie je všade rovnaký.
 - Na verejnom serveri vždy použite iné, silné heslá, ako sú v `.env.example`.
-- Súbor `.env` nie je dostupný z webu, pretože web server sprístupňuje len adresár `public`.
+- Súbor `.env` nie je dostupný z webu, pretože koreňovým adresárom web servera (_document root_) je adresár `public`. Súbor `.htaccess`
+  v koreni projektu (`Require all denied`) je len poistka pre prípad, že by web server sprístupnil celý projekt.
 
 ### Prečo sa server volá `db` a nie `localhost`?
 
@@ -126,6 +131,8 @@ services:
   db:
     image: mariadb
     env_file: ../.env
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
     ports:
       - "127.0.0.1:3306:3306"
 ```
@@ -140,12 +147,95 @@ svojom serveri vytvorili. Postup je popísaný v kapitole [Práca s Dockerom a d
 
 ## Kedy sa framework pripojí
 
-Framework sa k databázovému serveru pripojí automaticky vtedy, keď začnete s databázou komunikovať, napr. keď sa pokúsite načítať nejaké dáta
-z databázy. Framework skontroluje, či je už pripojený k databázovému serveru. Ak nie je, pokúsi sa pripojiť. Ak pripojenie už existuje, použije
-sa existujúce. Databázový server samozrejme musí byť naštartovaný (napr. máte spustenú _Docker_ konfiguráciu frameworku).
+Framework sa k databázovému serveru pripojí automaticky vtedy, keď začnete s databázou komunikovať, napr. keď model prvýkrát načíta dáta. Ak
+spojenie ešte neexistuje, framework ho vytvorí; ak už existuje, použije ho znova. Počas spracovania jednej HTTP požiadavky teda existuje
+najviac jedno spojenie a všetky modely ho zdieľajú. Databázový server samozrejme musí bežať (napr. máte spustenú _Docker_ konfiguráciu
+frameworku).
 
-Toto správanie zabezpečuje statická metóda `Connection::getInstance()`. Trieda `Connection` je implementovaná pomocou návrhového vzoru
-__Singleton__ – počas spracovania jednej HTTP žiadosti existuje najviac jedna inštancia spojenia a všetky modely ju zdieľajú:
+Výhodou tohto prístupu, nazývaného aj _lazy_ (lenivé) pripojenie, je, že stránky, ktoré databázu nepotrebujú, sa k nej vôbec nepripájajú a
+zbytočne nezaťažujú server. Po skončení spracovania požiadavky PHP spojenie automaticky zatvorí, takže sa o odpájanie tiež nemusíte starať.
+
+```mermaid
+sequenceDiagram
+    participant C as Kontrolér
+    participant M as Model (Post)
+    participant K as Connection
+    participant D as MariaDB
+    C->>M: Post::getAll()
+    M->>K: Connection::getInstance()
+    alt spojenie ešte neexistuje
+        K->>D: new PDO(...) – pripojenie a prihlásenie
+    end
+    K-->>M: spojenie
+    M->>D: SELECT ... FROM posts
+    D-->>M: riadky výsledku
+    M-->>C: pole modelov Post
+```
+
+Ak spojenie potrebujete priamo vo vlastnom kóde (napr. na transakciu), získate ho volaním `Connection::getInstance()` (pozri
+[Zložitejšie SQL dopyty](18-Zložitejšie-SQL-dopyty.md)). Bežne ho však nepotrebujete – s databázou pracujete cez modely.
+
+## Inicializácia databázy
+
+Docker konfigurácia pri __prvom__ štarte databázového servera (s prázdnym úložiskom dát) spustí SQL skripty z adresára `docker/sql` v abecednom
+poradí. Šablóna tam už obsahuje dva skripty: `01-schema.sql` vytvorí tabuľku `users` a `02-data.sql` do nej vloží používateľa _admin_ (heslo
+_admin_, len na vývoj). Ako skripty pripraviť a ako pracovať s aplikáciou _Adminer_, nájdete v kapitole
+[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
+
+Pri ďalších štartoch sa skripty už nespúšťajú. Keď počas semestra potrebujete pridať tabuľku alebo stĺpec, použite migrácie v adresári
+`migrations/` a nástroj `tools/migrate.php` (pozri [Zmeny databázovej schémy](32-Zmeny-databázovej-schémy.md)).
+
+## Časté chyby
+
+Ak sa pripojenie nepodarí, framework vyhodí výnimku so správou, ktorá začína textom _Connection failed:_ a pokračuje chybovou hláškou databázy.
+Pôvodná výnimka `PDOException` (aj s kódom chyby) je dostupná cez metódu `getPrevious()`. Najčastejšie uvidíte tieto hlášky:
+
+| Hláška (skrátene) | Pravdepodobná príčina |
+|---|---|
+| `SQLSTATE[HY000] [2002] ...` | Databázový server nebeží, ešte sa inicializuje (prvé spustenie trvá niekoľko sekúnd), alebo je zle nastavený `DB_HOST`. |
+| `SQLSTATE[HY000] [1045] Access denied for user ...` | Nesprávne meno alebo heslo – napr. ste zmenili heslo v `.env` až po vytvorení databázy. |
+| `SQLSTATE[HY000] [1049] Unknown database ...` | Databáza s názvom `MARIADB_DATABASE` neexistuje (napr. ste ho zmenili v `.env` bez opätovného vytvorenia databázy). |
+
+Ďalšie typické omyly:
+
+- __Chýbajúci súbor `.env`.__ Po naklonovaní projektu zabudnete vytvoriť súbor `.env` príkazom `cp .env.example .env`. Aplikácia potom
+  vypíše len hlášku _The file .env is missing..._
+- __`localhost` v Dockeri.__ Pri behu v Dockeri musí byť `DB_HOST=db`. Naopak, pri vlastnom web serveri bez Dockera hostiteľ `db` neexistuje.
+- __Heslá v repozitári.__ Prihlasovacie údaje nezapisujte do kódu (napr. do `App/Configuration.php`) a súbor `.env` nepridávajte do gitu.
+  Na verejnom serveri použite iné, silné heslo.
+- __Pripájanie „na vlastnú päsť“.__ Nevytvárajte v kontroléroch vlastné inštancie `PDO`. Používajte modely, a ak naozaj potrebujete priamy prístup,
+  spojenie získajte cez `Connection::getInstance()`.
+
+## Zhrnutie
+
+- Aplikácia je voči databázovému serveru klientom, na pripojenie potrebuje hostiteľa, názov databázy, meno a heslo.
+- Vaííčko používa rozšírenie PDO a údaje na pripojenie berie z premenných `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` a
+  `MARIADB_PASSWORD` v súbore `.env`, ktorý vytvoríte zo šablóny `.env.example`.
+- Súbor `.env` s heslami sa necommituje do gitu, každé prostredie má vlastný.
+- V Dockeri sa databázový server volá `db` podľa názvu služby v `docker/docker-compose.yml`.
+- Framework sa pripojí automaticky pri prvej práci s databázou a jedno spojenie zdieľa celá požiadavka.
+- Skripty v `docker/sql` vytvoria databázu len pri prvom štarte, neskoršie zmeny robte migráciami.
+
+## Otázky a úlohy na precvičenie
+
+1. Prečo nemôže byť v Dockeri v premennej `DB_HOST` hodnota `localhost`? Kedy by naopak `localhost` bol správny?
+2. Pripojte sa k databáze `vaiicko_db` z databázového nástroja vo vašom vývojovom prostredí (napr. PhpStorm alebo rozšírenie pre VS Code). Aký
+   hostiteľ a port použijete?
+3. Zámerne zmeňte v súbore `.env` heslo `MARIADB_PASSWORD` na nesprávne a otvorte stránku, ktorá pracuje s databázou (napr. prihlásenie).
+   Akú chybu uvidíte? Prečo sa databáza neprihlási novým heslom? Potom heslo vráťte späť.
+4. Overte príkazom `git status`, že súbor `.env` nie je sledovaný gitom. Vysvetlite, prečo by heslá nemali byť v repozitári, ani keď je súkromný.
+5. Otvorí sa spojenie s databázou aj pri zobrazení stránky, ktorá s databázou vôbec nepracuje (napr. úvodnej stránky)? Zdôvodnite odpoveď
+   podľa kódu metódy `Connection::getInstance()`.
+6. Vysvetlite vlastnými slovami, čo je návrhový vzor Singleton (pozri časť _Pre pokročilých_) a prečo je vhodný práve na správu databázového
+   spojenia.
+
+## Pre pokročilých
+
+### Trieda Connection a vzor Singleton
+
+Spojenie vytvára a uchováva statická metóda `Connection::getInstance()`. Trieda `Connection` je napísaná podľa návrhového vzoru __Singleton__:
+prvé volanie spojenie vytvorí a uloží do statickej vlastnosti, každé ďalšie vráti tú istú inštanciu. Nie je to však „prísny“ singleton –
+konštruktor triedy je verejný (dostane hotový objekt `PDO`), sami ho však nevolajte, inak by vzniklo druhé spojenie mimo frameworku.
 
 ```php
     public static function getInstance(): Connection
@@ -165,83 +255,17 @@ __Singleton__ – počas spracovania jednej HTTP žiadosti existuje najviac jedn
     }
 ```
 
-(Kód je mierne zjednodušený, v skutočnosti je obalený blokom `try`/`catch`.) Všimnite si nastavenia spojenia:
+(Kód je mierne zjednodušený, v skutočnosti je obalený blokom `try`/`catch`, ktorý chybu pripojenia zabalí do výnimky _Connection failed: ..._)
+Nastavenia spojenia:
 
 - `charset=utf8mb4` v reťazci DSN – komunikácia s databázou prebieha v kódovaní UTF-8 (vrátane 4-bajtových znakov, napr. emoji). Vďaka tomu
   sa slovenská diakritika uloží a načíta správne aj na serveri, ktorý má iné predvolené kódovanie (napr. staršie inštalácie XAMPP).
-
 - `PDO::ERRMODE_EXCEPTION` – pri chybe v SQL príkaze PDO vyhodí výnimku, namiesto toho, aby ticho vrátilo `false`. Chyba sa tak neprehliadne.
-- `PDO::ATTR_EMULATE_PREPARES` – parametre pripravených príkazov dosadzuje do SQL príkazu priamo PDO. Framework to využíva pri ladení, aby vedel
-  zobraziť skutočne vykonaný SQL dopyt (pozri [Ladenie SQL dopytov](19-Ladenie-SQL-dopytov.md)).
+- `PDO::ATTR_EMULATE_PREPARES` – pripravené príkazy __emuluje__ PDO na strane klienta: hodnoty parametrov správne ošetrí a dosadí do SQL
+  príkazu samo a databáze pošle hotový príkaz. Aplikácia hodnoty do textu príkazu nikdy nepripája, takže ochrana pred SQL injection platí rovnako.
+  Framework každú hodnotu odovzdá s jej typom v PHP (celé číslo ako číslo, `null` ako `NULL`, `bool` ako `0`/`1`, ostatné ako reťazec),
+  preto funguje aj `LIMIT ?` s celým číslom.
 
-Výhodou tohto prístupu, nazývaného aj _lazy_ (lenivé) pripojenie, je, že stránky, ktoré databázu nepotrebujú, sa k nej vôbec nepripájajú a
-zbytočne nezaťažujú server. Po skončení spracovania žiadosti PHP spojenie automaticky zatvorí, takže sa o odpájanie tiež nemusíte starať.
-
-```mermaid
-sequenceDiagram
-    participant C as Kontrolér
-    participant M as Model (Post)
-    participant K as Connection
-    participant D as MariaDB
-    C->>M: Post::getAll()
-    M->>K: Connection::getInstance()
-    alt spojenie ešte neexistuje
-        K->>D: new PDO(...) – pripojenie a prihlásenie
-    end
-    K-->>M: inštancia spojenia
-    M->>D: SELECT ... FROM posts
-    D-->>M: riadky výsledku
-    M-->>C: pole modelov Post
-```
-
-## Inicializácia databázy
-
-Docker konfigurácia umožňuje, aby sa pri prvom štarte DB servera spustili SQL skripty, ktoré sú umiestnené v adresári `docker/sql` (adresár je
-súčasťou repozitára frameworku, stačí doň vložiť vlastné skripty). Tieto
-súbory (jeden alebo viac) môžu obsahovať napr. príkazy na vytvorenie všetkých DB tabuliek a naplnenie tabuliek dátami. Ako pripraviť SQL skripty,
-pracovať s aplikáciou _Adminer_ a nastaviť pripojenie pri vlastnom web serveri, nájdete v kapitole
-[Práca s Dockerom a databázou](02-Práca-s-Dockerom-a-databázou.md).
-
-## Časté chyby
-
-Ak sa pripojenie nepodarí, framework vyhodí výnimku so správou, ktorá začína textom _Connection failed:_ a pokračuje chybovou hláškou databázy.
-Pôvodná výnimka `PDOException` (aj s kódom chyby) je dostupná cez metódu `getPrevious()`. Najčastejšie uvidíte tieto hlášky:
-
-| Hláška (skrátene) | Pravdepodobná príčina |
-|---|---|
-| `SQLSTATE[HY000] [2002] ...` | Databázový server nebeží, ešte sa inicializuje (prvé spustenie trvá niekoľko sekúnd), alebo je zle nastavený `DB_HOST`. |
-| `SQLSTATE[HY000] [1045] Access denied for user ...` | Nesprávne meno alebo heslo – napr. ste zmenili heslo v `.env` až po vytvorení databázy. |
-| `SQLSTATE[HY000] [1049] Unknown database ...` | Databáza s názvom `MARIADB_DATABASE` neexistuje (napr. ste ho zmenili v `.env` bez opätovného vytvorenia databázy). |
-
-Ak niektorá z povinných premenných nie je nastavená (typicky chýba celý súbor `.env`), uvidíte výnimku _Environment variable ... is not set_
-s radou, ako chybu opraviť.
-
-Ďalšie typické omyly:
-
-- __Chýbajúci súbor `.env`.__ Po naklonovaní projektu zabudnete vytvoriť súbor `.env` príkazom `cp .env.example .env`.
-- __`localhost` v Dockeri.__ Pri behu v Dockeri musí byť `DB_HOST=db`. Naopak, pri vlastnom web serveri bez Dockera hostiteľ `db` neexistuje.
-- __Heslá v repozitári.__ Prihlasovacie údaje nezapisujte do kódu (napr. do `App/Configuration.php`) a súbor `.env` nepridávajte do gitu.
-  Na verejnom serveri použite iné, silné heslo.
-- __Pripájanie „na vlastnú päsť“.__ Nevytvárajte v kontroléroch vlastné inštancie `PDO`. Používajte modely, a ak naozaj potrebujete priamy prístup,
-  spojenie získajte cez `Connection::getInstance()`.
-
-## Zhrnutie
-
-- Aplikácia je voči databázovému serveru klientom, na pripojenie potrebuje hostiteľa, názov databázy, meno a heslo.
-- Vaííčko používa rozšírenie PDO a údaje na pripojenie berie z premenných `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` a
-  `MARIADB_PASSWORD` v súbore `.env`, ktorý vytvoríte zo šablóny `.env.example`.
-- Súbor `.env` s heslami sa necommituje do gitu, každé prostredie má vlastný.
-- V Dockeri sa databázový server volá `db` podľa názvu služby v `docker/docker-compose.yml`.
-- Framework sa pripojí automaticky pri prvej práci s databázou a spojenie zdieľa celá žiadosť (vzor Singleton).
-
-## Otázky a úlohy na precvičenie
-
-1. Prečo nemôže byť v Dockeri v premennej `DB_HOST` hodnota `localhost`? Kedy by naopak `localhost` bol správny?
-2. Pripojte sa k databáze `vaiicko_db` z databázového nástroja vo vašom vývojovom prostredí (napr. PhpStorm alebo rozšírenie pre VS Code). Aký
-   hostiteľ a port použijete?
-3. Zámerne zmeňte v súbore `.env` heslo `MARIADB_PASSWORD` na nesprávne a otvorte stránku, ktorá pracuje s databázou. Akú chybu uvidíte?
-   Prečo sa databáza neprihlási novým heslom? Potom heslo vráťte späť.
-6. Overte príkazom `git status`, že súbor `.env` nie je sledovaný gitom. Vysvetlite, prečo by heslá nemali byť v repozitári, ani keď je súkromný.
-4. Otvorí sa spojenie s databázou aj pri zobrazení stránky, ktorá s databázou vôbec nepracuje? Zdôvodnite odpoveď podľa kódu metódy
-   `Connection::getInstance()`.
-5. Vysvetlite vlastnými slovami, čo je návrhový vzor Singleton a prečo je vhodný práve na správu databázového spojenia.
+Ostatné metódy objektu `Connection` (napr. `beginTransaction()`, `lastInsertId()`) sa cez magickú metódu `__call()` prepošlú objektu `PDO`.
+Metóda `prepare()` však nevráti `PDOStatement`, ale objekt triedy `Framework\DB\DebugStatement`, ktorý vykonané príkazy zaznamenáva pre ladenie
+(pozri [Ladenie SQL dopytov](19-Ladenie-SQL-dopytov.md)).

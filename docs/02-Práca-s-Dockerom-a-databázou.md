@@ -7,7 +7,7 @@ Dozviete sa:
 
 - ako fungujú kontajnery frameworku a ako medzi sebou komunikujú,
 - akými príkazmi kontajnery spúšťate, zastavujete a odstraňujete a čo sa pri tom deje s dátami,
-- ako pripraviť štruktúru databázy a testovacie dáta pomocou SQL skriptov,
+- ako pripraviť štruktúru databázy a testovacie dáta pomocou SQL skriptov a ako ju neskôr meniť migráciami,
 - ako pracovať s databázou v aplikácii _Adminer_,
 - ako riešiť najčastejšie problémy.
 
@@ -49,8 +49,9 @@ Ten istý súbor používajú dve strany:
   k databáze potom použije premenné `DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER` a `MARIADB_PASSWORD`. Údaje sú tak uvedené na jedinom mieste a
   nemôže sa stať, že by sa databáza a aplikácia „nezhodli“ na hesle.
 
-Ak premenná chýba, aplikácia skončí chybou s návodom, napr. _Environment variable MARIADB_DATABASE is not set. Copy the file .env.example to .env
-in the project root and set the value there._ Premenné, ktoré nastaví samotné prostredie (napr. web server), majú prednosť pred hodnotami zo súboru.
+Ak súbor `.env` chýba úplne, aplikácia zobrazí len text _The file .env is missing. Copy .env.example to .env in the project root
+(cp .env.example .env) and set the values there._ Ak v ňom chýba niektorá premenná, aplikácia skončí chybou s návodom, napr. _Environment
+variable MARIADB_DATABASE is not set. Copy the file .env.example to .env in the project root and set the value there._ Premenné, ktoré nastaví samotné prostredie (napr. web server), majú prednosť pred hodnotami zo súboru.
 Hodnotu ľubovoľnej premennej si v aplikácii prečítate metódou `Env::get('KLUC', 'predvolená hodnota')`, povinnú premennú metódou
 `Env::require('KLUC')` a logickú hodnotu (`true`/`false`) metódou `Env::getBool('KLUC')`.
 
@@ -63,12 +64,14 @@ treba považovať za prezradené. Pravidlo preto znie: __heslá nikdy nepíšte 
 iné heslá ako tie zo šablóny `.env.example`. Súbor `.env` nie je dostupný ani z prehliadača, pretože verejný je len adresár `public`.
 
 Názov celej skupiny kontajnerov (zobrazí sa napr. v aplikácii _Docker Desktop_ a je súčasťou názvov kontajnerov) určuje kľúč `name:` na začiatku
-súboru `docker-compose.yml` (`vaiicko_fw_v4`).
+súboru `docker-compose.yml` (`vaiicko_fw_v4`). Názov je pevný, nezávisí od adresára projektu. Ak máte na počítači dve kópie frameworku (napr.
+projekt z cvičenia a semestrálnu prácu), príkaz `docker compose up -d` v druhej kópii __nahradí kontajnery prvej__ – web server potom
+zobrazuje súbory druhej kópie. Ak chcete mať obe kópie oddelené, zmeňte v jednej z nich hodnotu `name:` (napr. na `semestralka`).
 
 > __Pozor!__ Databázový kontajner používa údaje zo súboru `.env` len pri __prvej inicializácii__ databázy. Ak neskôr zmeníte heslo alebo názov
 > databázy v `.env`, existujúca databáza sa nezmení a aplikácia sa k nej s novým heslom nepripojí. Databázu musíte vytvoriť znova príkazom
 > `docker compose down -v` a potom `docker compose up -d` (tým prídete o všetky dáta, pozri časť
-> [Ako skripty spustiť znova](#ako-skripty-spustiť-znova)), alebo heslo zmeniť aj priamo v databáze.
+> [Ako meniť štruktúru databázy](#ako-meniť-štruktúru-databázy)), alebo heslo zmeniť aj priamo v databáze.
 
 ## Spustenie a zastavenie
 
@@ -80,8 +83,8 @@ alebo v aplikácii _Docker Desktop_).
 | `docker compose up -d` | Vytvorí (ak ešte neexistujú) a spustí všetky kontajnery na pozadí. |
 | `docker compose stop` | Zastaví kontajnery. Dáta v databáze zostanú zachované. |
 | `docker compose start` | Opäť spustí zastavené kontajnery. |
-| `docker compose down` | Zastaví a __zmaže__ kontajnery. Pri ďalšom `up` sa vytvorí __nová prázdna databáza__. |
-| `docker compose down -v` | Ako `down`, navyše zmaže aj zväzky (_volumes_) s dátami databázy. Použite ho napr. po zmene hesla v `.env`. |
+| `docker compose down` | Zastaví a __zmaže__ kontajnery. Pri ďalšom `up` sa vytvorí __nová databáza__ (pozri poznámku nižšie). |
+| `docker compose down -v` | Ako `down`, navyše zmaže aj zväzky (_volumes_) so starými dátami databázy. Toto je odporúčaný príkaz, keď chcete databázu zámerne vytvoriť znova. |
 | `docker compose logs web` | Zobrazí výpis (log) web servera, užitočné pri hľadaní chýb. |
 | `docker compose ps` | Zobrazí kontajnery projektu a ich stav (či bežia). |
 | `docker compose exec web bash` | Otvorí príkazový riadok vo vnútri kontajnera `web` (ukončíte ho príkazom `exit`). |
@@ -93,9 +96,10 @@ Rozdiel medzi __zastavením__ a __zmazaním__ kontajnera je podobný ako rozdiel
 si pamätá všetko, čo sa v ňom zmenilo, a po spustení pokračuje tam, kde skončil. Zmazaný kontajner zmizne aj so všetkými zmenami a pri ďalšom `up`
 sa vytvorí nový, čistý kontajner z obrazu.
 
-> __Pozor!__ Databáza nemá v konfigurácii pomenovaný zväzok (_volume_), preto sa po príkaze `docker compose down` (alebo po zmazaní kontajnera v _Docker
-> Desktop_) všetky dáta v databáze stratia. Štruktúru databázy a testovacie dáta si preto vždy udržiavajte v SQL skriptoch (pozri nižšie). Ak chcete
-> zachovať dáta, používajte príkazy `stop` a `start`.
+> __Pozor!__ Databáza nemá v konfigurácii pomenovaný zväzok (_volume_). Dáta sú v nepomenovanom zväzku, ktorý patrí ku kontajneru. Po príkaze
+> `docker compose down` (alebo po zmazaní kontajnera v _Docker Desktop_) ho nový kontajner nepoužije a vytvorí si __novú databázu__ – v aplikácii
+> o dáta prídete, hoci starý zväzok ešte zaberá miesto na disku. Príkaz `docker compose down -v` tento starý zväzok aj zmaže. Štruktúru databázy
+> a testovacie dáta si preto vždy udržiavajte v súboroch v gite (pozri nižšie). Ak chcete zachovať dáta, používajte príkazy `stop` a `start`.
 
 Na zdrojové kódy aplikácie sa to nevzťahuje. Adresár projektu je do kontajnera `web` iba pripojený, súbory sú stále uložené na vašom disku a
 príkazom `down` o ne neprídete.
@@ -121,8 +125,9 @@ používateľa podľa premenných prostredia a potom vykoná všetky skripty, kt
 štartoch už je databáza inicializovaná, a tak sa skripty nespúšťajú.
 
 Šablóna aplikácie obsahuje v adresári `docker/sql` dva skripty: `01-schema.sql` vytvorí tabuľku používateľov `users` a `02-data.sql`
-do nej vloží používateľa _admin_. Skripty sa vykonajú v abecednom poradí, preto ich názvy začínajú číslom. Tabuľky svojej aplikácie doplňte
-do týchto skriptov alebo pridajte ďalšie, napr. `03-moje-tabulky.sql`.
+do nej vloží používateľa _admin_. Skripty sa vykonajú v abecednom poradí, preto ich názvy začínajú číslom. Tieto skripty opisujú
+__počiatočný stav__ databázy. Tabuľky, ktoré pridáte neskôr, keď už databáza existuje, zapisujte ako __migrácie__ do adresára `migrations`
+(pozri [Ako meniť štruktúru databázy](#ako-meniť-štruktúru-databázy)).
 
 Skript `docker/sql/01-schema.sql`:
 
@@ -144,8 +149,8 @@ VALUES ('admin', '$2y$10$GRA8D27bvZZw8b85CAwRee9NH5nj4CQA6PDFMc90pN9Wi4VAWq3yq',
 ```
 
 > __Pozor!__ Vzorový používateľ _admin_ s heslom _admin_ slúži len na vývoj. Jeho heslo pozná každý, kto videl šablónu frameworku.
-> Pred nasadením aplikácie na verejný server ho zo skriptu `docker/sql/02-data.sql` odstráňte (alebo mu zmeňte heslo na silné). Aplikácia na to
-> upozorní: po prihlásení s heslom rovnakým ako login zobrazí varovanie.
+> Pred nasadením aplikácie na verejný server ho zo skriptu `docker/sql/02-data.sql` odstráňte (alebo mu zmeňte heslo na silné), pozri
+> [Nasadenie na server](33-Nasadenie-na-server.md).
 
 Prečo je v databáze uložený _hash_, a nie samotné heslo? Heslá sa nikdy neukladajú v čitateľnej podobe. Ak by útočník získal obsah databázy, mal
 by k dispozícii heslá všetkých používateľov. _Hash_ je výsledok jednosmernej funkcie, z ktorého pôvodné heslo nie je možné spätne vypočítať. Hash
@@ -158,18 +163,36 @@ pre vlastné heslo vytvoríte PHP funkciou `password_hash()`, napr. príkazom
 Názvy tabuliek a stĺpcov v príkladoch nie sú náhodné. Framework podľa nich automaticky prepojí tabuľky s modelmi (napr. tabuľka `posts` patrí
 modelu `Post`). Pravidlá pomenovania nájdete v kapitole [Štruktúra projektu a konvencie](03-Štruktúra-projektu-a-konvencie.md).
 
-### Ako skripty spustiť znova
+### Ako meniť štruktúru databázy
 
-Skripty sa spúšťajú __len pri vytvorení__ databázového kontajnera. Ak skript zmeníte, existujúca databáza sa nezmení. Máte dve možnosti:
+Skripty v `docker/sql` sa spúšťajú __len pri vytvorení__ databázy. Ak skript neskôr zmeníte, existujúca databáza sa nezmení. Pri vývoji však
+tabuľky pribúdajú a menia sa stále. Na to slúžia __migrácie__: každá zmena (nová tabuľka, nový stĺpec) je samostatný SQL súbor v adresári
+`migrations`, ktorého názov začína dátumom, napr. `migrations/2026-12-05-01-create-posts.sql`. Nástroj `tools/migrate.php` vykoná tie
+migrácie, ktoré v databáze ešte neboli vykonané. Nástroj beží v kontajneri `web`, spustite ho v koreňovom adresári projektu (v adresári
+`docker` stačí `docker compose exec web php tools/migrate.php`):
 
-* zmazať kontajnery príkazom `docker compose down -v` a znova ich vytvoriť príkazom `docker compose up -d` (databáza sa vytvorí znova a skripty sa
-  vykonajú),
-* zmenu vykonať ručne, napr. v aplikácii _Adminer_ (a nezabudnúť ju zapísať aj do skriptu).
+```bash
+docker compose -f docker/docker-compose.yml exec web php tools/migrate.php
+```
+
+Vďaka tomu nemusíte kvôli novej tabuľke mazať databázu a rovnaké zmeny sa dostanú aj k vašim spolužiakom v tíme, ktorí si stiahnu váš kód
+z gitu. Ako migrácie písať a na čo si dať pozor, vysvetľuje kapitola [Zmeny databázovej schémy](32-Zmeny-databázovej-schémy.md).
+
+Ak chcete databázu __vytvoriť celú znova__ (napr. keď je v nej neporiadok z testovania alebo ste zmenili heslo v `.env`), použite príkazy
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+Databáza sa vytvorí znova podľa skriptov v `docker/sql` (prídete o všetky dáta). Potom znova spustite `tools/migrate.php`, aby sa vykonali aj
+migrácie.
 
 > __Pozor!__ Ak skript obsahuje chybu, databázový kontajner sa nemusí spustiť. Príčinu nájdete vo výpise `docker compose logs db`.
 
-> __Tip:__ Zvyknite si na pravidlo, že __SQL skripty sú jediným zdrojom pravdy__ o štruktúre databázy. Ak ich budete priebežne udržiavať, kedykoľvek
-> (aj na inom počítači alebo u vyučujúceho) vytvoríte databázu v rovnakom stave dvomi príkazmi. Skripty sú navyše uložené v gite spolu s kódom.
+> __Tip:__ Zvyknite si na pravidlo, že __súbory v gite sú jediným zdrojom pravdy__ o štruktúre databázy: skripty v `docker/sql` a migrácie
+> v `migrations`. Zmenu, ktorú si vyskúšate v _Admineri_, vždy zapíšte aj do migrácie. Potom kedykoľvek (aj na inom počítači alebo
+> u vyučujúceho) vytvoríte databázu v rovnakom stave.
 
 ## Adminer
 
@@ -207,17 +230,21 @@ _Dockera_, napr. databázovým nástrojom vo vývojovom prostredí _PhpStorm_ (_
   (pozri časť [Heslá a súbor `.env`](#heslá-a-súbor-env)).
 * __`docker compose up` skončí chybou, že súbor `../.env` neexistuje__ – v koreňovom adresári projektu chýba súbor `.env`. Vytvorte ho príkazom
   `cp .env.example .env`.
-* __Chyba _Environment variable … is not set___ – aplikácia nenašla súbor `.env` (musí byť v koreňovom adresári projektu, nie v adresári `docker`)
-  alebo v ňom chýba uvedená premenná.
-* __Beží mi projekt z cvičenia a nespustí sa semestrálna práca__ – oba projekty používajú rovnaké porty (80, 3306, 8080). Na jednom počítači
-  môže naraz bežať len jeden z nich. Pred spustením druhého projektu prvý zastavte príkazom `docker compose stop` v jeho adresári `docker`.
-* __Tabuľka v databáze chýba, hoci je v skripte__ – databáza bola vytvorená skôr, ako ste skript pridali alebo upravili. Skripty sa vykonajú len
-  pri vytvorení databázy (pozri [Ako skripty spustiť znova](#ako-skripty-spustiť-znova)).
+* __Text _The file .env is missing…___ – aplikácia nenašla súbor `.env` (musí byť v koreňovom adresári projektu, nie v adresári `docker`).
+  Chyba _Environment variable … is not set_ znamená, že v súbore chýba uvedená premenná.
+* __Beží mi projekt z cvičenia a semestrálna práca zobrazuje jeho stránky (alebo naopak)__ – obe kópie frameworku majú v `docker-compose.yml`
+  rovnaký názov projektu (`name: vaiicko_fw_v4`) aj rovnaké porty (80, 3306, 8080), preto zdieľajú tie isté kontajnery. Naraz môže bežať len
+  jedna kópia. Pred spustením druhej prvú zastavte príkazom `docker compose stop` v jej adresári `docker`, alebo v jednej z nich zmeňte
+  hodnotu `name:` (pozri [Heslá a súbor `.env`](#heslá-a-súbor-env)).
+* __Tabuľka v databáze chýba, hoci je v skripte__ – databáza bola vytvorená skôr, ako ste skript v `docker/sql` pridali alebo upravili. Skripty
+  sa vykonajú len pri vytvorení databázy. Zmenu zapíšte ako migráciu (pozri [Ako meniť štruktúru databázy](#ako-meniť-štruktúru-databázy)).
 * __Diakritika sa v databáze zobrazuje zle__ – tabuľka nebola vytvorená so znakovou sadou `utf8mb4`.
 
 ## Vlastný web server (XAMPP a pod.)
 
-Ak nepoužívate _Docker_, musíte databázu vytvoriť ručne (napr. v aplikácii phpMyAdmin) a spustiť v nej vaše SQL skripty. Aj v tomto prípade
+Ak nepoužívate _Docker_, musíte databázu vytvoriť ručne (napr. v aplikácii phpMyAdmin) a spustiť v nej SQL skripty z adresára `docker/sql`.
+Migrácie potom vykonáte príkazom `php tools/migrate.php` v koreňovom adresári projektu. _Document root_ web servera nastavte na adresár
+`public` (pozri [Inštalácia](01-Inštalácia.md#vlastný-web-server-xampp)). Aj v tomto prípade
 vytvorte v koreňovom adresári projektu súbor `.env` (skopírovaním `.env.example`) a nastavte v ňom prihlasovacie údaje k vášmu databázovému
 serveru, napr.:
 
@@ -239,15 +266,20 @@ V tomto prípade beží databázový server priamo na vašom počítači, preto 
 - Prihlasovacie údaje k databáze sú v súbore `.env` v koreňovom adresári projektu (vytvoríte ho zo šablóny `.env.example`). Čítajú ho databázový
   kontajner (`env_file`) aj aplikácia (`Env::load()`). Súbor `.env` nikdy necommitujte.
 - Údaje z `.env` sa použijú len pri vytvorení databázy. Po zmene hesla treba databázu vytvoriť znova (`docker compose down -v`).
-- `stop`/`start` dáta v databáze zachovajú, `down` ich zmaže.
-- Štruktúru a testovacie dáta databázy udržiavajte v SQL skriptoch v adresári `docker/sql`. Vykonajú sa len pri vytvorení databázového kontajnera.
+- `stop`/`start` dáta v databáze zachovajú. Po `down` vznikne nová databáza, `down -v` navyše zmaže aj starý zväzok s dátami.
+- Počiatočnú štruktúru a testovacie dáta opisujú SQL skripty v adresári `docker/sql` (vykonajú sa len pri vytvorení databázy), neskoršie zmeny
+  migrácie v adresári `migrations` (vykoná ich `tools/migrate.php`).
+- Názov projektu v `docker-compose.yml` je pevný, dve kópie frameworku preto zdieľajú tie isté kontajnery.
 - _Adminer_ (`http://localhost:8080/`) slúži na prezeranie a úpravu databázy a na export jej obsahu do SQL skriptu.
 
 ## Otázky a úlohy na precvičenie
 
-1. Vložte do adresára `docker/sql` skripty z tejto kapitoly. Zmažte a znova vytvorte kontajnery a v _Admineri_ overte, že tabuľky aj dáta existujú.
-2. Pridajte v _Admineri_ do tabuľky `posts` nový záznam. Kontajnery zastavte a znova spustite (`stop`, `start`). Je záznam stále v databáze? Čo sa
-   stane po príkazoch `down` a `up -d`?
+1. Prihláste sa do _Admineru_ a prezrite si tabuľku `users`. Porovnajte jej obsah so skriptami `docker/sql/01-schema.sql` a `02-data.sql`.
+2. Pridajte v _Admineri_ do tabuľky `users` nového používateľa (stačí ľubovoľný text v stĺpci `password`). Kontajnery zastavte a znova spustite
+   (`stop`, `start`). Je záznam stále v databáze? Čo sa stane po príkazoch `down -v` a `up -d`?
 3. Vysvetlite, prečo sa PHP aplikácia pripája k serveru `db`, ale databázový nástroj vo vašom vývojovom prostredí k serveru `127.0.0.1`.
-4. Úmyselne urobte v SQL skripte syntaktickú chybu, vytvorte databázu znova a nájdite chybové hlásenie vo výpise `docker compose logs db`.
-5. Vytvorte hash pre vlastné heslo pomocou funkcie `password_hash()` a pridajte do skriptu ďalšieho používateľa.
+4. Spustite príkaz `docker compose -f docker/docker-compose.yml exec web php tools/migrate.php --status`. Koľko migrácií vypíše? Ktorá tabuľka
+   pritom v databáze pribudla?
+5. Vytvorte hash pre vlastné heslo pomocou funkcie `password_hash()` a pridajte do skriptu `docker/sql/02-data.sql` ďalšieho používateľa.
+   Vytvorte databázu znova (`down -v`, `up -d`) a overte, že sa s novým heslom prihlásite. Úmyselne potom urobte v skripte syntaktickú chybu
+   a nájdite chybové hlásenie vo výpise `docker compose logs db` (chybu potom opravte).

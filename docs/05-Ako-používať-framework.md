@@ -1,8 +1,8 @@
 # Ako používať framework
 
-V predchádzajúcich kapitolách ste framework nainštalovali a zoznámili ste sa s jeho architektúrou. Teraz je čas pozrieť sa, ako framework
-spracuje konkrétnu žiadosť – úvodnú stránku, ktorú vidíte hneď po inštalácii. Ak pochopíte, ako vznikne táto jedna stránka, budete rozumieť aj
-tomu, ako vytvoriť ľubovoľnú ďalšiu.
+V predchádzajúcich kapitolách ste framework nainštalovali a zoznámili ste sa s jeho architektúrou. Teraz je čas pozrieť sa prakticky, ako
+framework spracuje konkrétnu požiadavku – úvodnú stránku, ktorú vidíte hneď po inštalácii. Ak pochopíte, ako vznikne táto jedna stránka, budete
+rozumieť aj tomu, ako vytvoriť ľubovoľnú ďalšiu.
 
 V tejto kapitole sa dozviete:
 
@@ -22,35 +22,30 @@ Ak sa stránka nezobrazí, vráťte sa ku kapitole [Inštalácia](01-Inštaláci
 
 ## Ako framework pracuje?
 
-Napriek tomu, že v URL adrese, ktorú ste zadali, nie je špecifikovaná žiadna adresa, framework zobrazil nejakú stránku. Pokiaľ nezadáte žiadne parametre použije
-sa nasledovná URL adresa:  `http://localhost/?c=Home&a=index`. Môžete to vyskúšať jej zadaním do prehliadača.
+Napriek tomu, že v URL adrese, ktorú ste zadali, nie sú žiadne parametre, framework zobrazil stránku. Ak parametre chýbajú, použijú sa predvolené
+hodnoty, takže adresa `http://localhost/` znamená to isté ako `http://localhost/?c=home&a=index`. Môžete to vyskúšať jej zadaním do prehliadača.
 
 URL adresa obsahuje za otáznikom dva GET parametre, ktoré pre framework znamenajú:
 
 | Parameter | Význam | Predvolená hodnota |
 |---|---|---|
-| `c` | názov kontroléra (_controller_) | `Home` |
+| `c` | názov kontroléra (_controller_) | `home` |
 | `a` | názov akcie (_action_) | `index` |
 
-Proces spracovania požiadavky až po vrátenie odpovede je nasledovný:
+V skratke sa s požiadavkou deje toto:
 
-1. Keď framework dostane žiadosť od používateľa, najskôr na základe žiadosti odvodí názov triedy controllera na základe parametra `c` (c ako
-   _controller_) a to tak, že za názov špecifikovaný v parametri `c` pridá `Controller` (prvé písmeno názvu zmení na veľké). V našom prípade získame triedu
-   `HomeController`. Plne kvalifikovaný názov triedy je na základe konvencií použitých v frameworku `App\Controllers\HomeController`, tým pádom táto trieda musí byť 
-   umiestnená v súbore `App/Controllers/HomeController.php`.
-2. V tejto triede hľadá metódu podľa obsahu parametra `a` (a ako _action_), našom prípade `index`. Metóda danej triedy kontroléra zodpovedá akcii. Pred
-   spustením akcie framework zavolá metódu kontroléra `authorize()`, ktorá rozhodne, či je možné akciu vykonať. Ak ju kontrolér neprepíše, akciu
-   môže vykonať len prihlásený používateľ (viac v článku [Autorizácia](26-Autorizácia.md)).
-3. Metóda akcie dostane ako parameter inštanciu triedy `Request` s údajmi o žiadosti, vo svojom tele vykoná definovanú aplikačnú logiku a vyberie pohľad,
-   ktorý sa má poslať ako odpoveď na žiadosť používateľa. Ak neuvediete, aký pohľad sa má použiť, štandardne sa použije pohľad, ktorý sa nachádza v adresári
-   `App/Views/` v podadresári, ktorý sa volá rovnako ako názov kontroléra. Súbor sa volá rovnako ako názov akcie, ku ktorému sa pridá prípona `.view.php`.
-   V našom prípade teda sa použije pohľad `App/Views/Home/index.view.php`.
-4. Daný pohľad sa zakomponuje do vybraného rozloženia webovej stránky podľa nastavenia v konfigurácii aplikácie (rozloženia sú súbory `*.layout.view.php` v
-   adresári `App/Views/Layouts/`) a takto sformovaná odpoveď sa pošle používateľovi ako odpoveď na jeho žiadosť.
-5. Odpoveď (inštancia triedy `Response`, ktorú vrátila akcia) sa pošle prehliadaču. Akcia namiesto pohľadu môže vrátiť aj iný typ odpovede, napr.
-   presmerovanie alebo dáta vo formáte JSON. Prehľad všetkých typov odpovedí nájdete v článku [Prehľad tried Request a Response](30-Prehľad-tried-Request-a-Response.md).
+1. Framework z parametra `c` odvodí triedu kontroléra: prvé písmeno zmení na veľké a pridá `Controller`. Z `home` vznikne
+   `App\Controllers\HomeController` v súbore `App/Controllers/HomeController.php`.
+2. Metóda kontroléra `authorize()` rozhodne, či môže aktuálny používateľ akciu vykonať. Ak ju kontrolér neprepíše, akciu môže vykonať len
+   prihlásený používateľ.
+3. Framework zavolá metódu, ktorá sa volá ako parameter `a` (tu `index()`) – __akciu__. Akcia dostane objekt `Request` s údajmi o požiadavke a vráti
+   odpoveď.
+4. Ak akcia vráti `$this->html()`, odpoveďou je pohľad `App/Views/Home/index.view.php` (adresár podľa kontroléra, súbor podľa akcie), vložený do
+   spoločného rozloženia stránky `App/Views/Layouts/root.layout.view.php`.
+5. Odpoveď sa pošle prehliadaču. Akcia môže namiesto pohľadu vrátiť aj presmerovanie alebo dáta vo formáte JSON.
 
-Podrobnejší popis s diagramom nájdete v článku [Architektúra frameworku](04-Architektúra-frameworku.md).
+Toto je zjednodušený prehľad. Celý životný cyklus požiadavky – vrátane toho, čo sa stane, keď `authorize()` vráti `false`, kontroly metódy HTTP a
+CSRF tokenu a spracovania chýb – opisuje podrobne kapitola [Architektúra frameworku](04-Architektúra-frameworku.md#životný-cyklus-požiadavky).
 
 ## Pozrime sa do kódu
 
@@ -90,11 +85,12 @@ Všimnite si niekoľko vecí:
 - Metóda `authorize()` vracia vždy `true` – všetky akcie tohto kontroléra môže spustiť ktokoľvek, aj neprihlásený používateľ. Bez nej by
   platila predvolená implementácia z `BaseController`, ktorá povoľuje akcie len prihláseným používateľom, a neprihlásený návštevník by bol
   namiesto úvodnej stránky presmerovaný na prihlásenie.
-- Kontrolér má dve akcie: `index` a `contact`. Obe len zavolajú metódu `html()`, ktorá vytvorí odpoveď z pohľadu. Keďže metóde `html()`
-  neodovzdávame názov pohľadu, použije sa pohľad podľa názvu akcie: `App/Views/Home/index.view.php`, resp. `App/Views/Home/contact.view.php`.
+- Kontrolér má dve akcie: `index` a `contact`. Každá akcia je __verejná metóda s návratovým typom `Response`__ (`: Response`). Obe len zavolajú
+  metódu `html()`, ktorá vytvorí odpoveď z pohľadu. Keďže metóde `html()` neodovzdávame názov pohľadu, použije sa pohľad podľa názvu akcie:
+  `App/Views/Home/index.view.php`, resp. `App/Views/Home/contact.view.php`.
 
-Druhú akciu si môžete hneď vyskúšať na adrese [http://localhost/?c=Home&a=contact](http://localhost/?c=Home&a=contact), prípadne kliknutím na
-položku _Contact_ v menu. Menu, hlavička a logo nie sú súčasťou pohľadu `contact.view.php`, ale rozloženia `App/Views/Layouts/root.layout.view.php`,
+Druhú akciu si môžete hneď vyskúšať na adrese [http://localhost/?c=home&a=contact](http://localhost/?c=home&a=contact), prípadne kliknutím na
+položku _Kontakt_ v menu. Menu, hlavička a logo nie sú súčasťou pohľadu `contact.view.php`, ale rozloženia `App/Views/Layouts/root.layout.view.php`,
 ktoré je spoločné pre všetky stránky.
 
 ## Experimentujte s URL adresou
@@ -106,74 +102,70 @@ na niektoré z nich:
 |---|---|
 | `http://localhost/` | úvodná stránka (kontrolér `Home`, akcia `index`) |
 | `http://localhost/?c=home` | úvodná stránka – prvé písmeno sa zmení na veľké, hľadá sa `HomeController` |
-| `http://localhost/?a=contact` | stránka _Contact_ – parameter `c` chýba, použije sa `Home` |
-| `http://localhost/?c=Home&a=contact` | stránka _Contact_ |
-| `http://localhost/?c=Products` | chyba _404 Not Found_ – kontrolér `ProductsController` neexistuje |
-| `http://localhost/?a=about` | chyba _404 Not Found_ – akcia `about` v kontroléri `Home` neexistuje |
-| `http://localhost/?a=html` | chyba _404 Not Found_ – metóda `html()` nie je verejná, nie je to akcia |
-| `http://localhost/?a=Contact` | chyba _404 Not Found_ – názov akcie sa musí s názvom metódy `contact()` zhodovať presne, vrátane veľkosti písmen |
-| `http://localhost/?a=authorize` | chyba _404 Not Found_ – verejná metóda predka `BaseController` nie je akcia |
-| `http://localhost/?a=helper` | chyba _404 Not Found_, ak by `HomeController` mal verejnú metódu `helper()` bez návratového typu `Response` – nie je to akcia |
+| `http://localhost/?a=contact` | stránka _Kontakt_ – parameter `c` chýba, použije sa `home` |
+| `http://localhost/?c=home&a=contact` | stránka _Kontakt_ |
+| `http://localhost/?c=HOME` | chyba _404 - Not Found_ – hľadá sa trieda `HOMEController`, ale trieda sa volá `HomeController` |
+| `http://localhost/?c=products` | chyba _404 - Not Found_ – kontrolér `ProductsController` neexistuje |
+| `http://localhost/?a=about` | chyba _404 - Not Found_ – akcia `about` v kontroléri `Home` neexistuje |
+| `http://localhost/?a=Contact` | chyba _404 - Not Found_ – názov akcie sa musí s názvom metódy `contact()` zhodovať presne, vrátane veľkosti písmen |
+| `http://localhost/?a=html` | chyba _404 - Not Found_ – metóda `html()` nie je verejná, nie je to akcia |
+| `http://localhost/?a=authorize` | chyba _404 - Not Found_ – verejná metóda predka `BaseController` nie je akcia |
 
 ## Čo sa stane, ak kontrolér alebo akcia neexistuje?
 
-Ak súbor s triedou kontroléra neexistuje, alebo kontrolér nemá verejnú metódu s názvom akcie, framework zobrazí chybu _404 - Not Found_. Názov
-akcie v URL adrese sa musí s názvom metódy zhodovať __presne, vrátane veľkých a malých písmen__. Akciou nie je ani statická metóda, ani verejná
-metóda zdedená od predka `BaseController` (napr. `authorize()` či `setApp()`). Rovnako
-zareaguje, ak názov kontroléra alebo akcie v URL adrese nie je platný identifikátor (môže obsahovať len písmená bez diakritiky, číslice a podčiarnik
-a nesmie začínať číslicou). Ak sa vaša stránka nezobrazí, skontrolujte názov kontroléra a akcie v URL adrese, názov súboru a veľké a malé písmená.
-Ak máte v konfigurácii zapnuté zobrazovanie detailov chýb (nastavenie `showExceptionDetails`), pod chybou sa zobrazí aj presný dôvod, napr. ktorý súbor
-kontroléra sa nenašiel alebo ktorá akcia v kontroléri chýba.
+Ak framework nenájde kontrolér alebo akciu, zobrazí chybu _404 - Not Found_. Vo vývojovom režime (`APP_DEBUG=true` v súbore `.env`) sa pod
+chybou zobrazí aj presný dôvod, napr. ktorý súbor kontroléra sa nenašiel alebo ktorá akcia v kontroléri chýba. Ak sa vaša stránka nezobrazí,
+prejdite si tento zoznam:
+
+- __Názov kontroléra v URL adrese__ sa po zmene prvého písmena na veľké musí zhodovať s názvom triedy presne, vrátane veľkých a malých písmen
+  (`?c=myFirst` pre `MyFirstController`, nie `?c=myfirst`).
+- __Súbor kontroléra__ je v adresári `App/Controllers`, volá sa ako trieda (`MyFirstController.php`) a má `namespace App\Controllers;`.
+- __Názov akcie__ v parametri `a` sa zhoduje s názvom metódy presne, vrátane veľkých a malých písmen.
+- __Metóda je akcia__: je verejná (`public`), nie je statická a má __návratový typ `Response`__
+  (`public function contact(Request $request): Response`). Verejná metóda bez návratového typu `Response` nie je akcia – framework ju z URL adresy
+  nezavolá. Akciou nie je ani verejná metóda zdedená od predka `BaseController` (napr. `authorize()`).
+- __Názvy sú platné identifikátory__: obsahujú len písmená bez diakritiky, číslice a podčiarnik a nezačínajú číslicou.
 
 Kontrola platného identifikátora nie je samoúčelná. Hodnoty parametrov `c` a `a` zadáva používateľ a môže do nich napísať čokoľvek. Keďže framework
-z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedostalo nič nebezpečné (napr. cesta k inému súboru).
-
-> __Pozor!__ Ako akciu je možné cez parameter `a` zavolať __ľubovoľnú verejnú metódu__ vášho kontroléra. Pomocné metódy, ktoré nie sú akciami,
-> preto v kontroléri označte ako `private` alebo `protected`.
+z nich skladá názov triedy a metódy, musí zabezpečiť, aby sa do nich nedostalo nič nebezpečné (napr. cesta k inému súboru). Vďaka pravidlu
+o návratovom type `Response` sa zase z URL adresy nedá omylom zavolať pomocná metóda kontroléra. Pomocné metódy aj tak označujte ako `private`.
 
 ## Vzorový príklad: príspevky
 
-Šablóna frameworku je zámerne prázdna, aby ste na nej mohli priamo stavať svoju semestrálnu prácu. Kompletnú vzorovú aplikáciu postavenú
-na frameworku nájdete v samostatnom repozitári [crud-example](https://github.com/thevajko/crud-example). Je to správa príspevkov: príspevky vidí každý,
-pridávať ich môže prihlásený používateľ a upravovať či mazať len ich autor alebo administrátor. Príklad ukazuje odporúčaný spôsob práce
-s frameworkom na jednom mieste a používa komponenty frameworku Bootstrap, ktorý je v šablóne pripojený:
+Šablóna frameworku je zámerne takmer prázdna, aby ste na nej mohli priamo stavať svoju semestrálnu prácu. Ako na nej krok za krokom postaviť
+malú aplikáciu so zoznamom príspevkov, prihlásením, formulárom s overením údajov a kontrolou autora záznamu, ukazuje kapitola
+[Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md). Odporúčame ju prejsť hneď po nasledujúcej kapitole.
 
-| Súbor v repozitári príkladu | Čo v ňom nájdete |
-|---|---|
-| `App/Controllers/PostController.php` | autorizáciu (`authorize()`), kontrolu vlastníka záznamu, akcie len pre POST (`#[AllowedMethods('POST')]`), validáciu, presmerovanie s flash správou, nahrávanie obrázka cez `storeSafely()`, stránkovanie |
-| `App/Models/Post.php` | model so zoznamom `$fillable` a vzťahom k autorovi (`getAuthor()`) |
-| `App/Views/Post/index.view.php` | výpis s funkciou `e()` v kartách Bootstrapu, tlačidlá podľa oprávnení, stránkovanie, potvrdenie zmazania v modálnom okne |
-| `App/Views/Post/form.view.php` | formulár pre pridanie aj úpravu so zobrazením chýb pri jednotlivých poliach, zadaných hodnôt a nahrávaním súboru |
-| `docker/sql/01-schema.sql`, `02-data.sql` | tabuľky `users` a `posts` a vzorové údaje |
-
-Príklad si naklonujte do samostatného adresára a spustite rovnako ako framework (pozri [Inštalácia](01-Inštalácia.md)). Jednotlivé techniky
-sú podrobne vysvetlené v ďalších kapitolách. Do svojho projektu z neho preberajte postupy, nie celé súbory.
+> __Poznámka:__ Ďalšiu, rozsiahlejšiu ukážkovú aplikáciu nájdete v samostatnom repozitári
+> [crud-example](https://github.com/thevajko/crud-example). Je to doplnkový materiál – ak sa niečím líši od tejto dokumentácie, platí dokumentácia.
 
 ## Časté chyby
 
 - __Nesprávne veľké a malé písmená v parametri `a`.__ Adresa `?a=Contact` skončí chybou 404, hoci metóda `contact()` existuje. Framework
-  vyžaduje presnú zhodu názvu akcie s názvom metódy, pretože podľa rovnakého názvu potom hľadá aj súbor pohľadu (a ten sa v Linuxe s iným
-  zápisom nenájde). Píšte preto názvy akcií v URL adrese presne tak, ako sú pomenované metódy.
-- __Viac veľkých písmen v parametri `c`.__ Framework mení na veľké len prvé písmeno. Adresa `?c=HOME` hľadá súbor `HOMEController.php`, ktorý
-  v _Docker_ kontajneri neexistuje.
+  vyžaduje presnú zhodu názvu akcie s názvom metódy, pretože podľa rovnakého názvu potom hľadá aj súbor pohľadu (a ten sa na serveri s Linuxom
+  s iným zápisom nenájde).
+- __Viac veľkých písmen v parametri `c`.__ Framework mení na veľké len prvé písmeno. Adresa `?c=HOME` hľadá triedu `HOMEController` a skončí
+  chybou 404 na každom operačnom systéme. Adresy preto nepíšte ručne, ale vytvárajte ich metódou `$link->url()` (pozri
+  [Vytváranie URL adries](09-Vytváranie-URL-adries.md)).
 - __Pohľad uložený v nesprávnom adresári.__ Pohľad akcie `contact` kontroléra `Home` musí byť presne v súbore `App/Views/Home/contact.view.php`.
 - __Akcia, ktorá nevracia odpoveď.__ Metóda akcie musí vždy vrátiť objekt `Response`, najčastejšie výsledok metódy `$this->html()`. Ak zabudnete
   na príkaz `return`, skončí akcia chybou.
 
 ## Zhrnutie
 
-- URL adresa `?c=<kontrolér>&a=<akcia>` určuje, ktorý kontrolér a ktorá jeho metóda (akcia) sa vykoná. Predvolené hodnoty sú `Home` a `index`.
+- URL adresa `?c=<kontrolér>&a=<akcia>` určuje, ktorý kontrolér a ktorá jeho metóda (akcia) sa vykoná. Predvolené hodnoty sú `home` a `index`.
 - Akcia je verejná metóda kontroléra, ktorá prijme objekt `Request` a má návratový typ `Response`. Iné verejné metódy z URL adresy zavolať nemožno.
 - Ak akcia vráti `$this->html()`, zobrazí sa pohľad `App/Views/<Kontrolér>/<akcia>.view.php` vložený do rozloženia stránky.
-- Neexistujúci kontrolér alebo akcia vedie k chybe _404 Not Found_.
+- Neexistujúci kontrolér alebo akcia vedie k chybe _404 - Not Found_, presný dôvod uvidíte vo vývojovom režime.
+- Podrobný životný cyklus požiadavky je v kapitole [Architektúra frameworku](04-Architektúra-frameworku.md).
 
 ## Otázky a úlohy na precvičenie
 
 1. Vyskúšajte všetky URL adresy z tabuľky v časti [Experimentujte s URL adresou](#experimentujte-s-url-adresou) a porovnajte výsledky.
 2. Upravte text v pohľade `App/Views/Home/contact.view.php` a overte zmenu v prehliadači.
 3. Ktorý súbor s kontrolérom a ktorý pohľad bude framework hľadať pre adresu `?c=article&a=list`?
-4. Pridajte do kontroléra `HomeController` verejnú pomocnú metódu (napr. `helper()`), ktorá vráti reťazec, a zavolajte ju cez URL adresu
-   `?a=helper`. Čo sa stane? Potom metódu zmeňte na `private` a skúste to znova.
+4. Pridajte do kontroléra `HomeController` verejnú pomocnú metódu `helper()` s návratovým typom `string` a zavolajte ju cez URL adresu
+   `?a=helper`. Čo sa stane a čo prezradia podrobnosti chyby? Potom metódu zmeňte na `private`.
 5. Zmeňte v súbore `.env` hodnotu `APP_DEBUG` na `false` a potom späť na `true` a porovnajte, ako vyzerá chyba _404_ v oboch prípadoch.
    Ktoré nastavenie v `App\Configuration::framework()` sa touto premennou riadi?
 6. Zakomentujte v kontroléri `HomeController` metódu `authorize()` a otvorte úvodnú stránku ako neprihlásený používateľ. Čo sa stane a prečo?

@@ -31,7 +31,7 @@ final class Config
      * @param bool $showSqlQuery Display all executed SQL queries after the page output (for debugging only).
      * @param bool $showExceptionDetails Display exception details and stack traces on the error page. Intended for
      *                                   development only, it must be disabled on a public server.
-     * @param bool $modelRequireFillable Require a whitelist of properties for Model::setFromRequest() (protection
+     * @param bool $modelRequireFillable Require a whitelist of properties for Model::fill() (protection
      *                                   against mass assignment): static::$fillable or the $fields argument.
      * @param bool $csrfProtection Protection against the CSRF attack: every request that can change data (POST, PUT,
      *                             PATCH, DELETE) must contain a valid token, otherwise it ends with the error 403.

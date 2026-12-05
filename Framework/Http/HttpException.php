@@ -116,6 +116,10 @@ class HttpException extends Exception
      */
     public static function from(Throwable $exception, int $statusCode = 500): HttpException
     {
+        // A record that does not exist (Model::getOneOrFail(), Model::delete()) is the error 404, not 500
+        if ($exception instanceof \Framework\Core\ModelNotFoundException && $statusCode === 500) {
+            $statusCode = 404;
+        }
         return new HttpException($statusCode, null, $exception);
     }
 }

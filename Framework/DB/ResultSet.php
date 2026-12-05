@@ -83,7 +83,8 @@ class ResultSet
         mixed    $id
     ): array
     {
-        $relationKey = $modelClass . '|>' . $fk;
+        // The condition is a part of the key: calls with different conditions must not share the loaded data
+        $relationKey = $modelClass . '|>' . $fk . '|' . ($where ?? '') . '|' . serialize($whereParams);
         if (!isset($this->relatedEntities[$relationKey])) {
             $this->relatedEntities[$relationKey] = [];
             $ids = array_values(array_unique(array_map($idPropertyAccessor, $this->entities)));

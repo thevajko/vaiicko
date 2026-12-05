@@ -7,133 +7,120 @@ V tejto kapitole sa dozviete:
 
 - ako uložiť nový model do databázy a ako uložiť zmeny existujúceho modelu,
 - ako framework rozpozná, či má použiť SQL príkaz `INSERT` alebo `UPDATE`,
-- ako naplniť model hodnotami z formulára a ako sa pritom chrániť pred hromadným priradením,
-- ako ošetriť neexistujúci záznam a chyby databázy,
-- ako uložiť viacero modelov naraz pomocou transakcie.
+- ako naplniť model hodnotami z formulára metódou `fill()` a ako sa pritom chrániť pred hromadným priradením,
+- ako ošetriť neexistujúci záznam, cudzí záznam a chyby databázy.
 
-## Odkiaľ prichádzajú dáta
-
-Hodnoty atribútov modelu, ktorý chcete do DB uložiť, je možné získať napr. z HTML formulára. Hodnoty odoslané z formulára sú dostupné pomocou
-inštancie triedy `Request`, ktorú dostane akcia kontroléra ako parameter. Text z formulára odoslaného metódou _POST_ prečítate metódou
-`$request->postString('text')`, celé číslo metódou `$request->postInt('id')`. Obe najskôr overia typ hodnoty a nesprávny typ odmietnu chybou
-400 (pozri [Spracovanie URL GET parametrov](08-Spracovanie-URL-GET-parametrov.md#hodnoty-parametrov-sú-vždy-reťazce)). Surovú hodnotu vrátia
-metódy `post()` a `value()` (tá hľadá v _POST_ aj _GET_ parametroch), potrebujete ich len výnimočne, napr. pri poli hodnôt. Prehľad všetkých
-metód nájdete v kapitole [Prehľad tried Request a Response](30-Prehľad-tried-Request-a-Response.md).
-
-> __Pamätajte:__ Všetko, čo prichádza z prehliadača, je __vstup od používateľa__ a môže byť čokoľvek – aj keď ste vo formulári použili
-> `<input type="number" required>`. Kontroly v HTML sa dajú ľahko obísť, preto musí aplikácia dáta overiť na serveri.
+Hodnoty z formulára čítate z objektu `Request`, ktorý dostane akcia ako parameter (napr. `$request->postString('title')`,
+`$request->postInt('id', min: 1)`). Prehľad všetkých metód nájdete v kapitole [Prehľad API frameworku](30-Prehľad-tried-Request-a-Response.md).
+Pamätajte, že všetko, čo prichádza z prehliadača, je __vstup od používateľa__ a môže byť čokoľvek – kontroly v HTML (`required`,
+`maxlength`) sa dajú ľahko obísť, preto musí aplikácia dáta overiť na serveri.
 
 ## Pridanie nového modelu
 
-Model je potrebné najskôr vytvoriť a potom do jeho atribútov priradiť hodnoty napr. z formulára. Keď máme vytvorený model a hodnoty jeho atribútov sú
-naplnené, je možné model uložiť do DB. Na to slúži metóda `save()`. Metóda použije SQL príkaz `INSERT`. Celý postup je uvedený na nasledovnom príklade
-(úryvok z akcie kontroléra `PostController`, ktorá má parameter `Request $request`):
+Nový model vytvoríte príkazom `new`, nastavíte mu hodnoty a zavoláte metódu `save()`. Metóda použije SQL príkaz `INSERT`:
 
 ```php
 $post = new Post();
-$post->setText($request->postString('text'));
-$post->setUserId($this->user->getId()); // autor je prihlásený používateľ (stĺpec userId je NOT NULL)
+$post->setTitle('Prvý príspevok');
+$post->setText('Ahoj, svet!');
+$post->setUserId($this->user->getId()); // autor je prihlásený používateľ
 $post->save();
 ```
 
-Framework zostaví príkaz `INSERT` zo stĺpcov, ktorých atribúty majú v modeli nastavenú hodnotu (nie `null`), a hodnoty pošle ako pomenované
+(`$this->user` je v kontroléri prihlásený používateľ a `getId()` vráti jeho identifikátor, pozri [Autentifikácia](25-Autentifikácia.md).)
+
+Framework zostaví príkaz `INSERT` len zo stĺpcov, ktorých vlastnosti majú v modeli nastavenú hodnotu (nie `null`), a hodnoty odovzdá ako
 parametre pripraveného príkazu:
 
 ```sql
-INSERT INTO `posts` (`text`) VALUES (:text)
+INSERT INTO `posts` (`userId`,`title`,`text`) VALUES (:userId,:title,:text)
 ```
 
 Primárny kľúč `id` má v novom modeli hodnotu `null`, a preto sa do príkazu vôbec nedostane – databáza použije ďalšiu hodnotu z `AUTO_INCREMENT`.
-Po uložení nového modelu framework do atribútu s primárnym kľúčom automaticky doplní hodnotu, ktorú vygeneroval DB server. Hneď po volaní
-`save()` teda môžete použiť `$post->getId()`, napr. na presmerovanie na detail práve vytvoreného príspevku.
+Po uložení framework do vlastnosti s primárnym kľúčom automaticky doplní hodnotu, ktorú vygeneroval DB server. Hneď po volaní `save()` teda
+môžete použiť `$post->getId()`, napr. na presmerovanie na detail práve vytvoreného príspevku.
 
 ### Predvolené hodnoty stĺpcov (DEFAULT)
 
 To, že sa stĺpce s hodnotou `null` do príkazu `INSERT` nezaradia, má praktický význam: databáza pre ne použije __predvolenú hodnotu__ stĺpca
-(`DEFAULT`). Ak má napr. tabuľka `users` stĺpec `role VARCHAR(20) NOT NULL DEFAULT 'user'` a vy atribút `role` v modeli nenastavíte, nový
-používateľ dostane rolu `user`. Podobne stĺpec `created_at DATETIME DEFAULT CURRENT_TIMESTAMP` dostane aktuálny dátum a čas.
+(`DEFAULT`). V tabuľke `posts` dostane stĺpec `published` hodnotu `0` a stĺpec `createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`
+aktuálny dátum a čas. Podobne v tabuľke `users` dostane nový používateľ rolu `user` (`DEFAULT 'user'`).
 
-Hodnoty, ktoré takto doplnila databáza, framework hneď po vložení __načíta späť__ do modelu. Po volaní `save()` preto `$user->getRole()` vráti
-`'user'` a ďalšie volanie `save()` (už príkazom `UPDATE`) predvolenú hodnotu neprepíše na `NULL`.
+Hodnoty, ktoré takto doplnila databáza, framework hneď po vložení __načíta späť__ do modelu. Po volaní `save()` preto `$post->getCreatedAt()`
+vráti čas vytvorenia a ďalšie volanie `save()` (už príkazom `UPDATE`) predvolenú hodnotu neprepíše na `NULL`.
 
-> __Pozor!__ Pri vkladaní nového záznamu znamená `null` v atribúte „nechaj hodnotu na databázu“. Do stĺpca, ktorý má `DEFAULT`, preto pri
+> __Pozor!__ Pri vkladaní nového záznamu znamená `null` vo vlastnosti „nechaj hodnotu na databázu“. Do stĺpca, ktorý má `DEFAULT`, preto pri
 > `INSERT` nemôžete explicitne uložiť `NULL` – vždy sa použije predvolená hodnota. Ak stĺpec `DEFAULT` nemá a nepovoľuje `NULL`, databáza príkaz
 > odmietne s chybou _Field '...' doesn't have a default value_ (kód 1364). Pri úprave existujúceho záznamu (`UPDATE`) sa naopak ukladajú všetky
 > stĺpce, takže hodnotu `null` uložíte ako `NULL`.
 
-## Naplnenie modelu z formulára metódou setFromRequest()
+## Naplnenie modelu z formulára: fill()
 
-Ak sa názvy prvkov formulára zhodujú s názvami atribútov modelu, môžete namiesto volania jednotlivých _set_ metód použiť metódu `setFromRequest()`.
-Tá naplní atribúty modelu hodnotami parametrov s rovnakým názvom z formulára odoslaného metódou _POST_. Pri inej žiadosti (napr. _GET_)
-skončí chybou 405 – keby čítala aj parametre z URL adresy, mohol by dáta zmeniť aj obyčajný odkaz na cudzej stránke.
+Ak sa názvy polí formulára zhodujú s názvami vlastností modelu, nemusíte volať _set_ metódu pre každé pole. Metóda `fill()` nastaví vlastnosti
+modelu z poľa hodnôt, typicky z celého odoslaného formulára `$request->post()`:
 
-Používateľ však môže do žiadosti pridať aj parametre, ktoré vo formulári nie sú (napr. autora príspevku). Stačí mu na to vývojárske nástroje
-prehliadača, kde do formulára pridá skryté pole `<input name="userId" value="1">`, a príspevok by sa uložil pod cudzím menom. Tento útok sa nazýva
-__hromadné priradenie__ (angl. _mass assignment_). Preto musíte uviesť, ktoré atribúty je možné takto nastaviť. Zoznam môžete uviesť v modeli
-v statickom atribúte `$fillable`:
+```php
+$post->fill($request->post(), ['title', 'text', 'published']);
+```
+
+Druhý parameter je __zoznam povolených vlastností__. Prečo je potrebný? Používateľ môže do formulára pridať aj polia, ktoré v ňom nie sú – stačia
+mu na to vývojárske nástroje prehliadača, kde do formulára pridá `<input name="userId" value="1">`. Bez zoznamu by sa príspevok uložil pod cudzím
+menom. Tento útok sa nazýva __hromadné priradenie__ (angl. _mass assignment_). Metóda `fill()` preto nastaví len vlastnosti zo zoznamu a ostatné
+polia ignoruje.
+
+Zoznam môžete namiesto toho uviesť aj v modeli, v statickej vlastnosti `$fillable` (zoznam pri volaní má prednosť):
 
 ```php
 class Post extends Model
 {
-    protected static ?array $fillable = ['text']; // atribúty, ktoré môže nastaviť setFromRequest()
-
-    protected ?int $id = null;
-    protected ?string $text = null;
-    protected ?int $userId = null;  // autora nastavuje kontrolér, nie formulár
+    protected static ?array $fillable = ['title', 'text', 'published'];   // userId nastavuje kontrolér, nie formulár
+    // ...
 }
 ```
 
 ```php
-$post = new Post();
-$post->setFromRequest($request);           // nastaví len text, nikdy userId
-$post->setUserId($this->user->getId());
-$post->save();
+$post->fill($request->post());   // použije Post::$fillable
 ```
 
-Alebo zoznam pošlete priamo pri volaní (má prednosť pred `$fillable`):
+Metóda `fill()` dodržiava tieto pravidlá:
 
-```php
-$post->setFromRequest($request, ['text']);
-```
+* Ak nie je uvedený zoznam povolených vlastností (ani `$fillable`), vyhodí výnimku. Toto správanie určuje nastavenie `modelRequireFillable`
+  v metóde `Configuration::framework()` (štandardne `true`); vypnúť ho neodporúčame.
+* Nikdy nenastaví primárny kľúč ani statické vlastnosti. Pri úprave záznamu preto model najskôr načítajte z databázy a až potom zavolajte `fill()`.
+* Hodnoty prevedie podľa typu vlastnosti: prázdne pole uloží do `?int` alebo `?float` ako `null`, číslo prijme len v platnom tvare (`"5"`,
+  nie `"5abc"`), do `bool` prijme napr. `"1"`, `"0"`, `"on"`.
+* __Zaškrtávacie pole:__ prehliadač nezaškrtnuté pole vôbec neodošle. Povolenú vlastnosť typu `bool`, ktorá v dátach chýba, preto `fill()`
+  nastaví na `false` – inak by sa zaškrtnuté pole nedalo nikdy odškrtnúť.
+* Hodnotu, ktorá k typu nesedí (aj pole hodnôt, napr. `title[]=...`), __nenastaví__ a názov vlastnosti vráti v poli:
+  `$invalid = $post->fill(...)`. Formulár potom môže pri danom poli zobraziť chybu.
+* Obsah hodnôt (dĺžku textu, rozsah čísla, povinnosť) nekontroluje. Na to slúži trieda `Validator`
+  (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)).
 
-Metóda `setFromRequest()` dodržiava tieto pravidlá:
+> __Pozor!__ `fill()` volajte len v akciách, ktoré prijímajú výhradne _POST_ (`#[AllowedMethods('POST')]`), a len s dátami formulára
+> (`$request->post()`), nikdy s parametrami z URL adresy. Prečo, vysvetľuje kapitola [Spracovanie formulárov](20-Spracovanie-formulárov.md).
 
-* Ak nie je uvedený zoznam povolených atribútov, vyhodí výnimku. Toto správanie určuje nastavenie `modelRequireFillable` v metóde
-  `Configuration::framework()` (štandardne `true`). Ak ho nastavíte na `false`, bez zoznamu sa nastavia všetky atribúty, čo neodporúčame.
-* Nikdy nenastaví primárny kľúč. Pri úprave záznamu preto model najskôr načítajte metódou `getOne()` a až potom zavolajte `setFromRequest()`.
-* Nenastaví statické atribúty.
-* Parametre, ktoré v žiadosti nie sú (napr. nezaškrtnuté zaškrtávacie pole), nezmení.
-* Hodnoty prevedie podľa typu atribútu: prázdne pole uloží do `?int` alebo `?float` ako `null`, číslo prijme len v platnom tvare (`"5"`,
-  nie `"5abc"`). Hodnotu, ktorá k typu nesedí (aj pole, napr. `title[]=...`), __nenastaví__ a jej názov vráti v poli:
-  `$invalid = $post->setFromRequest($request);`. Formulár potom môže zobraziť chybu pri danom poli.
-* Obsah hodnôt (dĺžku textu, rozsah čísla) nekontroluje. Po volaní `setFromRequest()` preto vždy vykonajte validáciu.
-
-> __Pozor!__ Framework hodnoty pred uložením nijako nekontroluje. Kontrolu (validáciu) údajov od používateľa musíte vykonať sami ešte pred volaním
-> `save()`. Ako na to, sa dozviete v článku [Spracovanie formulárov](20-Spracovanie-formulárov.md).
+> __Poznámka:__ Aplikácie z verzie 3 používali metódu `setFromRequest($request, [...])`. Stále existuje, ale je zastaraná (_deprecated_) –
+> volá `fill($request->post(), [...])` a pri inej požiadavke ako _POST_ skončí chybou 405. V novom kóde používajte `fill()`.
 
 ## Ukladanie zmien v modeli
 
-Ak potrebujete zmeniť hodnoty modelu v DB tabuľke, musíte použiť mierne odlišný postup. Model, ktorý chcete zmeniť, najskôr načítate z DB, aby ste
-naplnili jeho atribúty hodnotami z DB. Potom zmeníte atribúty, ktoré potrebujete, a celý model uložíte rovnakou metódou `save()` ako pri vkladaní
-nového modelu. Teraz však metóda použije SQL príkaz `UPDATE`. Tu je ukážka kódu:
+Ak chcete zmeniť existujúci záznam, model najskôr načítajte z DB, zmeňte vlastnosti, ktoré potrebujete, a uložte ho rovnakou metódou `save()`.
+Teraz však metóda použije SQL príkaz `UPDATE`:
 
 ```php
-$id = $request->postInt('id', min: 1); // celé číslo od 1, iný vstup (napr. "5abc") skončí chybou 400
-$post = Post::getOne($id);
-$post->setText($request->postString('text'));
+$post = Post::getOneOrFail($request->postInt('id', min: 1));   // neexistuje → 404
+$post->setTitle($request->postString('title'));
 $post->save();
 ```
+
+Metóda `getOneOrFail()` vráti model, alebo (ak záznam neexistuje) ukončí spracovanie chybou 404 (pozri
+[Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md#načítanie-jedného-záznamu-getone-a-getoneorfail)).
 
 Framework vytvorí príkaz, ktorý prepíše __všetky__ stĺpce záznamu aktuálnymi hodnotami z modelu (nielen tie, ktoré ste zmenili):
 
 ```sql
-UPDATE `posts` SET `id`=:id,`text`=:text WHERE `id`=:__pk
+UPDATE `posts` SET `id`=:id,`userId`=:userId,`title`=:title,`text`=:text,`published`=:published,`createdAt`=:createdAt WHERE `id`=:__pk
 ```
-
-> __Poznámka:__ Ako framework vie, či má ukladať nový záznam, alebo zmeniť existujúci, keď volá rovnakú metódu `save()`? Na tento účel používa
-> privátny atribút `$_dbId` v triede `Framework\Core\Model`, ktorý sa nastaví pri načítaní modelu z DB a tiež po vložení nového modelu metódou
-> `save()` – bez ohľadu na to, či primárny kľúč vygenerovala databáza, alebo ste ho nastavili ručne. Podmienka v príkaze `UPDATE` používa práve
-> túto zapamätanú hodnotu. Po zmazaní modelu metódou `delete()` sa `$_dbId` vynuluje (pozri [Zmazanie dát modelu z DB](17-Zmazanie-dát-modelu-z-DB.md)).
 
 ```mermaid
 sequenceDiagram
@@ -141,191 +128,144 @@ sequenceDiagram
     participant M as Model
     participant D as Databáza
     K->>M: save()
-    alt model nebol načítaný z DB (_dbId je null)
+    alt model nebol načítaný z DB (nový)
         M->>D: INSERT INTO posts (stĺpce bez null) VALUES (...)
         D-->>M: nové id (AUTO_INCREMENT)
         M->>D: SELECT stĺpcov s DEFAULT (ak nejaké chýbali)
         D-->>M: hodnoty doplnené databázou
-    else model bol načítaný z DB
-        M->>D: UPDATE posts SET ... WHERE id = _dbId
+    else model bol načítaný z DB (alebo už uložený)
+        M->>D: UPDATE posts SET ... WHERE id = pôvodné id
     end
 ```
 
-Dôsledok je dôležitý: ak vytvoríte nový objekt príkazom `new Post()` a ručne mu nastavíte `id` existujúceho záznamu, `save()` sa aj tak pokúsi
-o `INSERT` (a skončí chybou duplicitného primárneho kľúča). Záznam, ktorý chcete meniť, preto vždy najskôr načítajte metódou `getOne()`.
+Ako framework vie, či má záznam vložiť, alebo zmeniť? Model si pri načítaní z DB (a po vložení novým `save()`) zapamätá svoj primárny kľúč
+v internej vlastnosti. Model vytvorený príkazom `new` ju nemá. Dôsledok je dôležitý: ak vytvoríte nový objekt príkazom `new Post()`, `save()`
+vždy vykoná `INSERT`. Záznam, ktorý chcete meniť, preto vždy najskôr načítajte (`getOne()`, `getOneOrFail()`).
 
-### Kontrola, či záznam v DB existuje
+### Smie používateľ záznam meniť?
 
-Keďže parameter `id` prichádza od používateľa, ktorý s ním môže manipulovať, aplikácia by sa mala vysporiadať so situáciou, že záznam, ktorý sa
-používateľ pokúša zmeniť, neexistuje. Na korektnú detekciu stačí zistiť, či metóda `getOne()` vrátila inštanciu modelu, alebo hodnotu `null`. Obsluha
-chyby je potom jednoduchá (kontrolu je potrebné vykonať ešte pred prácou s modelom):
+To, že záznam existuje, ešte neznamená, že ho smie používateľ meniť. Identifikátor `id` prichádza od používateľa – stačí ho zmeniť vo
+formulári alebo v URL adrese a bez kontroly by upravil cudzí príspevok. Pred zmenou preto overte vlastníka metódou kontroléra `abortUnless()`:
 
 ```php
-use Framework\Http\HttpException;
-
-// ...
-
-$post = Post::getOne($id);
-if (is_null($post)) {
-    throw new HttpException(404); // Not found
-}
+$post = Post::getOneOrFail($request->postInt('id', min: 1));       // neexistuje → 404
+$this->abortUnless($post->getUserId() === $this->user->getId());  // cudzí → 403
 ```
 
-> __Pozor!__ Názov triedy `HttpException` píšte presne takto. PHP síce pri názvoch tried nerozlišuje veľké a malé písmená, ale súbor s triedou sa
-> v OS Linux (aj v _Docker_ kontajneri) pri inom zápise (napr. `HTTPException`) nenájde.
-
-Viac o spôsobe ošetrovania chýb vo frameworku sa dozviete v článku [Ošetrovanie chýb](23-Ošetrovanie-chýb.md).
-
-> __Existencia nestačí.__ To, že záznam existuje, ešte neznamená, že ho smie používateľ meniť. Ak príspevky patria konkrétnym používateľom,
-> skontrolujte aj vlastníka: `$this->user->isLoggedIn() && $post->getUserId() === $this->user->getId()`. Inak by stačilo zmeniť v URL adrese
-> číslo `id` a upraviť cudzí príspevok. Vlastníka porovnávame podľa cudzieho kľúča `userId` a identifikátora prihláseného používateľa (identitou
-> je model `User` z kapitoly [Autentifikácia](25-Autentifikácia.md)), nie podľa mena – identifikátor je jedinečný a nemení sa, kým meno si používateľ
-> môže zmeniť alebo ho môžu mať dvaja používatelia rovnaké. Viac v kapitolách [Autorizácia](26-Autorizácia.md) a [Bezpečnosť](27-Bezpečnosť.md).
+`abortUnless($podmienka)` ukončí spracovanie chybou 403 (_Forbidden_), ak podmienka neplatí. Vlastníka porovnávame podľa cudzieho kľúča
+`userId` a identifikátora prihláseného používateľa, nie podľa mena – identifikátor je jedinečný a nemení sa. Viac v kapitole
+[Autorizácia](26-Autorizácia.md).
 
 ## Príklad: akcia na pridanie aj úpravu
 
 Často sa na pridanie aj úpravu používa jeden formulár a jedna akcia. Či ide o nový záznam, rozhodne skryté pole `id` vo formulári: pri novom
-príspevku je prázdne, pri úprave obsahuje identifikátor. Formulár sa odosiela metódou POST, preto musí obsahovať aj CSRF token
-(`<?= $csrf->field() ?>`), inak framework žiadosť odmietne s chybou 403:
-
-```php
-<form method="post" action="<?= $link->url('post.save') ?>">
-    <?= $csrf->field() ?>
-    <input type="hidden" name="id" value="<?= e($post->getId()) ?>">
-    <textarea name="text"><?= e($post->getText()) ?></textarea>
-    <button type="submit">Uložiť</button>
-</form>
-```
-
-Zjednodušená akcia (kompletnú verziu aj s validáciou a pohľadom nájdete v kapitole
+príspevku je prázdne, pri úprave obsahuje identifikátor. Akcia `save` kontroléra `PostController` (celý kontrolér aj s formulárom nájdete
+v kapitole [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md), validáciu vysvetľuje kapitola
 [Spracovanie formulárov](20-Spracovanie-formulárov.md)):
 
 ```php
-    #[AllowedMethods('POST')]                   // len formulár, nie odkaz (inak chyba 405)
+use App\Models\Post;
+use Framework\Http\AllowedMethods;
+use Framework\Http\Request;
+use Framework\Http\Responses\Response;
+use Framework\Support\Validator;
+
+// ...
+
+    #[AllowedMethods('POST')]
     public function save(Request $request): Response
     {
-        $id = $request->postInt('id', min: 1);  // prázdne pole id (nový príspevok) → null
+        $id = $request->postInt('id', min: 1);       // prázdne pole id (nový príspevok) → null
         if ($id !== null) {
-            $post = Post::getOne($id);          // úprava existujúceho príspevku
-            if ($post === null) {
-                throw new HttpException(404);
-            }
-            if ($post->getUserId() !== $this->user->getId()) {
-                throw new HttpException(403);   // cudzí príspevok
-            }
+            $post = Post::getOneOrFail($id);
+            $this->abortUnless($post->getUserId() === $this->user->getId());
         } else {
-            $post = new Post();                 // nový príspevok
-            $post->setUserId($this->user->getId());
+            $post = new Post();
+            $post->setUserId($this->user->getId());   // autor je prihlásený používateľ, nikdy hodnota z formulára
         }
 
-        $post->setText(trim($request->postString('text')));
-        // ... validácia ...
-        $post->save();                          // INSERT alebo UPDATE
+        $validator = new Validator($request->post(), ['title' => 'Nadpis', 'text' => 'Text']);
+        $validator->required('title')->maxLength('title', 100)
+                  ->required('text')->maxLength('text', 5000);
+        $post->fill($request->post(), ['title', 'text', 'published']);
 
+        if ($validator->fails()) {
+            // formulár znova, s chybami a so zadanými údajmi
+            return $this->html(['post' => $post, 'errors' => $validator->errors()], 'form');
+        }
+        $post->save();                                // INSERT alebo UPDATE
+        $this->flash('success', 'Príspevok bol uložený.');
         return $this->redirect($this->url('post.index'));
     }
 ```
 
 Po uložení akcia presmeruje na zoznam príspevkov, aby obnovenie stránky neodoslalo formulár znovu (vzor Post/Redirect/Get, pozri
-[Presmerovanie akcie](10-Presmerovanie-akcie.md)).
+[Presmerovanie akcie](10-Presmerovanie-akcie.md)). Metóda `flash()` uloží oznámenie, ktoré sa zobrazí na nasledujúcej stránke.
 
 ## Chyby pri ukladaní
 
-Ak databázový server odmietne príkaz vykonať (napr. hodnota porušuje obmedzenie `UNIQUE` alebo cudzí kľúč), metóda `save()` vyhodí výnimku. Pôvodná
-výnimka `PDOException` s kódom chyby databázy je dostupná metódou `getPrevious()`. Ak chcete takúto situáciu oznámiť používateľovi, výnimku zachyťte:
+Ak databázový server odmietne príkaz vykonať (napr. hodnota porušuje obmedzenie `UNIQUE` alebo cudzí kľúč), metóda `save()` vyhodí výnimku
+so správou _Query failed: ..._. Pôvodná výnimka `PDOException` je dostupná metódou `getPrevious()`.
+
+Takýmto chybám predchádzajte kontrolou __pred__ uložením. Napr. jedinečnosť loginu overíte pravidlom `check()` triedy `Validator`:
+
+```php
+$validator->check('login', User::getCount('`login` = ?', [$login]) === 0, 'Toto meno už niekto používa.');
+```
+
+Obmedzenie `UNIQUE` v databáze si však ponechajte – je to poistka pre prípad, že by dvaja používatelia odoslali formulár s rovnakým loginom
+v tom istom okamihu. Ak chcete aj túto zriedkavú situáciu oznámiť pri poli formulára, výnimku zachyťte a podľa kódu chyby MariaDB
+(`errorInfo[1]`, kód 1062 = duplicitná hodnota) rozhodnite, či ide o duplicitu. Inú chybu pošlite ďalej:
 
 ```php
 try {
     $user->save();
 } catch (\Exception $e) {
     $pdoException = $e->getPrevious();
-    if ($pdoException instanceof \PDOException && $pdoException->errorInfo[1] == 1062) { // 1062 = duplicitná hodnota
-        $errors[] = 'Používateľ s týmto loginom už existuje.';
-    } else {
-        throw $e;
+    if (!$pdoException instanceof \PDOException || ($pdoException->errorInfo[1] ?? null) !== 1062) {
+        throw $e;                                    // iná chyba → chybová stránka
     }
+    $validator->addError('login', 'Toto meno už niekto používa.');
 }
 ```
 
-Lepšie je však takýmto chybám predchádzať kontrolou pred uložením, napr. `` User::getCount('`login` = ?', [$login]) > 0 ``. Obmedzenie `UNIQUE`
-v databáze si však ponechajte – je to poistka pre prípad, že by dvaja používatelia odoslali formulár s rovnakým loginom v tom istom okamihu.
+> __Pozor!__ Nerozhodujte podľa `SQLSTATE` `23000` (`$e->getCode()`). Ten istý kód má aj porušenie `NOT NULL` alebo cudzieho kľúča, takže
+> by ste napr. chýbajúceho autora oznámili ako „meno už niekto používa“.
 
-Najčastejšie kódy chýb MariaDB pri ukladaní:
-
-| Kód | Význam |
-|---|---|
-| `1048` | Stĺpec s obmedzením `NOT NULL` dostal hodnotu `NULL`. |
-| `1062` | Duplicitná hodnota v stĺpci s obmedzením `UNIQUE` alebo v primárnom kľúči. |
-| `1406` | Hodnota je pre stĺpec príliš dlhá (napr. 300 znakov do `VARCHAR(255)`). |
-| `1452` | Cudzí kľúč odkazuje na neexistujúci záznam. |
-
-## Transakcie
-
-Ak potrebujete uložiť viacero modelov naraz a chcete, aby sa uložili buď všetky, alebo žiadny, použite __transakciu__. Typický príklad je
-objednávka v e-shope: uloží sa hlavička objednávky a potom jednotlivé položky. Ak by uloženie tretej položky zlyhalo, v databáze by zostala
-neúplná objednávka. Transakcia zaručí, že sa zmeny buď potvrdia všetky naraz (_commit_), alebo sa všetky zrušia (_rollback_).
-
-Spojenie na databázu získate metódou `Connection::getInstance()` (trieda `Framework\DB\Connection`), ktorá sprístupňuje metódy triedy `PDO`:
-
-```php
-use Framework\DB\Connection;
-
-// ...
-
-$db = Connection::getInstance();
-$db->beginTransaction();
-try {
-    $order->save();
-    foreach ($items as $item) {
-        $item->setOrderId($order->getId());
-        $item->save();
-    }
-    $db->commit();
-} catch (\Exception $e) {
-    $db->rollBack();
-    throw $e;
-}
-```
-
-Všimnite si, že `$order->getId()` už vo vnútri transakcie vracia vygenerovaný primárny kľúč objednávky, takže ho môžete hneď použiť ako cudzí
-kľúč v položkách.
-
-> __Poznámka:__ Transakcie fungujú len s tabuľkami, ktoré ich podporujú. V MariaDB je to predvolený úložný systém InnoDB, takže pri bežne
-> vytvorených tabuľkách sa o to nemusíte starať.
+Prehľad ďalších kódov chýb MariaDB a ukladanie viacerých modelov naraz v transakcii nájdete v kapitole
+[Zložitejšie SQL dopyty](18-Zložitejšie-SQL-dopyty.md).
 
 ## Časté chyby
 
-- __Volanie `save()` na `null`.__ Ak `getOne()` záznam nenájde a vy to neskontrolujete, `$post->save()` skončí chybou
-  _Call to a member function save() on null_.
-- __Nový objekt namiesto načítaného.__ Pri úprave záznamu vytvorenie `new Post()` s nastaveným `id` nevedie k príkazu `UPDATE`, ale k pokusu
-  o `INSERT`.
-- __Povinný stĺpec bez hodnoty.__ Atribút, ktorý pri vkladaní nenastavíte, sa do príkazu `INSERT` nezaradí. Ak stĺpec nemá `DEFAULT` a je
-  `NOT NULL`, databáza ohlási chybu 1364 _Field '...' doesn't have a default value_. Hodnotu nastavte v kontroléri, alebo stĺpcu doplňte `DEFAULT`.
-- __Očakávanie `NULL` namiesto `DEFAULT`.__ Pri vkladaní nového záznamu sa do stĺpca s `DEFAULT` nedá uložiť `NULL` – atribút s hodnotou `null`
-  znamená „použi predvolenú hodnotu“.
-- __Prázdny reťazec v číselnom atribúte.__ Prázdne pole formulára pošle `''` a priame priradenie do atribútu `?int` skončí chybou. Číslo
-  prečítajte metódou `postInt()` (prázdne pole vráti `null`), alebo použite `setFromRequest()`, ktorá prázdne pole uloží ako `null`.
-  Pretypovanie `(int)` nepoužívajte – z prázdneho poľa urobí `0` a z `"5abc"` číslo `5`.
-- __Ukladanie bez validácie.__ Framework uloží čokoľvek, čo databáza prijme. Za to, či sú dáta zmysluplné (napr. neprázdny text, platný e-mail),
-  zodpovedá vaša aplikácia.
-- __Zmena dát metódou _GET_.__ Akcie, ktoré ukladajú, majú prijímať len _POST_ žiadosti (pozri [Bezpečnosť](27-Bezpečnosť.md)).
+- __Nový objekt namiesto načítaného.__ Pri úprave záznamu `new Post()` nevedie k príkazu `UPDATE`, ale k `INSERT` – vznikne nový záznam.
+- __Chýbajúca kontrola vlastníka.__ Bez `abortUnless()` stačí zmeniť skryté pole `id` a používateľ upraví cudzí záznam.
+- __Autor z formulára.__ `userId` (alebo rolu) nikdy nedávajte do zoznamu pre `fill()`, nastavte ho v kontroléri z `$this->user->getId()`.
+- __`fill()` bez zoznamu povolených vlastností.__ Skončí výnimkou _Model ... has no list of allowed properties for fill()_. Uveďte zoznam
+  alebo `$fillable`.
+- __Povinný stĺpec bez hodnoty.__ Vlastnosť, ktorú pri vkladaní nenastavíte, sa do príkazu `INSERT` nezaradí. Ak stĺpec nemá `DEFAULT` a je
+  `NOT NULL`, databáza ohlási chybu 1364 _Field '...' doesn't have a default value_.
+- __Prázdny reťazec v číselnej vlastnosti.__ Priame priradenie `''` do `?int` skončí chybou. Číslo prečítajte metódou `postInt()` (prázdne pole
+  vráti `null`), alebo použite `fill()`. Pretypovanie `(int)` nepoužívajte – z prázdneho poľa urobí `0` a z `"5abc"` číslo `5`.
+- __Ukladanie bez validácie.__ Framework uloží čokoľvek, čo databáza prijme. Za to, či sú dáta zmysluplné, zodpovedá vaša aplikácia.
 
 ## Zhrnutie
 
-- Metóda `save()` uloží nový model príkazom `INSERT` a model načítaný z databázy (alebo už raz uložený) príkazom `UPDATE`; rozhoduje o tom interný
-  atribút `$_dbId`.
-- Pri vkladaní sa atribúty s hodnotou `null` vynechajú, takže sa uplatnia predvolené hodnoty stĺpcov (`DEFAULT`) a framework ich načíta späť do modelu.
-- Po vložení nového modelu framework doplní do atribútu primárneho kľúča hodnotu vygenerovanú databázou.
-- `setFromRequest()` naplní model z formulára, ale len atribúty uvedené v `$fillable` alebo v zozname pri volaní – ochrana pred hromadným priradením.
-- Pred úpravou vždy over existenciu záznamu (a oprávnenie používateľa), pred uložením vždy validuj dáta.
-- Viac súvisiacich zmien ulož v transakcii.
+- Metóda `save()` uloží nový model príkazom `INSERT` a model načítaný z databázy (alebo už raz uložený) príkazom `UPDATE`.
+- Pri vkladaní sa vlastnosti s hodnotou `null` vynechajú, takže sa uplatnia predvolené hodnoty stĺpcov (`DEFAULT`); framework ich aj
+  vygenerovaný primárny kľúč načíta späť do modelu.
+- `fill($request->post(), [...])` naplní model z formulára, ale len vlastnosti zo zoznamu povolených; nezaškrtnuté pole typu `bool` nastaví
+  na `false` a vráti názvy polí s nesprávnym typom.
+- Pred úpravou načítajte záznam metódou `getOneOrFail()` a overte vlastníka metódou `abortUnless()`; autora nastavte z `$this->user->getId()`.
+- Pred uložením validujte dáta; duplicitu zistite vopred, zachytenie chyby 1062 je len poistka.
 
 ## Otázky a úlohy na precvičenie
 
-1. Vytvorte akcie `add` a `save` pre model `Post` a overte, že po uložení nového príspevku vráti `$post->getId()` vygenerované číslo.
-2. Pridajte do tabuľky `posts` stĺpec `createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP` a atribút `createdAt` do modelu. Overte, že po
-   uložení nového príspevku vráti `getCreatedAt()` čas doplnený databázou. Zmení sa dátum vytvorenia pri úprave príspevku?
-3. Vyskúšajte útok hromadným priradením: vo vývojárskych nástrojoch pridajte do formulára pole `userId` a odošlite ho. Čo sa stane, ak model
-   nemá `$fillable`, a čo, ak ho má?
-4. Prečo framework pri úprave záznamu nepoužije hodnotu `id` z formulára priamo, ale vyžaduje načítanie modelu metódou `getOne()`?
-5. Navrhnite situáciu vo vašej semestrálnej práci, v ktorej je potrebné použiť transakciu, a implementujte ju.
+1. Vytvorte akcie `add` a `save` pre model `Post` (podľa kapitoly [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md)) a
+   overte, že po uložení nového príspevku vráti `$post->getId()` vygenerované číslo a `getCreatedAt()` čas doplnený databázou. Zmení sa dátum
+   vytvorenia pri úprave príspevku?
+2. Vyskúšajte útok hromadným priradením: vo vývojárskych nástrojoch pridajte do formulára pole `userId` s identifikátorom iného používateľa
+   a odošlite ho. Komu bude príspevok patriť a prečo?
+3. Zaškrtnite vo formulári pole „Zverejnený“, uložte, potom ho odškrtnite a uložte znova. Overte v _Admineri_ hodnotu stĺpca `published`.
+   Čo by sa stalo, keby `fill()` chýbajúce pole ignorovala?
+4. Prečo framework pri úprave záznamu nepoužije hodnotu `id` z formulára priamo, ale vyžaduje načítanie modelu?
+5. Prihláste sa ako iný používateľ a skúste upraviť príspevok používateľa _admin_ zmenou skrytého poľa `id`. Akú chybu dostanete?

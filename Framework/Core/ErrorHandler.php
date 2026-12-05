@@ -10,61 +10,56 @@ use Framework\Http\Responses\ViewResponse;
 /**
  * Class ErrorHandler
  *
- * This class implements the IHandleError interface and is responsible for managing error handling within the
- * application. It processes exceptions thrown during the application's execution and generates appropriate responses
- * based on the type of request and the application's configuration.
+ * The default error handler (Config::$errorHandlerClass): turns an error into a response for the client. A client that
+ * wants JSON (e.g. fetch() with the header Accept: application/json) gets JSON, other clients get the error page
+ * App/Views/_Error/error.view.php. Details of the error (messages and stack traces) are included only if
+ * Config::$showExceptionDetails is enabled (APP_DEBUG=true), they must never be shown on a public server.
  *
- * The ErrorHandler class determines how to present error information to the client. It can either return a JSON
- * response, suitable for API clients or AJAX requests, or a rendered HTML view for standard web pages. The choice
- * between these formats is influenced by the client's expectations, which can be determined by checking request
- * headers.
- *
- * Overall, the ErrorHandler class plays a crucial role in maintaining robust error handling throughout the application.
- * It ensures that users receive appropriate feedback when errors occur, while also providing developers with the
- * necessary information to diagnose issues effectively.
- *
- * @package App\Core
+ * @package Framework\Core
  */
 class ErrorHandler implements IHandleError
 {
+    /**
+     * Creates the response for the error.
+     *
+     * @param App $app The application.
+     * @param HttpException $exception The error (other exceptions are wrapped in it as the previous exception).
+     * @return Response JSON or the error page, with the status code of the error.
+     */
     public function handleError(App $app, HttpException $exception): Response
     {
-        // response error in JSON only if client wants to
+        $showDetails = $app->getConfig()->showExceptionDetails;
+
         if ($app->getRequest()->wantsJson()) {
-            function getExceptionStack(\Throwable $throwable): array
-            {
-                $stack = [];
-                while ($throwable != null) {
-                    $entry = [];
-                    $entry['message'] = $throwable->getMessage();
-                    $entry['trace'] = $throwable->getTraceAsString();
-                    $stack[] = $entry;
-
-                    $throwable = $throwable->getPrevious();
-                }
-
-                return $stack;
-            }
-
             $data = [
                 'code' => $exception->getCode(),
                 'status' => $exception->getMessage(),
             ];
-
-            if ($app->getConfig()->showExceptionDetails) {
-                $data['stack'] = getExceptionStack($exception);
+            if ($showDetails) {
+                $data['stack'] = self::exceptionStack($exception);
             }
-
-            return (new JsonResponse($data))
-                ->setStatusCode($exception->getCode());
-        } else {
-            $data = [
-                "exception" => $exception,
-                "showDetail" => $app->getConfig()->showExceptionDetails
-            ];
-
-            return (new ViewResponse($app, "_Error/error", $data))
-                ->setStatusCode($exception->getCode());
+            return (new JsonResponse($data))->setStatusCode($exception->getCode());
         }
+
+        $data = [
+            'exception' => $exception,
+            'showDetail' => $showDetails,
+        ];
+        return (new ViewResponse($app, '_Error/error', $data))->setStatusCode($exception->getCode());
+    }
+
+    /**
+     * Returns the messages and stack traces of the exception and all its previous exceptions.
+     *
+     * @param \Throwable $throwable The exception.
+     * @return array<int, array{message: string, trace: string}> The chain of exceptions, the outermost first.
+     */
+    private static function exceptionStack(\Throwable $throwable): array
+    {
+        $stack = [];
+        for ($current = $throwable; $current !== null; $current = $current->getPrevious()) {
+            $stack[] = ['message' => $current->getMessage(), 'trace' => $current->getTraceAsString()];
+        }
+        return $stack;
     }
 }

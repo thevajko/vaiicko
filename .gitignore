@@ -6,3 +6,7 @@
 # User uploads (keep only the security config)
 public/uploads/*
 !public/uploads/.htaccess
+
+# PHPUnit downloaded for running the tests (see docs/34-Testovanie-aplikácie.md)
+phpunit.phar
+.phpunit.result.cache

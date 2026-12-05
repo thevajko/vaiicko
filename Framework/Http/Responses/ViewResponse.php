@@ -54,64 +54,84 @@ class ViewResponse extends Response
     }
 
     /**
+     * Names of the variables the framework provides to every view. The data from the controller must not use them.
+     */
+    public const RESERVED_NAMES = ['user', 'link', 'csrf', 'flash', 'view', 'contentHTML', 'this'];
+
+    /**
      * Generates and outputs the rendered view.
      *
-     * This method captures the output of the view rendering process and handles the inclusion of layout files if
-     * specified. It creates view helpers based on the application instance, which can be used within the views.
+     * The view is rendered first (its output is captured), then the layout, which gets the output of the view in the
+     * variable $contentHTML. Both get the view helpers ($user, $link, $csrf, $flash and $view). The view also gets
+     * the data from the controller. The layout does not, but the view can pass it the title of the page by
+     * $view->setTitle('...').
      *
      * @return void
+     * @throws \LogicException If the data from the controller use a reserved name (e.g. 'user').
      */
     protected function generate(): void
     {
-        $this->sendSecurityPolicy();
+        // Data with the name of a helper would be silently replaced by the helper (e.g. 'user' by the logged-in user,
+        // so a page showing another user would show the logged-in one), so it is an error.
+        $conflicts = array_intersect(array_keys($this->data), self::RESERVED_NAMES);
+        if ($conflicts !== []) {
+            throw new \LogicException('The data for the view ' . $this->viewName . ' use the reserved name(s) "'
+                . implode('", "', $conflicts) . '" (the framework provides $' . implode(', $', self::RESERVED_NAMES)
+                . ' to every view). Rename them, e.g. [\'profile\' => $user] instead of [\'user\' => $user].');
+        }
 
-        // View helpers available in all views
-        $viewHelpers = [
-            'user' => $this->app->getAppUser(),
-            'link' => $this->app->getLinkGenerator(),
-            'csrf' => $this->app->getCsrf(),
-            'flash' => $this->app->getFlash(),
-        ];
+        $this->sendSecurityPolicy();
 
         // Selected layout is controlled by the helper via reference; default to root layout
         $selectedLayout = $this->app->getConfig()->rootLayout;
         $view = new ViewHelper($selectedLayout);
 
-        // Render the main view; it may call $view->setLayout('name')
-        // Helpers first: data from the controller cannot override them (the + operator keeps the existing keys)
-        $dataVars = $viewHelpers + ['view' => $view] + $this->data;
-        extract($dataVars, EXTR_SKIP);
+        // View helpers available in all views and layouts
+        $viewHelpers = [
+            'user' => $this->app->getAppUser(),
+            'link' => $this->app->getLinkGenerator(),
+            'csrf' => $this->app->getCsrf(),
+            'flash' => $this->app->getFlash(),
+            'view' => $view,
+        ];
 
+        // Render the main view; it may call $view->setLayout('name') and $view->setTitle('...')
         ob_start();
-        require $this->getViewsPath() . DIRECTORY_SEPARATOR . $this->viewName . '.view.php';
-        $contentHTML = ob_get_clean();
+        try {
+            $this->renderView($viewHelpers + $this->data, $this->viewName . '.view.php');
+        } finally {
+            $contentHTML = ob_get_clean();
+        }
 
         if ($selectedLayout !== null) {
-            $layoutData = $viewHelpers + ['contentHTML' => $contentHTML];
-            $this->renderView($layoutData, $this->getLayoutFullName($selectedLayout));
+            $this->renderView($viewHelpers + ['contentHTML' => $contentHTML], $this->getLayoutFullName($selectedLayout));
         } else {
             echo $contentHTML;
         }
     }
 
     /**
-     * Renders the specified view file with the given data.
+     * Renders the view file with the given data.
      *
-     * This method extracts the provided data as variables for use within the view and
-     * includes the view file, making it part of the current output.
+     * The file is included in a separate static function, so it sees only the given data (as variables) and nothing
+     * else: neither $this nor local variables of the framework.
      *
      * @param array $data The data to be made available in the view.
-     * @param string $viewPath The path to the view file to render.
-     *
+     * @param string $viewPath The path to the view file relative to the views directory.
      * @return void
+     * @throws \RuntimeException If the view file does not exist.
      */
     private function renderView(array $data, string $viewPath): void
     {
-        // Extract variables from the provided data array.
-        extract($data, EXTR_SKIP);
-
-        // Include the specified view file, which will be rendered.
-        require $this->getViewsPath() . DIRECTORY_SEPARATOR . $viewPath;
+        $file = $this->getViewsPath() . DIRECTORY_SEPARATOR . $viewPath;
+        if (!is_file($file)) {
+            throw new \RuntimeException("The view file $file was not found. Check the name of the directory and the "
+                . "file, including the letter case (on Linux servers App/Views/Post and App/Views/post are different).");
+        }
+        (static function (string $__file, array $__data): void {
+            extract($__data);
+            require $__file;
+        })($file, $data);
     }
 
     /**

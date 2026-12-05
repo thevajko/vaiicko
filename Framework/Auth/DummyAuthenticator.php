@@ -2,14 +2,16 @@
 
 namespace Framework\Auth;
 
-use Framework\Core\App;
 use Framework\Core\IIdentity;
 
 /**
  * Class DummyAuthenticator
- * A basic implementation of user authentication using hardcoded credentials.
  *
- * @package App\Auth
+ * A basic authenticator with one hard-coded user (login "admin", password "admin"), so the login can be tried before
+ * the application has a database. It implements the same three methods as an authenticator with a database (see
+ * App\Auth\DbAuthenticator), the framework does the rest.
+ *
+ * @package Framework\Auth
  */
 class DummyAuthenticator extends SessionAuthenticator
 {
@@ -20,17 +22,14 @@ class DummyAuthenticator extends SessionAuthenticator
     // Display name for the logged-in user
     public const USERNAME = "Admin";
 
-    public function __construct(App $app)
+    protected function findByLogin(string $login): ?IIdentity
     {
-        parent::__construct($app);
+        return $login === self::LOGIN ? new DummyUser(self::LOGIN, self::USERNAME) : null;
     }
 
-    protected function authenticate(string $username, #[\SensitiveParameter] string $password): ?IIdentity
+    protected function getPasswordHash(IIdentity $identity): ?string
     {
-        if ($username === self::LOGIN && password_verify($password, self::PASSWORD_HASH)) {
-            return new DummyUser(self::LOGIN, self::USERNAME);
-        }
-        return null;
+        return self::PASSWORD_HASH;
     }
 
     protected function loadIdentity(mixed $id): ?IIdentity

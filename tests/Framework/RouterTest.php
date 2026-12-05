@@ -90,4 +90,31 @@ class RouterTest extends TestCase
             }
         }
     }
+
+    public function testAllowedMethodsAttribute(): void
+    {
+        $this->assertSame(['POST'], Router::allowedMethodsOf(\Tests\Framework\Fixtures\WithImportController::class, 'delete'));
+        $this->assertNull(Router::allowedMethodsOf(\Tests\Framework\Fixtures\WithImportController::class, 'index'));
+    }
+
+    public function testAllowedMethodsWithoutImportIsAnError(): void
+    {
+        // Without "use Framework\Http\AllowedMethods;" the restriction would be silently ignored (GET without CSRF)
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('use Framework\Http\AllowedMethods;');
+        Router::allowedMethodsOf(\Tests\Framework\Fixtures\NoImportController::class, 'delete');
+    }
+
+    public function testWrongLetterCaseOfControllerEndsWith404(): void
+    {
+        // PHP and Windows ignore the letter case, a Linux server does not: the same 404 everywhere
+        $_GET = ['c' => 'routerfixture'];
+        try {
+            (new Router('Tests\\Framework\\'))->processURL();
+            $this->fail('No exception for a wrong letter case');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->getCode());
+            $this->assertStringContainsString('RouterFixtureController', $e->getPrevious()->getMessage());
+        }
+    }
 }

@@ -4,6 +4,7 @@ namespace Framework\Core;
 
 use Exception;
 use Framework\Auth\AppUser;
+use Framework\Http\HttpException;
 use Framework\Http\Request;
 use Framework\Http\Responses\JsonResponse;
 use Framework\Http\Responses\RedirectResponse;
@@ -137,6 +138,28 @@ abstract class BaseController
     public function requiresCsrfToken(string $action): bool
     {
         return true;
+    }
+
+    /**
+     * Ends the action with an HTTP error unless the condition holds.
+     *
+     * Typical use is the check of the owner of a record, which cannot be done in authorize(), because the record
+     * must be loaded first:
+     *
+     *     $post = Post::getOneOrFail($request->getInt('id', min: 1));      // 404 if it does not exist
+     *     $this->abortUnless($post->getUserId() === $this->user->getId()); // 403 if it is not mine
+     *
+     * @param bool $condition The condition that must hold.
+     * @param int $statusCode The HTTP status code of the error (403 Forbidden by default).
+     * @param string|null $message Optional message for the error page (null = the standard text, e.g. "Forbidden").
+     * @return void
+     * @throws HttpException If the condition does not hold.
+     */
+    protected function abortUnless(bool $condition, int $statusCode = 403, ?string $message = null): void
+    {
+        if (!$condition) {
+            throw new HttpException($statusCode, $message);
+        }
     }
 
     /**

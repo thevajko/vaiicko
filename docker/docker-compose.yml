@@ -8,6 +8,8 @@ services:
     image: ghcr.io/thevajko/vaii-web-server:main
     environment:
       - APACHE_DOCUMENT_ROOT=/var/www/html/public
+      # Xdebug does not print "Could not connect to debugging client" when no debugger (IDE) is listening
+      - XDEBUG_CONFIG=log_level=0
     volumes:
       - ./../:/var/www/html/
     ports:

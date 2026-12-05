@@ -18,16 +18,14 @@ Mnohé frameworky majú na tvorbu pohľadov vlastný šablónovací jazyk (napr.
 je obyčajný PHP súbor. PHP totiž vzniklo práve ako jazyk na vkladanie dynamických častí do HTML stránok, takže na jednoduché šablóny stačí.
 Pre vás to znamená, že sa nemusíte učiť novú syntax, no zároveň je len na vás, aby ste do pohľadu nevkladali kód, ktorý tam nepatrí.
 
-Pohľad je tá časť frameworku, ktorá slúži na tvorbu používateľského rozhrania aplikácie. Na jeho vytvorenie môže vývojár použiť ľubovoľné príkazy z jazyka PHP
-a kombinovať ich výsledok s HTML elementami. V pohľadoch je možné používať výrazy, podmienky, cykly, ako aj ostatné príkazy a funkcie PHP. Takisto je možné
-vkladať iné PHP skripty príkazmi `include` alebo `require`.
-
-> __Pozor!__ Dôležité je, aby sa v pohľade nenachádzala žiadna aplikačná logika, ani komunikácia s modelom za účelom získavania, resp. ukladania dát!
+V pohľadoch je možné používať výrazy, podmienky, cykly, ako aj ostatné príkazy a funkcie PHP a kombinovať ich výsledok s HTML elementami.
+Takisto je možné vkladať iné PHP súbory príkazom `require`. Pohľad však len __zobrazuje__: nepatrí doň aplikačná logika ani načítanie či
+ukladanie dát (podrobne v časti [Čo do pohľadu patrí a čo nie](#čo-do-pohľadu-patrí-a-čo-nie)).
 
 Napríklad chcete v pohľade vytvoriť neočíslovaný zoznam (HTML značka `<ul>`). Ak sa v zozname nebudú nachádzať žiadne dáta, chcete používateľovi zobraziť
 správu, že zoznam je prázdny. Dáta pripravíte v kontroléri a pošlete do pohľadu, kde ich zobrazíte.
 
-Akcia `list`, napr. umiestnená v kontroléri `Home` bude vyzerať nasledovne:
+Akcia `list`, napr. umiestnená v kontroléri `HomeController`, bude vyzerať nasledovne:
 
 ```php
     public function list(Request $request): Response
@@ -40,7 +38,7 @@ Akcia `list`, napr. umiestnená v kontroléri `Home` bude vyzerať nasledovne:
     }
 ```
 
-Príslušný pohľad `list.view.php`, ktorý vypíše zoznam, alebo správu, že zoznam je prázdny, vyzerá takto:
+Príslušný pohľad `App/Views/Home/list.view.php`, ktorý vypíše zoznam, alebo správu, že zoznam je prázdny, vyzerá takto:
 
 ```php
 <?php
@@ -62,10 +60,8 @@ Príslušný pohľad `list.view.php`, ktorý vypíše zoznam, alebo správu, že
 Ak by bol zoznam prázdny, cyklus `foreach` sa nevykoná a vypíše sa len správa, že v zozname nie sú žiadne položky (stačí v metóde `list()` v kontroléri 
 zmeniť príslušný riadok na `'list' => []`).
 
-Ako je vidno z kódu, v pohľade je možné používať všetky príkazy a funkcie jazyka PHP.
-
-> __Poznámka:__ Chceme upozorniť na špeciálnu syntax, ktorú jazyk PHP podporuje, a to je dvojbodka za jednotlivými príkazmi (napr. if, foreach, atď.). Pri 
-> tejto syntaxi je možné vynechať písanie zložených zátvoriek, čo sprehľadní zdrojový kód pohľadu a zjednoduší hľadanie chýbajúcich zátvoriek.   
+Všimnite si dvojbodku za príkazmi `if` a `foreach` a ukončenie `endif`/`endforeach` namiesto zložených zátvoriek. Ide o alternatívnu syntax PHP,
+ktorú vysvetľuje nasledujúca časť.
 
 ### Alternatívna syntax riadiacich štruktúr
 
@@ -120,42 +116,46 @@ Ak potrebujete v cykle aj index prvku (napr. na očíslovanie riadkov tabuľky),
 ## Použitie iného pohľadu
 
 Ak nechcete použiť pohľad, ktorý zodpovedá názvu akcie, môžete jeho názov uviesť ako druhý parameter metódy `html()`. Pohľad sa hľadá v adresári
-aktuálneho kontroléra, napr. nasledovné volanie v kontroléri `Home` použije pohľad `App/Views/Home/list.view.php`:
+aktuálneho kontroléra, napr. nasledovné volanie v kontroléri `HomeController` použije pohľad `App/Views/Home/list.view.php`:
 
 ```php
 return $this->html(['list' => []], 'list');
 ```
 
-Typickým príkladom je spoločný formulár pre pridanie aj úpravu záznamu. Akcie `add` a `edit` sa líšia len tým, či do formulára pošlú nový
-alebo existujúci model, a obe použijú ten istý pohľad `form.view.php`:
+Názov pohľadu sa zadáva __bez prípony__ `.view.php`. Typickým príkladom je spoločný formulár pre pridanie aj úpravu záznamu. Akcie `add`
+a `edit` kontroléra `PostController` sa líšia len tým, či do formulára pošlú nový alebo existujúci príspevok, a obe použijú ten istý pohľad
+`App/Views/Post/form.view.php`:
 
 ```php
     public function add(Request $request): Response
     {
-        return $this->html(['post' => new Post()], 'form');
+        return $this->html(['post' => new Post(), 'errors' => []], 'form');
     }
 
     public function edit(Request $request): Response
     {
-        $post = Post::getOne($request->getInt('id', min: 1));
-        return $this->html(['post' => $post], 'form');
+        $post = Post::getOneOrFail($request->getInt('id', min: 1));           // neexistuje → 404
+        $this->abortUnless($post->getUserId() === $this->user->getId());     // cudzí → 403
+        return $this->html(['post' => $post, 'errors' => []], 'form');
     }
 ```
 
-Kompletný príklad nájdete v kapitole [Spracovanie formulárov](20-Spracovanie-formulárov.md).
-
-> __Poznámka:__ Druhý parameter metódy `html()` je názov pohľadu __bez prípony__ `.view.php`. Ak je zadaný ako reťazec, hľadá sa
-> v adresári aktuálneho kontroléra.
+Pre túto kapitolu je podstatný len druhý parameter `'form'`. Model `Post` a jeho načítanie metódou `getOneOrFail()` vysvetľujú kapitoly
+[Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md) a [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md), kontrolu autora
+metódou `abortUnless()` kapitola [Autorizácia](26-Autorizácia.md). Celý kontrolér aj s pohľadom `form.view.php` vytvoríte v kapitole
+[Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md).
 
 ### Pohľad iného kontroléra
 
-Niekedy chcete použiť pohľad, ktorý patrí inému kontroléru. Napríklad administrácia (`AdminController`) má umožniť upraviť príspevok
+Niekedy chcete použiť pohľad, ktorý patrí inému kontroléru. Napríklad nástenka (`DashboardController`) má umožniť upraviť príspevok
 v rovnakom formulári, aký používa `PostController`. Vtedy zadajte názov pohľadu ako pole `[kontrolér, pohľad]`:
 
 ```php
-    // v AdminController – použije pohľad App/Views/Post/form.view.php
-    return $this->html(['post' => $post], ['Post', 'form']);
+    // v DashboardController – použije pohľad App/Views/Post/form.view.php
+    return $this->html(['post' => $post, 'errors' => []], ['Post', 'form']);
 ```
+
+Formulár však odosiela údaje na adresu, ktorú má zapísanú (`$link->url('post.save')`), teda do akcie kontroléra `PostController`.
 
 Celý pohľad iného kontroléra sa takto dá použiť len vtedy, keď ho akcia zobrazuje ako hlavný obsah stránky. Ak chcete rovnakú __časť__
 stránky (napr. kartu príspevku) použiť vo viacerých pohľadoch, presuňte ju do samostatného súboru a vložte ju príkazom `require`
@@ -163,12 +163,14 @@ stránky (napr. kartu príspevku) použiť vo viacerých pohľadoch, presuňte j
 
 ## Zobrazenie zoznamu modelov
 
-Najčastejšie budete v pohľade zobrazovať modely načítané z databázy. Akcia kontroléra `PostController`:
+Najčastejšie budete v pohľade zobrazovať modely načítané z databázy. Model `Post` (príspevok s vlastnosťami `id`, `userId`, `title`, `text`,
+`published` a `createdAt`) vysvetľuje kapitola [Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md), tu stačí vedieť, že
+`Post::getAll()` vráti pole objektov `Post` a každý z nich má _get_ metódy, napr. `getTitle()`. Akcia kontroléra `PostController`:
 
 ```php
     public function index(Request $request): Response
     {
-        return $this->html(['posts' => Post::getAll(orderBy: '`id` desc')]);
+        return $this->html(['posts' => Post::getAll(orderBy: '`createdAt` DESC')]);
     }
 ```
 
@@ -178,22 +180,26 @@ Pohľad `App/Views/Post/index.view.php`:
 <?php
 
 /** @var \App\Models\Post[] $posts */
+/** @var \Framework\Auth\AppUser $user */
 /** @var \Framework\Support\LinkGenerator $link */
 ?>
 
 <?php foreach ($posts as $post) : ?>
     <div class="card mb-2">
         <div class="card-body">
+            <h5 class="card-title"><?= e($post->getTitle()) ?></h5>
             <?= e($post->getText()) ?>
-            <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>">Upraviť</a>
+            <?php if ($user->isLoggedIn() && $post->getUserId() === $user->getId()) : ?>
+                <a href="<?= $link->url('post.edit', ['id' => $post->getId()]) ?>">Upraviť</a>
+            <?php endif ?>
         </div>
     </div>
 <?php endforeach ?>
 ```
 
 Pohľad pracuje s objektmi modelu len cez ich _get_ metódy a vytvára z nich HTML. Neobsahuje žiadne SQL dopyty ani volania typu
-`Post::getAll()` – zoznam už dostal hotový od kontroléra. Ako modely vytvoriť a načítať, sa dozviete v kapitolách
-[Tvorba vlastných modelov](14-Tvorba-vlastných-modelov.md) a [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md).
+`Post::getAll()` – zoznam už dostal hotový od kontroléra. Odkaz _Upraviť_ zobrazí len autorovi príspevku. To je však len pohodlie pre
+používateľa: akcia `edit` musí autora overiť znova (pozri vyššie a kapitolu [Autorizácia](26-Autorizácia.md)).
 
 V praxi chcete zobraziť aj stav, keď v databáze nie je žiadny záznam. Spojte preto zoznam s podmienkou z úvodu kapitoly:
 
@@ -210,7 +216,7 @@ V praxi chcete zobraziť aj stav, keď v databáze nie je žiadny záznam. Spojt
 ## Opakovane použiteľné časti pohľadov
 
 Ak sa rovnaká časť HTML kódu opakuje vo viacerých pohľadoch (napr. karta príspevku, stránkovanie, formulár), môžete ju presunúť do samostatného súboru
-a vložiť ho príkazom `require`. Vložený súbor má prístup ku všetkým premenným pohľadu, ktorý ho vložil (aj k `$link`, `$user`, `$csrf` a `$flash`). Súbory, ktoré nie sú
+a vložiť ho príkazom `require`. Vložený súbor má prístup ku všetkým premenným pohľadu, ktorý ho vložil (aj k `$link`, `$user`, `$csrf`, `$flash` a `$view`). Súbory, ktoré nie sú
 samostatnými pohľadmi, je vhodné pomenovať s podčiarnikom na začiatku, napr. `App/Views/Post/_card.php`:
 
 ```php
@@ -248,14 +254,17 @@ Pri vkladaní častí pohľadu myslite na tieto pravidlá:
 Formátovanie údajov na zobrazenie je jediná logika, ktorá do pohľadu patrí. Napríklad:
 
 ```php
-<?= date('j. n. Y H:i', strtotime($post->getCreatedAt())) ?>   <!-- dátum z DB (2024-03-15 14:30:00) ako 15. 3. 2024 14:30 -->
-<?= number_format($product->getPrice(), 2, ',', ' ') ?> €      <!-- 1234.5 ako 1 234,50 € -->
-<?= nl2br(e($post->getText())) ?>               <!-- zachovanie zalomení riadkov z textového poľa -->
+<?= date('j. n. Y', strtotime($post->getCreatedAt())) ?>     <!-- dátum z DB (2024-03-15 14:30:00) ako 15. 3. 2024 -->
+<?= number_format($price, 2, ',', ' ') ?> €                      <!-- 1234.5 ako 1 234,50 € -->
+<?= nl2br(e($post->getText())) ?>                           <!-- zachovanie zalomení riadkov z textového poľa -->
 ```
+
+Vlastnosť `createdAt` modelu `Post` je reťazec v tvare, v akom ho vráti databáza (`2024-03-15 14:30:00`). Funkcia `strtotime()` ho prevedie
+na časovú pečiatku a funkcia `date()` ju naformátuje podľa zadanej masky (`j` = deň, `n` = mesiac, `Y` = rok, `H:i` = hodiny a minúty).
 
 Ak rovnaké formátovanie používate na viacerých miestach, vytvorte si pomocnú triedu (pozri [Štruktúra projektu a konvencie](03-Štruktúra-projektu-a-konvencie.md)).
 
-> __Pozor!__ Všetky texty, ktoré pochádzajú od používateľa (aj tie uložené v databáze), vypisujte cez funkciu `e()`. Viac v článku
+> __Pozor!__ Všetky texty, ktoré pochádzajú od používateľa (aj tie uložené v databáze), vypisujte cez funkciu `e()`. Viac v kapitole
 > [Bezpečnosť](27-Bezpečnosť.md).
 
 ## Čo do pohľadu patrí a čo nie
@@ -268,10 +277,10 @@ Hranica medzi „zobrazovacou“ a „aplikačnou“ logikou nie je vždy ostrá
 | podmienka „ak je zoznam prázdny, zobraz hlášku“ | rozhodnutie, ktoré záznamy používateľ smie vidieť |
 | podmienka „tlačidlo zobraz len prihlásenému“ (`$user->isLoggedIn()`) | kontrola oprávnení pri vykonaní akcie (pozri [Autorizácia](26-Autorizácia.md)) |
 | formátovanie dátumu, čísla, meny | výpočty, napr. súčet objednávky s DPH |
-| ošetrenie výpisu funkciou `e()` | čítanie parametrov žiadosti (`$_GET`, `$_POST`) |
+| ošetrenie výpisu funkciou `e()` | čítanie parametrov požiadavky (`$_GET`, `$_POST`) |
 | vloženie spoločnej časti príkazom `require` | ukladanie a mazanie dát |
 
-> __Tip:__ Ak skrytie tlačidla v pohľade je jediná ochrana akcie, aplikácia nie je bezpečná. Používateľ môže adresu akcie zadať priamo.
+> __Pozor!__ Ak skrytie tlačidla v pohľade je jediná ochrana akcie, aplikácia nie je bezpečná. Používateľ môže adresu akcie zadať priamo.
 > Skrytie tlačidla je len pohodlie pre používateľa, skutočnú kontrolu musí urobiť kontrolér.
 
 ## Časté chyby
@@ -302,5 +311,7 @@ Hranica medzi „zobrazovacou“ a „aplikačnou“ logikou nie je vždy ostrá
 3. Pošlite do pohľadu pole produktov, kde každý produkt je asociatívne pole s kľúčmi `name` a `price`. Zobrazte ich v tabuľke s cenou
    naformátovanou na dve desatinné miesta a na konci vypíšte celkový súčet. Rozhodnite, či sa má súčet vypočítať v kontroléri alebo v pohľade.
 4. Presuňte zobrazenie jedného produktu do samostatného súboru `_product.php` a vložte ho v cykle príkazom `require`.
-5. Vytvorte akcie `add` a `edit`, ktoré použijú spoločný pohľad `form.view.php` s nadpisom „Nový záznam“ alebo „Úprava záznamu“ podľa toho,
-   či bol poslaný parameter `id`.
+5. Vytvorte v kontroléri `HomeController` akcie `add` a `edit`, ktoré použijú spoločný pohľad `App/Views/Home/form.view.php`. Akcia `edit`
+   prečíta parameter `id` metódou `getInt()` a pošle ho do pohľadu, akcia `add` pošle `'id' => null`. Pohľad podľa toho zobrazí nadpis
+   „Nový záznam“ alebo „Úprava záznamu“ a rovnaký text nastaví ako titulok stránky metódou `$view->setTitle()` (pozri
+   [Rozloženie celej stránky](12-Rozloženie-celej-stránky.md)).

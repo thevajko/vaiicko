@@ -14,14 +14,13 @@
  *
  * The mark "!" warns about an action that accepts GET although its name suggests that it changes data (save, delete,
  * ...). Such an action can be triggered by a link or an image on a foreign page, add #[AllowedMethods('POST')] to it.
- * The warning is only a hint based on the name, it does not stop the script (the exit code is always 0).
+ * The warning is only a hint based on the name, it does not stop the script (the exit code is 0). An #[AllowedMethods] attribute without its "use" line is an error: it is listed under ERRORS and the exit code is 1.
  *
  * The script does not show whether an action requires login: that is decided by the code of authorize() at run time.
  */
 
 use Framework\Core\BaseController;
 use Framework\Core\Router;
-use Framework\Http\AllowedMethods;
 
 require __DIR__ . '/../Framework/ClassLoader.php';
 
@@ -36,6 +35,7 @@ if ($directory === false || !is_dir($directory)) {
 const CHANGING_NAMES = '/^(save|store|update|delete|remove|destroy|logout|upload|send|vote|like|toggle)/i';
 
 $rows = [];
+$errors = [];
 $files = glob($directory . DIRECTORY_SEPARATOR . '*Controller.php') ?: [];
 sort($files);
 foreach ($files as $file) {
@@ -51,8 +51,13 @@ foreach ($files as $file) {
             continue;
         }
         $action = $method->getName();
-        $attributes = $method->getAttributes(AllowedMethods::class);
-        $methods = $attributes === [] ? null : $attributes[0]->newInstance()->methods;
+        try {
+            $methods = Router::allowedMethodsOf($class, $action);
+        } catch (LogicException $e) {
+            // #[AllowedMethods] without "use Framework\Http\AllowedMethods;" - the restriction would be ignored
+            $errors[] = basename($file) . ": " . $e->getMessage();
+            $methods = null;
+        }
         $acceptsGet = $methods === null || in_array('GET', $methods, true);
         $rows[] = [
             '?c=' . $controller . ($action === 'index' ? '' : '&a=' . $action),
@@ -90,3 +95,7 @@ if ($warnings > 0) {
         . "\nIf they do, add #[AllowedMethods('POST')] to them (see the chapter about security).";
 }
 echo "\n";
+if ($errors !== []) {
+    fwrite(STDERR, "\nERRORS:\n - " . implode("\n - ", $errors) . "\n");
+    exit(1);
+}

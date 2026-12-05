@@ -108,4 +108,45 @@ class ModelTest extends TestCase
         };
         $this->assertSame(['id' => 1, 'title' => 't'], $model->jsonSerialize());
     }
+
+    public function testFillDoesNotNeedRequest(): void
+    {
+        $product = new ModelProduct();
+        $invalid = $product->fill(['name' => 'Pen', 'count' => '3', 'id' => '7'], ['id', 'name', 'count']);
+        $this->assertSame([], $invalid);
+        $this->assertSame('Pen', $product->name);
+        $this->assertSame(3, $product->count);
+        $this->assertNull($product->id, 'the primary key is never set');
+    }
+
+    public function testFillSetsUncheckedCheckboxToFalse(): void
+    {
+        // an unchecked checkbox is not sent by the browser at all
+        $product = new ModelProduct();
+        $product->active = true;
+        $product->fill(['name' => 'Pen'], ['name', 'active']);
+        $this->assertFalse($product->active);
+
+        // a bool property that is not allowed is not changed
+        $product->active = true;
+        $product->fill(['name' => 'Pen'], ['name']);
+        $this->assertTrue($product->active);
+    }
+
+    public function testFillRequiresAllowedFields(): void
+    {
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('fillable');
+        (new ModelProduct())->fill(['name' => 'Pen']);
+    }
+
+    public function testPrivatePropertyIsReported(): void
+    {
+        $model = new class extends Model {
+            private ?int $id = null;
+        };
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('is private');
+        $model->fill([], []);
+    }
 }

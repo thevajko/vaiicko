@@ -3,7 +3,9 @@
 namespace Tests\Framework;
 
 use Framework\Core\Model;
+use Framework\Core\ModelNotFoundException;
 use Framework\DB\Connection;
+use Framework\Http\HttpException;
 use PHPUnit\Framework\TestCase;
 
 class DbItem extends Model
@@ -119,4 +121,50 @@ class ModelDatabaseTest extends TestCase
             Connection::enableQueryLog(false);
         }
     }
+
+    public function testLimitAsParameter(): void
+    {
+        // the values are bound with their types, so LIMIT ? gets a number, not the text '1'
+        $this->assertCount(1, DbItem::executeRawSQL('SELECT * FROM `test_items` ORDER BY `id` LIMIT ?', [1]));
+        $this->assertCount(2, DbItem::executeRawSQL('SELECT * FROM `test_items` LIMIT :n', ['n' => 2]));
+    }
+
+    public function testGetOneOrFailAndDeleteOfMissingRecord(): void
+    {
+        $this->assertSame('b', DbItem::getOneOrFail(1)->title);
+        try {
+            DbItem::getOneOrFail(999);
+            $this->fail('No exception for a missing record');
+        } catch (ModelNotFoundException $e) {
+            $this->assertSame(404, HttpException::from($e)->getCode(), 'a missing record is the error 404');
+        }
+
+        $item = DbItem::getOne(1);
+        Connection::getInstance()->exec('DELETE FROM `test_items` WHERE `id` = 1');   // deleted by somebody else
+        $this->expectException(ModelNotFoundException::class);
+        $item->delete();
+    }
+
+    public function testRelatedWithDifferentConditions(): void
+    {
+        $db = Connection::getInstance();
+        $db->exec('DROP TEMPORARY TABLE IF EXISTS `test_notes`');
+        $db->exec('CREATE TEMPORARY TABLE `test_notes` (`id` INT AUTO_INCREMENT PRIMARY KEY, `dbItemId` INT, '
+            . '`approved` TINYINT(1))');
+        $db->exec('INSERT INTO `test_notes` (`dbItemId`, `approved`) VALUES (1, 1), (1, 0), (1, 1), (2, 1)');
+        $item = DbItem::getAll(orderBy: '`id`')[0];
+        // each condition is loaded separately (the cache used to return the result of the first call)
+        $this->assertCount(2, $item->getAllRelated(DbNote::class, where: '`approved` = ?', whereParams: [1]));
+        $this->assertCount(3, $item->getAllRelated(DbNote::class));
+        $this->assertCount(1, $item->getAllRelated(DbNote::class, where: '`approved` = ?', whereParams: [0]));
+    }
+}
+
+class DbNote extends Model
+{
+    protected static ?string $tableName = 'test_notes';
+
+    public ?int $id = null;
+    public ?int $dbItemId = null;
+    public ?bool $approved = null;
 }

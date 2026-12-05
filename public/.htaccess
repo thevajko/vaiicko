@@ -1,0 +1,3 @@
+# The public part of the application (see .htaccess in the project root, which denies everything else).
+Require all granted
+DirectoryIndex index.php

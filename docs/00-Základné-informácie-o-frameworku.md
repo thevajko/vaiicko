@@ -45,8 +45,8 @@ na tvorbu produkčných aplikácií. Jeho cieľom je uľahčiť pochopenie princ
 architektúre MVC.
 
 Prečo sa teda neučiť rovno na profesionálnom frameworku? Profesionálne frameworky sú rozsiahle a veľa vecí v nich prebieha „magicky“ – výsledok
-funguje, ale je ťažké zistiť prečo. Vaííčko je naopak zámerne malé: celé jadro frameworku (adresár `Framework`) tvorí približne tridsaťpäť
-súborov a zhruba dve tisícky riadkov kódu bez komentárov. Zdrojový kód je podrobne komentovaný a dá sa prečítať za jedno popoludnie. Ak teda
+funguje, ale je ťažké zistiť prečo. Vaííčko je naopak zámerne malé: celé jadro frameworku (adresár `Framework`) tvorí približne štyridsať
+súborov a necelé tri tisícky riadkov kódu bez komentárov. Zdrojový kód je podrobne komentovaný a dá sa prečítať za jedno popoludnie. Ak teda
 neviete, prečo sa niečo deje, môžete sa pozrieť priamo do kódu frameworku a uvidíte to na vlastné oči.
 
 Keď pochopíte princípy na Vaííčku, prechod na profesionálny framework bude oveľa jednoduchší, pretože základné pojmy sú rovnaké:
@@ -57,16 +57,17 @@ Keď pochopíte princípy na Vaííčku, prechod na profesionálny framework bud
 | Pohľad (šablóna) | súbor `*.view.php` s čistým PHP | šablóna _Blade_ (`*.blade.php`) |
 | Model | potomok triedy `Framework\Core\Model` | model _Eloquent ORM_ |
 | Smerovanie (routing) | podľa URL parametrov `c` a `a` | definované pravidlá v súbore `routes/web.php` |
-| Štruktúra databázy | vlastné SQL skripty | migrácie |
+| Štruktúra databázy | SQL skripty v `docker/sql` a jednoduché migrácie v SQL (`migrations/`) | migrácie v PHP |
 
 ## Čo vám framework uľahčí
 
 Vaííčko obsahuje všetko, čo budete potrebovať pri tvorbe semestrálnej práce:
 
-- __smerovanie žiadostí__ – podľa URL adresy zavolá správny kontrolér a jeho akciu,
+- __smerovanie požiadaviek__ – podľa URL adresy zavolá správny kontrolér a jeho akciu,
 - __pohľady a rozloženia__ – oddelenie HTML kódu od logiky a spoločné rozloženie (hlavička, menu, pätička) pre všetky stránky,
 - __rôzne typy odpovedí__ – HTML stránka, presmerovanie alebo dáta vo formáte JSON pre JavaScript,
 - __modely a práca s databázou__ – načítanie, uloženie a zmazanie záznamov bez ručného písania väčšiny SQL dopytov,
+- __formuláre__ – overenie zadaných údajov (trieda `Validator`), jednorazové správy pre používateľa a stránkovanie zoznamov,
 - __autentifikáciu a autorizáciu__ – prihlásenie používateľa a obmedzenie prístupu k akciám,
 - __ošetrovanie chýb__ – jednotné zobrazenie chybových stránok a podrobné informácie pri ladení,
 - __základné bezpečnostné mechanizmy__ – napr. funkciu `e()` na ošetrenie výstupu proti útoku XSS, parametrizované SQL dopyty, ochranu
@@ -102,16 +103,19 @@ Dokumentácia predpokladá, že ovládate:
 - __základy PHP__ – premenné, polia, podmienky, cykly, funkcie,
 - __objektovo orientované programovanie__ – triedy, dedičnosť, viditeľnosť (`public`, `protected`, `private`), menné priestory (`namespace`),
 - __základy SQL__ – príkazy `SELECT`, `INSERT`, `UPDATE`, `DELETE` a návrh tabuliek,
-- __princíp protokolu HTTP__ – žiadosť a odpoveď, metódy `GET` a `POST`.
+- __princíp protokolu HTTP__ – požiadavka a odpoveď, metódy `GET` a `POST`.
 
 Ak si v niektorej oblasti nie ste istí, oplatí sa ju zopakovať – ušetríte si veľa času pri hľadaní chýb.
 
 ## Ako čítať túto dokumentáciu
 
-Kapitoly na seba nadväzujú a odporúčame ich čítať v poradí. Prvé kapitoly vás prevedú inštaláciou a spustením frameworku, potom sa naučíte vytvárať
-stránky (kontroléry, akcie a pohľady), pracovať s databázou cez modely, spracovávať formuláre a nakoniec riešiť prihlasovanie, bezpečnosť a
-komunikáciu s JavaScriptom. Kapitolu [Prehľad tried Request a Response](30-Prehľad-tried-Request-a-Response.md) môžete používať ako príručku na
-vyhľadávanie.
+Dokumentácia má dve časti. Prvé kapitoly (00 až 06) vás prevedú inštaláciou, spustením frameworku a vytvorením prvej stránky. Potom odporúčame
+pokračovať kapitolou [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md): v nej postupne vytvoríte celú malú aplikáciu
+(zoznam príspevkov, pridanie, úprava a zmazanie, prihlásenie, overenie formulára) a pri každom kroku nájdete odkaz na kapitolu, ktorá danú tému
+vysvetľuje podrobne. Ostatné kapitoly sú __príručka__ – čítajte ich vtedy, keď danú tému potrebujete. Kapitolu
+[Prehľad API frameworku](30-Prehľad-tried-Request-a-Response.md) môžete používať na rýchle vyhľadávanie a kapitolu
+[Časté chyby a ich riešenie](35-Časté-chyby-a-ich-riešenie.md) vtedy, keď niečo nefunguje. V [obsahu dokumentácie](README.md) nájdete aj
+zoznam „Ako urobiť…“, ktorý pre bežné úlohy rovno ukáže správnu kapitolu.
 
 Príklady v textoch si vždy vyskúšajte. Programovanie sa nedá naučiť len čítaním – najviac sa naučíte, keď príklad upravíte, niečo pokazíte a budete
 hľadať príčinu. Na konci väčšiny kapitol nájdete otázky a úlohy, ktoré vám pomôžu overiť si, či ste látke porozumeli.
@@ -122,3 +126,4 @@ hľadať príčinu. Na konci väčšiny kapitol nájdete otázky a úlohy, ktor�
 - Framework rieši opakujúce sa úlohy webovej aplikácie (smerovanie, pohľady, databázu, prihlasovanie, chyby) a riadi beh aplikácie – váš kód volá sám.
 - Nie je určený na produkčné nasadenie, jeho cieľom je pochopenie princípov, ktoré využívajú aj profesionálne frameworky.
 - Framework stavia na konvenciách – oplatí sa ich dodržiavať.
+- Odporúčaná cesta: kapitoly 00 až 06 a potom [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md).

@@ -24,9 +24,21 @@ The framework source code is fully commented. The documentation of version 4 is 
 4. Log in as `admin` / `admin` (created by the scripts in `docker/sql` when the database starts for the first time; delete
    the user or change its password before you deploy the application).
 
-A complete example application built on the framework (CRUD with owner check, validation, CSRF tokens, flash messages,
-image upload and Bootstrap) is in the separate repository
-[crud-example](https://github.com/thevajko/crud-example).
+The chapter [Prvá aplikácia krok za krokom](docs/31-Prvá-aplikácia-krok-za-krokom.md) (in Slovak) builds a complete CRUD
+application (login, owner check, validation, CSRF tokens, flash messages) step by step. A larger example (with image
+upload) is in the separate repository [crud-example](https://github.com/thevajko/crud-example).
+
+# Database schema changes (migrations)
+
+The scripts in `docker/sql` create the initial database when the database container starts for the first time. Later
+changes of the schema are SQL files in the directory `migrations/` (named with a date prefix, applied in the order of
+their names, each only once). Apply the new ones in the project root by:
+
+```
+docker compose -f docker/docker-compose.yml exec web php tools/migrate.php
+```
+
+`--status` only lists them. See [Zmeny databázovej schémy](docs/32-Zmeny-databázovej-schémy.md).
 
 # Environment configuration (passwords)
 
@@ -62,7 +74,8 @@ change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwis
 - `fetch()` requests send the token in the `X-CSRF-Token` header, the helper `csrfToken()` from `public/js/script.js`
   reads it from `<meta name="csrf-token">` in the layout:
   `fetch(url, {method: 'POST', headers: {'X-CSRF-Token': csrfToken()}, body: ...})`
-- Actions that change data should accept only the POST method (`$request->isPost()`), the GET requests are not
+- Actions that change data must accept only the POST method: mark them by the attribute `#[AllowedMethods('POST')]` and
+  import it (`use Framework\Http\AllowedMethods;`, without it the framework reports an error). GET requests are not
   checked.
 - The protection can be disabled by `csrfProtection: false` in `App\Configuration::framework()`, or for some
   actions by overriding `BaseController::requiresCsrfToken()`.
@@ -74,8 +87,12 @@ root with PHPUnit 11 (e.g. the phar from [phpunit.de](https://phpunit.de)): `php
 (`tests/Framework/ModelDatabaseTest.php`) use the database from `.env` and only a temporary table; without a database they
 are skipped. GitHub Actions (`.github/workflows/tests.yml`) run the tests with MariaDB on PHP 8.3 and 8.6 on every push.
 
+The tools are run in the web container, e.g. `docker compose -f docker/docker-compose.yml exec web php tools/routes.php`
+(or `php tools/routes.php` with a local PHP).
+
 `php tools/routes.php` lists all actions of the application (the URLs that anybody can call) with the allowed HTTP
-methods, and warns about actions that change data and accept GET.
+methods, warns about actions that change data and accept GET, and reports `#[AllowedMethods]` attributes without the
+`use` line as errors (exit code 1).
 
 `php tools/check-views.php` finds values printed in the views without `e()` (protection against XSS). It is also run by
 GitHub Actions. It is a helper lint, not a proof that the views are safe (it does not know the context of the output, see

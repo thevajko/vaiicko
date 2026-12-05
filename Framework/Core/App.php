@@ -118,93 +118,131 @@ class App
 
 
     /**
-     * Runs the application, processing the incoming request and generating a response.
+     * Runs the application: processes the request and sends the response to the client.
      *
-     * This method handles routing, controller actions, authorization, and error management.
-     *
-     * @throws \Exception If an error occurs that is not an HttpException.
+     * The processing itself is in handleRequest(). Any error (an exception) is turned into an error page (or JSON) by
+     * the configured error handler (Config::$errorHandlerClass).
      */
     public function run(): void
     {
         ob_start();
-        // The response that was sent to the client (used to decide whether the SQL log can be appended)
-        $sentResponse = null;
-
         try {
-            // Process the incoming URL to determine the appropriate controller and action.
-            $this->router->processURL();
-
-            // Inject the current application instance into the controller.
-            call_user_func([$this->router->getController(), 'setApp'], $this);
-
-            // Attempt to authorize the requested action.
-            if ($this->router->getController()->authorize($this->request, $this->router->getAction())) {
-                // The action may restrict the HTTP methods by the #[AllowedMethods(...)] attribute
-                $this->verifyHttpMethod();
-
-                // Requests that can change data must contain a valid CSRF token (checked after the authorization,
-                // so an anonymous user with an expired session is redirected to the login page instead)
-                $this->verifyCsrfToken();
-
-                // Call the specified action method on the controller with Request as required parameter (no reflection)
-                $response = call_user_func([$this->router->getController(), $this->router->getAction()], $this->request);
-
-                // If the response is valid, send it to the client.
-                if ($response instanceof Response) {
-                    $sentResponse = $this->send($response);
-                } else {
-                    throw new \Exception("Action " . $this->router->getFullControllerName() . "." .
-                        $this->router->getAction() . " didn't return an instance of Response.");
-                }
-            } else {
-                // If authorization fails, check if the user is logged in or redirect to the login page.
-                if (($this->auth?->getUser()?->isLoggedIn()) || $this->config->loginUrl === null) {
-                    throw new HttpException(403); // Forbidden access
-                } elseif (
-                    $this->request->isAjax() || $this->request->isFetch()
-                    || $this->request->wantsJson() || $this->request->isJson()
-                ) {
-                    // AJAX/fetch requests (e.g. after the session has expired) must not be redirected to the login
-                    // page: fetch() would silently follow the redirect and receive HTML with status 200.
-                    throw new HttpException(401); // Unauthorized - client should handle re-login
-                } else {
-                    // Remember where the user wanted to go, so the login can return there (redirectToIntended())
-                    $this->rememberIntendedUrl();
-                    $sentResponse = $this->send(new RedirectResponse($this->config->loginUrl));
-                }
-            }
+            $response = $this->handleRequest();
+            // A view is rendered only now (when sent), so errors in views are handled below too
+            $this->send($response);
         } catch (\Throwable $exception) {
             // Clear any partially rendered output.
             ob_end_clean();
+            $response = $this->handleError($exception);
+            $this->send($response);
+        }
+        $this->printSqlLog($response);
+    }
 
-            // Wrap non-HTTP exceptions in an HttpException.
-            if (!($exception instanceof HttpException)) {
-                $exception = HttpException::from($exception);
-            }
+    /**
+     * Processes the request: the life cycle of the request in the MVC architecture.
+     *
+     * 1. The router determines the controller and the action from the URL (?c=post&a=edit -> PostController::edit()).
+     * 2. The controller decides whether the current user may run the action (authorize()).
+     * 3. The framework checks the HTTP method (#[AllowedMethods]) and the CSRF token of requests that change data.
+     * 4. The action runs: it works with the models and returns a response (a view, JSON, a redirect...).
+     *
+     * @return Response The response of the action (or a redirect to the login page).
+     * @throws \Throwable Any error, it is handled by the error handler in run().
+     */
+    private function handleRequest(): Response
+    {
+        // 1. Routing
+        $this->router->processURL();
+        $controller = $this->router->getController();
+        $action = $this->router->getAction();
+        $controller->setApp($this);
 
-            // Server errors are written to the server log, so they can be found also if the details are not
-            // displayed (showExceptionDetails is off on a public server). Client errors (404, 403...) are not logged.
-            if ($exception->getCode() >= 500) {
-                error_log('Vaiicko: ' . ($exception->getPrevious() ?? $exception));
-            }
-
-            // Get the configured error handler and process the error.
-            $errorHandler = new ($this->config->errorHandlerClass)();
-            $sentResponse = $this->send($errorHandler->handleError($this, $exception));
+        // 2. Authorization
+        if (!$controller->authorize($this->request, $action)) {
+            return $this->denyAccess();
         }
 
-        // If SQL debugging is enabled, display executed SQL queries. Only HTML pages (and redirects, which are shown
-        // as a page with a link in the debug mode) are extended, other responses (e.g. JSON) would be corrupted.
-        if ($this->config->showSqlQuery
-            && ($sentResponse instanceof ViewResponse || $sentResponse instanceof RedirectResponse)
-        ) {
-            // The queries contain values from the users, so they are escaped like any other output
-            $queries = array_map(
-                fn(string $query) => '<pre>' . htmlspecialchars($query, ENT_QUOTES, 'UTF-8') . '</pre>',
-                Connection::getQueryLog()
-            );
-            echo implode(PHP_EOL . PHP_EOL, $queries);
+        // 3. Security checks (the CSRF check is after the authorization, so an anonymous user with an expired session
+        //    is redirected to the login page instead of getting the error 403)
+        $this->verifyHttpMethod();
+        $this->verifyCsrfToken();
+
+        // 4. The action
+        $response = $controller->$action($this->request);
+        if (!$response instanceof Response) {
+            throw new \Exception("Action " . $this->router->getFullControllerName() . "::$action() didn't return "
+                . "an instance of Response.");
         }
+        return $response;
+    }
+
+    /**
+     * Handles the request the user is not authorized for.
+     *
+     * - A logged-in user (or any user, if there is no login page) gets the error 403 Forbidden.
+     * - An AJAX/fetch request gets the error 401: it must not be redirected to the login page, fetch() would silently
+     *   follow the redirect and receive the HTML of the login page with the status 200.
+     * - An anonymous user is redirected to the login page, and the requested page is remembered, so the login can
+     *   return there (redirectToIntended()).
+     *
+     * @return Response The redirect to the login page.
+     * @throws HttpException 403 or 401.
+     */
+    private function denyAccess(): Response
+    {
+        if ($this->auth?->getUser()?->isLoggedIn() || $this->config->loginUrl === null) {
+            throw new HttpException(403);
+        }
+        if ($this->request->isAjax() || $this->request->isFetch() || $this->request->wantsJson()
+            || $this->request->isJson()) {
+            throw new HttpException(401);
+        }
+        $this->rememberIntendedUrl();
+        return new RedirectResponse($this->config->loginUrl);
+    }
+
+    /**
+     * Turns an error into a response by the configured error handler.
+     *
+     * @param \Throwable $exception The error.
+     * @return Response The error page (or JSON).
+     */
+    private function handleError(\Throwable $exception): Response
+    {
+        // Wrap non-HTTP exceptions in an HttpException (500, or 404 for ModelNotFoundException).
+        if (!($exception instanceof HttpException)) {
+            $exception = HttpException::from($exception);
+        }
+
+        // Server errors are written to the server log, so they can be found also if the details are not displayed
+        // (showExceptionDetails is off on a public server). Client errors (404, 403...) are not logged.
+        if ($exception->getCode() >= 500) {
+            error_log('Vaiicko: ' . ($exception->getPrevious() ?? $exception));
+        }
+
+        return (new ($this->config->errorHandlerClass)())->handleError($this, $exception);
+    }
+
+    /**
+     * Displays the executed SQL queries after the page, if it is enabled (Config::$showSqlQuery). Only HTML pages
+     * (and redirects, which are shown as a page with a link in this mode) are extended, other responses (e.g. JSON)
+     * would be corrupted.
+     *
+     * @param Response $response The response sent to the client.
+     */
+    private function printSqlLog(Response $response): void
+    {
+        if (!$this->config->showSqlQuery
+            || !($response instanceof ViewResponse || $response instanceof RedirectResponse)) {
+            return;
+        }
+        // The queries contain values from the users, so they are escaped like any other output
+        $queries = array_map(
+            fn(string $query) => '<pre>' . htmlspecialchars($query, ENT_QUOTES, 'UTF-8') . '</pre>',
+            Connection::getQueryLog()
+        );
+        echo implode(PHP_EOL . PHP_EOL, $queries);
     }
 
     /**
@@ -214,9 +252,8 @@ class App
      * queries can be displayed below it.
      *
      * @param Response $response The response to send.
-     * @return Response The sent response.
      */
-    private function send(Response $response): Response
+    private function send(Response $response): void
     {
         if ($this->config->showSqlQuery && $response instanceof RedirectResponse) {
             echo 'In SQL debug mode you have to <a href="'
@@ -224,7 +261,6 @@ class App
         } else {
             $response->send();
         }
-        return $response;
     }
 
     /**
@@ -293,8 +329,8 @@ class App
             $this->session = new Session($this->request->isHttps(), $this->config->sessionIdleTimeout, $cookiePath);
             // A logged-in user whose session expired because of inactivity gets a message on the next page
             if (isset($this->session->getExpiredData()[SessionAuthenticator::IDENTITY_SESSION_KEY])) {
-                $this->getFlash()->add('warning', 'You have been logged out after '
-                    . intdiv($this->config->sessionIdleTimeout, 60) . ' minutes of inactivity. Please log in again.');
+                $this->getFlash()->add('warning', 'Boli ste odhlásení po '
+                    . intdiv($this->config->sessionIdleTimeout, 60) . ' minútach nečinnosti. Prihláste sa znova.');
             }
             return $this->session;
         } else {

@@ -73,4 +73,16 @@ class LinkGeneratorTest extends TestCase
         $this->assertSame('https://app.example.com/index.php?c=post&a=edit&id=5', $link->url('post.edit', ['id' => 5], true));
         $this->assertSame('https://app.example.com/css/styl.css', $link->asset('css/styl.css', true));
     }
+
+    public function testIsCurrent(): void
+    {
+        $_GET = ['c' => 'post', 'a' => 'edit'];
+        $link = $this->link();
+        $this->assertTrue($link->isCurrent('post.edit'));
+        $this->assertTrue($link->isCurrent('Post.edit'), 'the letter case of the controller does not matter');
+        $this->assertTrue($link->isCurrent('edit'), 'an action of the current controller');
+        $this->assertTrue($link->isCurrent('post.*'));
+        $this->assertFalse($link->isCurrent('post.index'));
+        $this->assertFalse($link->isCurrent('home.*'));
+    }
 }
