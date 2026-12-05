@@ -12,7 +12,7 @@ The framework source code is fully commented. The documentation of version 4 is 
 
 # Requirements
 
-- __PHP 8.2__ or newer (tested on 8.3 and 8.6) with the __PDO__ (`pdo_mysql`), __mbstring__ and __fileinfo__ extensions
+- __PHP 8.2__ or newer (tested on 8.3, 8.5 and 8.6) with the __PDO__ (`pdo_mysql`), __mbstring__ and __fileinfo__ extensions
 
 # Getting started
 
@@ -85,7 +85,7 @@ change data (POST, PUT, PATCH, DELETE) must contain a valid CSRF token, otherwis
 The framework is covered by PHPUnit tests in the `tests` directory (configuration `phpunit.xml`). Run them in the project
 root with PHPUnit 11 (e.g. the phar from [phpunit.de](https://phpunit.de)): `phpunit`. The database tests
 (`tests/Framework/ModelDatabaseTest.php`) use the database from `.env` and only a temporary table; without a database they
-are skipped. GitHub Actions (`.github/workflows/tests.yml`) run the tests with MariaDB on PHP 8.3 and 8.6 on every push.
+are skipped. GitHub Actions (`.github/workflows/tests.yml`) run the tests with MariaDB on PHP 8.3, 8.5 and 8.6 on every push.
 
 The tools are run in the web container, e.g. `docker compose -f docker/docker-compose.yml exec web php tools/routes.php`
 (or `php tools/routes.php` with a local PHP).
@@ -103,7 +103,7 @@ the chapter about security in `docs`).
 The Framework has a basic configuration for running and debugging web applications in the `<root>/docker` directory. 
 All necessary services are set in `docker-compose.yml` file. After starting them, it creates the following services:
 
-- web server (Apache) with the __PHP 8.3__ 
+- web server (Apache) with the __PHP 8.5__
 - MariaDB database server with a created _database_ named according `MARIADB_DATABASE` environment variable
 - Adminer application for MariaDB administration
 

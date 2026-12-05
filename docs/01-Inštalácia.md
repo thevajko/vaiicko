@@ -20,7 +20,7 @@ Alternatívne je možné vytvoriť vlastné behové prostredie s týmito SW komp
 - Webový server s nainštalovanou podporou PHP (napr. Apache z balíka _XAMPP_), ktorého _document root_ môžete nastaviť na adresár `public`
   (pozri nižšie)
 - PHP vo verzii __8.2__ alebo vyššej s rozšíreniami `pdo_mysql`, `mbstring` a `fileinfo`. Odporúčame rovnakú verziu, ako obsahuje _Docker_
-  konfigurácia (PHP 8.3 – presnú verziu zistíte postupom uvedeným nižšie).
+  konfigurácia (PHP 8.5 – presnú verziu zistíte postupom uvedeným nižšie).
 - MariaDB v10 (MySQL v5.7) a vyššia
 
 ## Prečo Docker?

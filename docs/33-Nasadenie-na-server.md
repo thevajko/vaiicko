@@ -150,7 +150,7 @@ Windows aj macOS pri názvoch súborov veľkosť písmen ignorujú, Linux na ser
 
 ## Verzia PHP a rozšírenia
 
-Framework vyžaduje __PHP 8.2 alebo novšie__ s rozšíreniami `pdo_mysql`, `mbstring` a `fileinfo`. Docker obraz frameworku má PHP 8.3. Verziu
+Framework vyžaduje __PHP 8.2 alebo novšie__ s rozšíreniami `pdo_mysql`, `mbstring` a `fileinfo`. Docker obraz frameworku má PHP 8.5. Verziu
 na serveri zistíte napr. dočasným súborom s `<?php phpinfo();` – po kontrole ho zmažte, prezrádza podrobnosti o serveri. Ak server používa
 inú verziu PHP ako vy, vyskúšajte aplikáciu na serveri celú, nielen úvodnú stránku.
 
