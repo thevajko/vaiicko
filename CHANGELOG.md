@@ -29,8 +29,8 @@ Aplikácia napísaná pre verziu 3 vo verzii 4 bez úprav nebude fungovať. Post
 - __Presmerovanie__ posiela kód _302_ namiesto _301_.
 - __Neprihlásený používateľ pri AJAX/`fetch()`__ dostane _401_ namiesto presmerovania na prihlásenie.
 - __`orderBy` v `getAll()`__ prijme len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka.
-- __Model v JSON__ obsahuje len vlastnosti zo zoznamu povolených `$visible` v modeli. Model bez neho do JSON poslať nemožno
-  (`$this->json($post)` skončí chybou, parameter `modelRequireVisible`).
+- __Model v JSON__ obsahuje len vlastnosti zo zoznamu povolených `$jsonFields` v modeli. Model bez neho do JSON poslať nemožno
+  (`$this->json($post)` skončí chybou).
 - __`Model::save()`__ pri vkladaní vynechá stĺpce s hodnotou `null`, použijú sa predvolené hodnoty (`DEFAULT`) z databázy.
 - __`SnakeConventions`__ prevádza názvy z viacerých slov s podčiarnikom: `BlogPost` → tabuľka `blog_posts` (predtým `blogposts`).
 - __Vlastnosti modelu__ musia byť `protected` alebo `public`, súkromnú framework ohlási ako chybu.
@@ -74,9 +74,8 @@ Aplikácia napísaná pre verziu 3 vo verzii 4 bez úprav nebude fungovať. Post
 - __SQL:__ `orderBy` len so stĺpcami tabuľky (ochrana proti _SQL injection_ cez zoradenie).
 - __Hromadné priradenie (_mass assignment_):__ `fill()` nastaví len vlastnosti zo zoznamu povolených (alebo `static::$fillable`), nikdy
   primárny kľúč. Zoznam je povinný (`modelRequireFillable`).
-- __Údaje v JSON:__ model sa do JSON prevedie len so zoznamom povolených vlastností `$visible` (`modelRequireVisible`), vlastnosť
-  pridaná neskôr (napr. e-mail) sa tak do API nedostane omylom. Pri vypnutej povinnosti vynechá vlastnosti s citlivým názvom
-  (`Model::SENSITIVE_NAME_PATTERN`) a `$hidden`.
+- __Údaje v JSON:__ model sa do JSON prevedie len so zoznamom povolených vlastností `$jsonFields`, vlastnosť pridaná neskôr
+  (napr. e-mail alebo hash hesla) sa tak do API nedostane omylom. Model bez zoznamu je chyba, prázdny zoznam dá `{}`.
 - __Presmerovanie na adresu od používateľa__ len cez `redirectLocal()` a `redirectBack()` (ochrana pred _open redirect_), návrat po
   prihlásení `redirectToIntended()` len na lokálnu adresu.
 - __Nahrávanie súborov:__ `UploadedFile::validate()` (typ podľa obsahu súboru, veľkosť) a `storeSafely()` (náhodný názov),
@@ -119,7 +118,7 @@ Aplikácia napísaná pre verziu 3 vo verzii 4 bez úprav nebude fungovať. Post
 - `fill(array $data, ?array $fields)`: nastaví model z formulára so zoznamom povolených vlastností, prevedie hodnoty podľa typu vlastnosti
   (aj zjednotené typy, napr. `int|float`), nezaškrtnutý checkbox nastaví na `false` a vráti zoznam polí, ktorých hodnota sa do typu
   nezmestila. `setFromRequest()` je zastaraná a prijme len POST.
-- `getOneOrFail()`, `$tableName`, `$visible`, `$hidden`, `Model::configure()`.
+- `getOneOrFail()`, `$tableName`, `$jsonFields`, `Model::configure()`.
 - `save()` načíta hodnoty doplnené databázou (napr. `DEFAULT CURRENT_TIMESTAMP`), `delete()` neexistujúceho záznamu vyhodí
   `ModelNotFoundException`.
 - Pripojenie k databáze až pri prvom dopyte, údaje z `.env` (`DB_HOST`, `MARIADB_DATABASE`, `MARIADB_USER`, `MARIADB_PASSWORD`).
@@ -146,7 +145,7 @@ Aplikácia napísaná pre verziu 3 vo verzii 4 bez úprav nebude fungovať. Post
 
 - Súbor `.env` (vzor `.env.example`) a trieda `Framework\Support\Env` (`load()`, `get()`, `getBool()`, `require()`).
 - Objekt `Config` s parametrami: `authClass`, `loginUrl`, `errorHandlerClass`, `dbConventionsClass`, `rootLayout`, `showSqlQuery`,
-  `showExceptionDetails`, `modelRequireFillable`, `modelRequireVisible`, `csrfProtection`, `contentSecurityPolicy`, `contentSecurityPolicyReportOnly`,
+  `showExceptionDetails`, `modelRequireFillable`, `csrfProtection`, `contentSecurityPolicy`, `contentSecurityPolicyReportOnly`,
   `controllerNamespace`, `viewsPath`, `appUrl`, `sessionIdleTimeout`, `loginMaxAttempts`, `loginLockoutSeconds`,
   `loginMaxAttemptsPerIp`, `loginMaxAttemptsPerAccount`. Chybná konfigurácia (napr. neexistujúca trieda autentifikátora) sa ohlási hneď
   pri štarte.

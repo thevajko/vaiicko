@@ -76,35 +76,30 @@ Takýto zápis je bezpečný aj do budúcnosti: keď do modelu neskôr pridáte 
 nedostane, kým ju do poľa sami nedoplníte. Ak rovnaké pole potrebujete vo viacerých akciách, zostavte ho v súkromnej metóde kontroléra
 (pozri `postData()` v príklade nižšie).
 
-### Model priamo v JSON: zoznam `$visible`
+### Model priamo v JSON: zoznam `$jsonFields`
 
 Každý model implementuje rozhranie `JsonSerializable`, takže ho môžete poslať aj priamo, napr. `return $this->json($post);`. Framework však
-vyžaduje, aby ste v modeli __vymenovali vlastnosti, ktoré sa do JSON dostať smú__, v statickej vlastnosti `$visible`:
+vyžaduje, aby ste v modeli __vymenovali vlastnosti, ktoré sa do JSON dostať smú__, v statickej vlastnosti `$jsonFields`:
 
 ```php
 class Post extends Model
 {
-    protected static ?array $visible = ['id', 'title', 'text', 'userId', 'createdAt'];   // do JSON len tieto vlastnosti
+    protected static ?array $jsonFields = ['id', 'title', 'text', 'userId', 'createdAt'];   // do JSON len tieto vlastnosti
     // ...
 }
 ```
 
-Ostatné vlastnosti, aj tie, ktoré do modelu pridáte neskôr, sa do JSON nedostanú. Ak model zoznam `$visible` nemá, `$this->json($post)`
-skončí chybou _Model App\Models\Post has no list of properties for JSON..._ – framework tak zabráni tomu, aby ste klientovi poslali všetko,
-čo model obsahuje.
+Ostatné vlastnosti, aj tie, ktoré do modelu pridáte neskôr, sa do JSON nedostanú. Ak model zoznam `$jsonFields` nemá, `$this->json($post)`
+skončí chybou _Model App\Models\Post has no list of properties for JSON..._ – framework tak zabráni tomu, aby ste klientovi omylom poslali
+všetko, čo model obsahuje (napr. hash hesla). Prázdny zoznam (`$jsonFields = []`) dá prázdny objekt `{}`.
 
 Prečo zoznam povolených, a nie zoznam zakázaných vlastností? Zakázané vlastnosti by framework musel rozpoznať podľa názvu, napr. `password`
 alebo `token`. Osobné údaje však majú zvyčajne nevinné názvy (`email`, `phone`, `birthDate`, `note`) a vlastnosť pridaná do modelu neskôr by
 sa do API dostala potichu. Je to rovnaký princíp ako pri metóde `fill()`: aj tam vymenúvate, čo je povolené (pozri
 [Spracovanie formulárov](20-Spracovanie-formulárov.md#nastavenie-modelu-metódou-fill)).
 
-`$visible` platí pre model vo všetkých akciách. Ak rôzne akcie potrebujú rôzne údaje (napr. zoznam len nadpisy, detail aj text), zostavte
-pole v kontroléri, ako v predchádzajúcej časti.
-
-> __Poznámka:__ Povinnosť zoznamu `$visible` určuje parameter `modelRequireVisible` v `App\Configuration::framework()`. Ak ho nastavíte na
-> `false`, model bez `$visible` sa do JSON dostane celý okrem vlastností s citlivým názvom (`password`, `heslo`, `token`, `secret`, `hash`
-> a pod., konštanta `Model::SENSITIVE_NAME_PATTERN`) a okrem vlastností vymenovaných v `$hidden`. Neodporúčame to, takýto filter napr.
-> e-mail nerozpozná.
+`$jsonFields` platí pre model vo všetkých akciách. Ak rôzne akcie potrebujú rôzne údaje (napr. zoznam len nadpisy, detail aj text),
+zostavte pole v kontroléri, ako v predchádzajúcej časti.
 
 ## Prijatie JSON dát z klienta
 
@@ -418,8 +413,8 @@ Ako takéto API volať z JavaScriptu, je opísané v kapitole [JavaScript a AJAX
 - __Zabudnutá metóda `authorize()`__ vo verejnom API. Bez nej sú všetky akcie len pre prihlásených a neprihlásený klient dostane _401_.
 - __Chýbajúca kontrola vlastníka__ v akciách `update` a `delete` – stačí zmeniť `id` v požiadavke.
 - __Čítanie JSON dát metódou `post()`.__ Pri tele vo formáte JSON vráti `null`. Použite `$request->json()`.
-- __Model bez `$visible` v JSON.__ `$this->json($model)` skončí chybou _... has no list of properties for JSON_. Pole pre klienta zostavte
-  v kontroléri, alebo v modeli vymenujte vlastnosti pre JSON v `$visible`.
+- __Model bez `$jsonFields` v JSON.__ `$this->json($model)` skončí chybou _... has no list of properties for JSON_. Pole pre klienta
+  zostavte v kontroléri, alebo v modeli vymenujte vlastnosti pre JSON v `$jsonFields`.
 - __Stále kód 200.__ Ak API pri chybe vráti kód 200 s textom chyby v tele, klient (napr. kontrola `response.ok` v JavaScripte) chybu
   nespozná. Chyby signalizujte stavovým kódom.
 
@@ -427,7 +422,7 @@ Ako takéto API volať z JavaScriptu, je opísané v kapitole [JavaScript a AJAX
 
 - Web API poskytuje dáta (najčastejšie vo formáte JSON) iným programom, nie hotové stránky ľuďom.
 - Odpoveď vo formáte JSON vytvoríte metódou `$this->json($data)`. Údaje pre klienta vyberte sami – zostavte pole len s tým, čo klient potrebuje.
-  Model priamo v JSON (`$this->json($post)`) vyžaduje zoznam povolených vlastností `$visible`.
+  Model priamo v JSON (`$this->json($post)`) vyžaduje zoznam povolených vlastností `$jsonFields`.
 - Dáta vo formáte JSON od klienta prečítate metódou `$request->json()` a vždy ich overte: typ (400), formát a rozsah (422).
 - Druh operácie vyjadruje HTTP metóda (`GET`, `POST`, `PUT`, `DELETE`), výsledok stavový kód (`200`, `201`, `204`, `4xx`). Vo Vaííčku má
   každá operácia vlastnú akciu a adresu, správnu HTTP metódu určí `#[AllowedMethods(...)]`.
@@ -446,6 +441,6 @@ Ako takéto API volať z JavaScriptu, je opísané v kapitole [JavaScript a AJAX
 4. Pošlite na akciu `create` neplatný JSON (napr. `{title: "bez úvodzoviek"}`), objekt bez vlastnosti `text` a prázdny nadpis. Aké stavové
    kódy a aké telá odpovedí dostanete?
 5. Pošlite príkazom `curl` požiadavku na neexistujúci príspevok raz s hlavičkou `Accept: application/json` a raz bez nej. Porovnajte odpovede.
-6. Vráťte cez API model `User` priamo (`$this->json($user)`). Akú chybu dostanete? Doplňte do modelu `$visible` so zoznamom `id`, `login`
+6. Vráťte cez API model `User` priamo (`$this->json($user)`). Akú chybu dostanete? Doplňte do modelu `$jsonFields` so zoznamom `id`, `login`
    a `role` a overte, že sa hash hesla do JSON nedostal. Potom do tabuľky aj modelu pridajte vlastnosť `email`. Objaví sa v odpovedi? Prečo
    je zoznam povolených vlastností bezpečnejší ako zoznam zakázaných?

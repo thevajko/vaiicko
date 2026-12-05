@@ -238,8 +238,8 @@ Dátum v pohľade naformátujete napr. takto: `<?= date('j. n. Y', strtotime($po
 ## Vlastnosti, ktoré nie sú v databáze
 
 Model môže obsahovať aj vlastnosti, ktoré nemajú zodpovedajúci stĺpec v DB tabuľke (napr. pomocné hodnoty). Framework ich pri načítaní ani
-ukladaní nepoužije. Do JSON reprezentácie modelu sa dostanú, len ak ich vymenujete v zozname `$visible` (pozri
-[Tvorba Web API](28-Tvorba-Web-API.md#model-priamo-v-json-zoznam-visible)).
+ukladaní nepoužije. Do JSON reprezentácie modelu sa dostanú, len ak ich vymenujete v zozname `$jsonFields` (pozri
+[Tvorba Web API](28-Tvorba-Web-API.md#model-priamo-v-json-zoznam-jsonfields)).
 
 ## Väzby medzi tabuľkami
 

@@ -33,9 +33,6 @@ final class Config
      *                                   development only, it must be disabled on a public server.
      * @param bool $modelRequireFillable Require a whitelist of properties for Model::fill() (protection
      *                                   against mass assignment): static::$fillable or the $fields argument.
-     * @param bool $modelRequireVisible Require the list of properties put into JSON (Model::$visible): without it,
-     *                                  converting a model to JSON (e.g. $this->json($post)) ends with an error.
-     *                                  If false, all properties except the sensitive ones and $hidden are put into JSON.
      * @param bool $csrfProtection Protection against the CSRF attack: every request that can change data (POST, PUT,
      *                             PATCH, DELETE) must contain a valid token, otherwise it ends with the error 403.
      * @param string|null $contentSecurityPolicy Content-Security-Policy header sent with HTML (view) responses as an
@@ -68,7 +65,6 @@ final class Config
         public readonly bool $showSqlQuery = false,
         public readonly bool $showExceptionDetails = false,
         public readonly bool $modelRequireFillable = true,
-        public readonly bool $modelRequireVisible = true,
         public readonly bool $csrfProtection = true,
         public readonly ?string $contentSecurityPolicy = null,
         public readonly bool $contentSecurityPolicyReportOnly = true,

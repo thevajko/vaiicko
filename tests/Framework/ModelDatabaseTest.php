@@ -12,7 +12,7 @@ class DbItem extends Model
 {
     protected static ?string $tableName = 'test_items';
     protected static ?array $fillable = ['title'];
-    protected static ?array $visible = ['id', 'order', 'title', 'createdAt'];
+    protected static ?array $jsonFields = ['id', 'order', 'title', 'createdAt'];
 
     public ?int $id = null;
     public ?int $order = null;          // a column named like an SQL keyword
@@ -103,7 +103,7 @@ class ModelDatabaseTest extends TestCase
         }
     }
 
-    public function testOnlyVisiblePropertiesAreInJson(): void
+    public function testOnlyJsonFieldsAreInJson(): void
     {
         $json = json_encode(DbItem::getOne(1), JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString('password', $json);

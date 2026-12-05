@@ -421,7 +421,7 @@ class User extends Model implements IIdentity
 
 > __Pozor!__ Model `User` obsahuje aj hash hesla. Klientovi vo formáte JSON preto posielajte pole s vybranými údajmi, napr.
 > `$this->json(['id' => $user->getId(), 'login' => $user->getLogin()])`. Model priamo (`$this->json($user)`) framework do JSON neprevedie,
-> kým v ňom nevymenujete povolené vlastnosti v zozname `$visible` (pozri [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)).
+> kým v ňom nevymenujete povolené vlastnosti v zozname `$jsonFields` (pozri [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)).
 
 ### Prečo je v session len identifikátor
 

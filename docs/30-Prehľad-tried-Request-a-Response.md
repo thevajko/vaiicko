@@ -181,7 +181,7 @@ modelu, ktoré zodpovedajú stĺpcom tabuľky, musia byť `protected` (alebo `pu
 | `getOneRelated(string $modelClass, ?string $refColumn = null): mixed` | Záznam, na ktorý model odkazuje cudzím kľúčom (vzťah N:1), napr. `$post->getOneRelated(User::class)` cez stĺpec `userId`. |
 | `getAllRelated(string $modelClass, ?string $refColumn = null, ?string $where = null, array $whereParams = []): array` | Záznamy, ktoré odkazujú na tento model (vzťah 1:N), voliteľne s ďalšou podmienkou, napr. `$user->getAllRelated(Post::class, where: '`published` = ?', whereParams: [1])`. Pozri [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md). |
 | `setFromRequest(Request $request, ?array $fields = null): array` | __Zastarané__ (od verzie 4). Obal nad `fill($request->post(), $fields)`, pri inej metóde ako POST chyba 405. V novom kóde používajte `fill()`. |
-| `jsonSerialize(): array` | Volá ju `json_encode()` a `$this->json($model)`: pole vlastností zo zoznamu `$visible`. Bez neho chyba `LogicException` (pozri nižšie). |
+| `jsonSerialize(): array\|stdClass` | Volá ju `json_encode()` a `$this->json($model)`: vlastnosti zo zoznamu `$jsonFields` (prázdny zoznam dá `{}`). Bez neho chyba `LogicException` (pozri nižšie). |
 
 ### Statické vlastnosti a konštanty (nastavenie v modeli)
 
@@ -191,9 +191,8 @@ modelu, ktoré zodpovedajú stĺpcom tabuľky, musia byť `protected` (alebo `pu
 | `protected static ?string $primaryKey = null;` | Vlastný názov stĺpca primárneho kľúča (inak `id`). |
 | `protected static array $columnsMap = [];` | Mapovanie stĺpec → vlastnosť, napr. `['created_at' => 'createdAt']`. |
 | `protected static ?array $fillable = null;` | Zoznam vlastností, ktoré smie nastaviť `fill()`, ak mu nedáte `$fields`. Framework zoznam vyžaduje (`modelRequireFillable`). |
-| `protected static ?array $visible = null;` | Zoznam jediných vlastností, ktoré sa dostanú do JSON. Framework ho vyžaduje (`modelRequireVisible`). |
-| `protected static ?array $hidden = null;` | Ďalšie vlastnosti vynechané z JSON, platí len pri `modelRequireVisible: false`. |
-| `Model::SENSITIVE_NAME_PATTERN` | Regulárny výraz `'/password\|passwd\|pwd\|heslo\|token\|secret\|hash\|api_?key\|private_?key/i'`: v ladiacom výpise SQL sa hodnoty takých parametrov maskujú. Pri `modelRequireVisible: false` sa vlastnosti s takým názvom nedostanú do JSON (okrem uvedených vo `$visible`). |
+| `protected static ?array $jsonFields = null;` | Zoznam jediných vlastností, ktoré sa dostanú do JSON. Bez neho model do JSON previesť nemožno. |
+| `Model::SENSITIVE_NAME_PATTERN` | Regulárny výraz `'/password\|passwd\|pwd\|heslo\|token\|secret\|hash\|api_?key\|private_?key/i'`: v ladiacom výpise SQL sa hodnoty parametrov s takým názvom maskujú. |
 
 ## Premenné dostupné v pohľadoch
 
@@ -357,7 +356,6 @@ parametre majú predvolené hodnoty, šablóna aplikácie však kvôli prehľadn
 | `showSqlQuery` | `false` | `false` | Výpis vykonaných SQL dopytov pod stránkou (len na ladenie). |
 | `showExceptionDetails` | `false` | `$debug` (`APP_DEBUG` z `.env`) | Detaily chýb na chybovej stránke; na serveri musí byť vypnuté. |
 | `modelRequireFillable` | `true` | `true` | `fill()` vyžaduje zoznam povolených polí. |
-| `modelRequireVisible` | `true` | `true` | Model v JSON vyžaduje zoznam povolených vlastností `$visible`. |
 | `csrfProtection` | `true` | `true` | Kontrola CSRF tokenu pri POST, PUT, PATCH, DELETE. |
 | `contentSecurityPolicy` | `null` | pravidlá pre vlastné skripty, Bootstrap 5.3.2 a OpenStreetMap | Hlavička _Content-Security-Policy_ pri HTML odpovediach, `null` = žiadna. |
 | `contentSecurityPolicyReportOnly` | `true` | `false` | `true` = CSP len hlási porušenia, `false` = vynucuje (pozri [Bezpečnosť](27-Bezpečnosť.md#content-security-policy)). |

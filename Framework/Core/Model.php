@@ -24,8 +24,8 @@ use PDOException;
  * - To set a custom primary key: define `protected static ?string $primaryKey = 'my_pk';`
  * - To map DB columns to properties: define `protected static array $columnsMap = ['db_column' => 'propertyName'];`
  * - To allow only some properties to be set by fill() (from a form): define `protected static ?array $fillable = ['title'];`
- * - To choose the properties in JSON (json_encode, $this->json()): define `protected static ?array $visible = ['id', 'title'];`
- *   (required unless Config::$modelRequireVisible is false; often it is better to build the array in the controller)
+ * - To put the model into JSON (json_encode, $this->json()): list the properties in
+ *   `protected static ?array $jsonFields = ['id', 'title'];` (often it is better to build the array in the controller)
  *
  * @package App\Core\Storage
  */
@@ -33,9 +33,7 @@ abstract class Model implements \JsonSerializable
 {
     /**
      * Names of properties (and SQL parameters) with sensitive values, matched anywhere in the name and in any letter
-     * case: they are masked in the SQL debug output and left out of JSON if the list $visible is not required (unless
-     * listed in $visible). It is only a safety net, the list cannot recognise every name (e.g. "email"), choose the data
-     * for a client yourself.
+     * case: their values are masked in the SQL debug output.
      */
     public const SENSITIVE_NAME_PATTERN = '/password|passwd|pwd|heslo|token|secret|hash|api_?key|private_?key/i';
 
@@ -45,10 +43,7 @@ abstract class Model implements \JsonSerializable
      * - $primaryKey: custom primary key column
      * - $columnsMap: map of DB column => property name
      * - $fillable: names of properties that can be set by fill() (null = all properties)
-     * - $visible: names of the only properties put into JSON (null = an error, or all except the hidden ones if
-     *   Config::$modelRequireVisible is false)
-     * - $hidden: names of properties left out of JSON, in addition to the sensitive ones (SENSITIVE_NAME_PATTERN); used
-     *   only if Config::$modelRequireVisible is false
+     * - $jsonFields: names of the only properties put into JSON (null = the model cannot be put into JSON)
      */
     protected static ?string $tableName = null;
     protected static ?string $primaryKey = null;
@@ -56,15 +51,12 @@ abstract class Model implements \JsonSerializable
     /** @var string[]|null */
     protected static ?array $fillable = null;
     /** @var string[]|null */
-    protected static ?array $visible = null;
-    /** @var string[]|null */
-    protected static ?array $hidden = null;
+    protected static ?array $jsonFields = null;
 
     private static array $dbColumns = []; // Cache for database column names
     private static array $modelProperties = []; // Cache for model property names
     private static ?IDbConvention $dbConventions = null; // Instance for database naming conventions
     private static bool $requireFillable = true; // Whitelist required in fill(), see configure()
-    private static bool $requireVisible = true; // Whitelist $visible required in jsonSerialize(), see configure()
     private mixed $_dbId = null; // Store the primary key value for the model
     private ?ResultSet $_resultSet = null; // ResultSet for related entity loading
 
@@ -565,39 +557,31 @@ abstract class Model implements \JsonSerializable
      * Default implementation of the JSON serialize method. Converts the model's properties to an array for JSON
      * serialization (e.g. `$this->json($post)` in a controller).
      *
-     * Only the properties listed in `static::$visible` are put into JSON (an allowlist: a property added later, e.g.
-     * an e-mail, does not get into the API by mistake). A model without the list cannot be converted to JSON, unless
-     * Config::$modelRequireVisible is false: then all properties are put into JSON except the hidden ones, i.e.
-     * the properties with a sensitive name (SENSITIVE_NAME_PATTERN: "password", "token", "secret", "heslo", "hash"...)
-     * and the properties listed in `static::$hidden`. Such a denylist cannot recognise e.g. an e-mail.
+     * Only the properties listed in `static::$jsonFields` are put into JSON (an allowlist: a property added later, e.g.
+     * an e-mail, does not get into the API by mistake). An empty list gives an empty object. A model without the list
+     * cannot be put into JSON, so that all its properties (e.g. a password hash) are not sent to the client by mistake.
      *
      * In an API it is usually better to build the array for the client explicitly (see the documentation).
      *
-     * @return array An associative array of the model's properties for JSON output.
-     * @throws \LogicException If the list $visible is required but the model does not define it.
+     * @return array|\stdClass An associative array of the model's properties for JSON output (an empty object for an
+     *                         empty list, json_encode() would turn an empty array into [] instead of {}).
+     * @throws \LogicException If the model does not define the list $jsonFields.
      */
-    public function jsonSerialize(): array
+    public function jsonSerialize(): array|\stdClass
     {
-        $properties = get_object_vars($this);
-        unset($properties["_dbId"]); // Remove internal object ID
-        unset($properties["_resultSet"]); //Remove resultset
-        if (static::$visible !== null) {
-            return array_intersect_key($properties, array_flip(static::$visible));
-        }
-        if (self::$requireVisible) {
+        if (static::$jsonFields === null) {
             throw new \LogicException(sprintf(
                 'Model %s has no list of properties for JSON. Build the array for the client in the controller, e.g. '
-                . '$this->json([\'id\' => $post->getId(), ...]), or define protected static ?array $visible = '
+                . '$this->json([\'id\' => $post->getId(), ...]), or define protected static ?array $jsonFields = '
                 . '[\'id\', ...] in the model.',
                 static::class
             ));
         }
-        foreach (array_keys($properties) as $name) {
-            if (preg_match(self::SENSITIVE_NAME_PATTERN, $name) === 1 || in_array($name, static::$hidden ?? [], true)) {
-                unset($properties[$name]);
-            }
-        }
-        return $properties;
+        $properties = get_object_vars($this);
+        unset($properties["_dbId"]); // Remove internal object ID
+        unset($properties["_resultSet"]); //Remove resultset
+        $data = array_intersect_key($properties, array_flip(static::$jsonFields));
+        return $data === [] ? new \stdClass() : $data;
     }
 
     /**
@@ -792,14 +776,12 @@ abstract class Model implements \JsonSerializable
      *
      * @param IDbConvention $conventions The naming conventions used in the database (Config::$dbConventionsClass).
      * @param bool $requireFillable Require a whitelist in fill() (Config::$modelRequireFillable).
-     * @param bool $requireVisible Require the whitelist $visible for JSON (Config::$modelRequireVisible).
      * @return void
      */
-    public static function configure(IDbConvention $conventions, bool $requireFillable, bool $requireVisible = true): void
+    public static function configure(IDbConvention $conventions, bool $requireFillable): void
     {
         self::$dbConventions = $conventions;
         self::$requireFillable = $requireFillable;
-        self::$requireVisible = $requireVisible;
     }
 
     /**
