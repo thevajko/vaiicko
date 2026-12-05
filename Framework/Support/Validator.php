@@ -122,6 +122,11 @@ class Validator
     public function date(string $field, string $format = 'Y-m-d', ?string $message = null): static
     {
         return $this->rule($field, false, function ($value) use ($format) {
+            // createFromFormat() throws ValueError for a value with a null byte (e.g. "2026-12-05%00" in a form),
+            // which would end with the error 500 instead of a failed rule
+            if (str_contains($value, "\0")) {
+                return false;
+            }
             $date = \DateTimeImmutable::createFromFormat('!' . $format, $value);
             return $date !== false && $date->format($format) === $value;
         }, $message ?? 'Pole „%s“ musí byť platný dátum.');

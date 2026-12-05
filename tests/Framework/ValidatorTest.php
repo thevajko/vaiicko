@@ -44,6 +44,13 @@ class ValidatorTest extends TestCase
         $this->assertSame(['web', 'date', 'title', 'color'], array_keys($validator->errors()));
     }
 
+    public function testDateWithNullByteFailsTheRule(): void
+    {
+        // DateTimeImmutable::createFromFormat() throws ValueError for a null byte, the rule must fail instead
+        $validator = (new Validator(['date' => "2026-12-05\0"]))->date('date');
+        $this->assertSame(['date'], array_keys($validator->errors()));
+    }
+
     public function testCheckAndCustomMessage(): void
     {
         $validator = (new Validator([]))->check('login', false, 'Meno už existuje (100 %).')
