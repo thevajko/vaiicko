@@ -309,6 +309,7 @@ hodnote (nepovinné pole). Pole hodnôt (napr. `title[]=x`) je pre každé pravi
 | `same(string $field, string $otherField, ?string $message = null)` | byť rovnaká ako hodnota iného poľa (potvrdenie hesla) | Pole „%s“ sa musí zhodovať s poľom „…“. |
 | `check(string $field, bool $condition, string $message)` | – vlastné pravidlo: chyba, ak `$condition` je `false` (napr. jedinečnosť cez `User::getCount(...) === 0`); podmienka sa vyhodnotí vždy | (povinná) |
 | `addError(string $field, string $message)` | – pridá chybu priamo (napr. chyba pri ukladaní) | – |
+| `addInvalid(array $fields, ?string $message = null)` | – pridá chybu každému poľu zo zoznamu, ktorý vrátil `Model::fill()` (hodnota sa nezmestila do typu) | Pole „%s“ má neplatnú hodnotu. |
 
 Výsledok: `fails(): bool`, `passes(): bool`, `errors(): array` (pole `pole => [správy]`). Validátor hodnoty nemení – prevod typov urobí
 `fill()` modelu.

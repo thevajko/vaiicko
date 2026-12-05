@@ -155,10 +155,12 @@ class PostController extends BaseController
             $post->setUserId($this->user->getId());
         }
 
-        $validator = new Validator($request->post(), ['title' => 'Nadpis', 'text' => 'Text']);
+        $validator = new Validator($request->post(),
+            ['title' => 'Nadpis', 'text' => 'Text', 'published' => 'Zverejnený']);
         $validator->required('title')->maxLength('title', 100)
                   ->required('text')->maxLength('text', 5000);
-        $post->fill($request->post(), ['title', 'text', 'published']);
+        // fill() vráti polia, ktorých hodnota sa nezmestí do typu (napr. published=abc): aj to sú chyby formulára
+        $validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
 
         // NOVÉ: kontrola nahraného súboru (obrázok JPG, PNG, GIF alebo WEBP, najviac 2 MB)
         // instanceof: pri name="image[]" (útočník môže pole poslať aj sám) vráti file() pole objektov, nie jeden súbor

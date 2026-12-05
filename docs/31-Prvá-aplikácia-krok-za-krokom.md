@@ -197,10 +197,12 @@ class PostController extends BaseController
             $post->setUserId($this->user->getId());   // autor je prihlásený používateľ, nikdy hodnota z formulára
         }
 
-        $validator = new Validator($request->post(), ['title' => 'Nadpis', 'text' => 'Text']);
+        $validator = new Validator($request->post(),
+            ['title' => 'Nadpis', 'text' => 'Text', 'published' => 'Zverejnený']);
         $validator->required('title')->maxLength('title', 100)
                   ->required('text')->maxLength('text', 5000);
-        $post->fill($request->post(), ['title', 'text', 'published']);
+        // fill() vráti polia, ktorých hodnota sa nezmestí do typu (napr. published=abc): aj to sú chyby formulára
+        $validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
 
         if ($validator->fails()) {
             // formulár znova, s chybami a so zadanými údajmi
@@ -235,7 +237,7 @@ class PostController extends BaseController
 | `$this->abortUnless(...)` | Ak príspevok nepatrí prihlásenému používateľovi, výsledkom je chyba 403. | [Autorizácia](26-Autorizácia.md) |
 | `#[AllowedMethods('POST')]` | Akcie, ktoré menia dáta, prijmú len odoslaný formulár (metódu POST), nie odkaz. Vyžaduje riadok `use Framework\Http\AllowedMethods;`. | [Spracovanie formulárov](20-Spracovanie-formulárov.md) |
 | `Validator` | Overí údaje z formulára a vráti chyby pre jednotlivé polia. | [Spracovanie formulárov](20-Spracovanie-formulárov.md) |
-| `$post->fill(...)` | Nastaví vlastnosti modelu z formulára – len tie tri vymenované. Nezaškrtnuté políčko `published` nastaví na `false`. | [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md) |
+| `$post->fill(...)` | Nastaví vlastnosti modelu z formulára – len tie tri vymenované. Nezaškrtnuté políčko `published` nastaví na `false`. Vráti polia, ktorých hodnota sa nezmestí do typu vlastnosti (napr. `published=abc`), `addInvalid()` z nich urobí chyby formulára. | [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md) |
 | `$post->save()`, `$post->delete()` | Vloží alebo aktualizuje, resp. zmaže riadok v tabuľke. | [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md), [Zmazanie dát modelu z DB](17-Zmazanie-dát-modelu-z-DB.md) |
 | `flash()` + `redirect()` | Po úspešnom uložení presmeruje na zoznam a zobrazí jednorazovú správu (vzor Post/Redirect/Get). | [Presmerovanie akcie](10-Presmerovanie-akcie.md) |
 
@@ -382,15 +384,24 @@ $view->setTitle($post->getId() === null ? 'Nový príspevok' : 'Úprava príspev
     </div>
 
     <div class="form-check mb-3">
-        <input type="checkbox" id="published" name="published" value="1" class="form-check-input"
+        <input type="checkbox" id="published" name="published" value="1"
+               class="form-check-input <?= isset($errors['published']) ? 'is-invalid' : '' ?>"
             <?= $post->isPublished() ? 'checked' : '' ?>>
         <label for="published" class="form-check-label">Zverejnený</label>
+        <?php foreach ($errors['published'] ?? [] as $error) : ?>
+            <div class="invalid-feedback"><?= e($error) ?></div>
+        <?php endforeach ?>
     </div>
 
     <button type="submit" class="btn btn-primary">Uložiť</button>
     <a href="<?= $link->url('post.index') ?>" class="btn btn-secondary">Späť</a>
 </form>
 ```
+
+> __Pozor!__ Zaškrtávacie pole _Zverejnený_ zatiaľ len ukladá príznak `published` do databázy a zoznam podľa neho zobrazí štítok
+> _nezverejnený_. __Viditeľnosť príspevku neobmedzuje:__ zoznam (akcia `index`) zobrazuje všetky príspevky vrátane nezverejnených každému,
+> aj neprihlásenému návštevníkovi. Skrytie nezverejnených príspevkov doplníte v úlohe 1 na konci kapitoly. Kým to neurobíte, nepovažujte
+> nezverejnený príspevok za súkromný.
 
 Formulár odosiela údaje metódou POST na akciu `save`. Riadok `<?= $csrf->field() ?>` vloží skryté pole s CSRF tokenom – bez neho framework
 odoslaný formulár odmietne chybou 403. Triedy Bootstrapu `is-invalid` a `invalid-feedback` zobrazia chybu červeno priamo pod poľom.

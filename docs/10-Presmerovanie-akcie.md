@@ -98,7 +98,8 @@ use Framework\Http\AllowedMethods;
     {
         $post = Post::getOneOrFail($request->postInt('id', min: 1));       // neexistuje → 404
         $this->abortUnless($post->getUserId() === $this->user->getId());  // cudzí príspevok → 403
-        $post->fill($request->post(), ['title', 'text']);
+        $invalid = $post->fill($request->post(), ['title', 'text']);
+        $this->abortUnless($invalid === [], 400);                         // neplatná hodnota (napr. title[]=x) → 400
         $post->save();
 
         return $this->redirect($this->url('post.detail', ['id' => $post->getId()]));
@@ -116,8 +117,10 @@ identifikátor prečíta metódou `getInt()`. Ostatné riadky sú v skutočnej a
 
 - `#[AllowedMethods('POST')]` (spolu s riadkom `use Framework\Http\AllowedMethods;`) povolí akciu, ktorá mení dáta, len pre metódu POST
   (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)),
-- `getOneOrFail()` načíta príspevok a pri neexistujúcom skončí chybou 404, `fill()` ho naplní údajmi z formulára (pozri
-  [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md) a [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md)),
+- `getOneOrFail()` načíta príspevok a pri neexistujúcom skončí chybou 404, `fill()` ho naplní údajmi z formulára a vráti polia, ktorých
+  hodnotu nenastavila; ak nejaké sú, akcia skončí chybou 400 namiesto uloženia so starou hodnotou (pozri
+  [Načítanie dát do modelu](15-Načítanie-dát-do-modelu.md) a [Ukladanie modelu do DB](16-Ukladanie-modelu-do-DB.md); v úplnej aplikácii
+  ich validátor zobrazí ako chyby formulára, pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)),
 - `abortUnless()` skončí chybou 403, ak príspevok nepatrí prihlásenému používateľovi (pozri [Autorizácia](26-Autorizácia.md)).
 
 ### Presmerovanie späť, na adresu od používateľa a po prihlásení

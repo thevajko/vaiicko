@@ -190,6 +190,27 @@ class Validator
     }
 
     /**
+     * Adds an error to each field whose value did not fit the type of the model property, i.e. the list returned by
+     * Model::fill() (e.g. published=abc for a bool, price=5abc for an int). Such a field is not set in the model, so
+     * without the error the form would be saved with the old value and reported as successful:
+     *
+     *     $validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
+     *
+     * A field that already has an error gets no second one.
+     *
+     * @param string[] $fields Names of the fields, e.g. the return value of Model::fill().
+     */
+    public function addInvalid(array $fields, ?string $message = null): static
+    {
+        foreach ($fields as $field) {
+            if (!isset($this->errors[$field])) {
+                $this->addError($field, $message ?? 'Pole „%s“ má neplatnú hodnotu.');
+            }
+        }
+        return $this;
+    }
+
+    /**
      * Tells whether some rule failed.
      */
     public function fails(): bool

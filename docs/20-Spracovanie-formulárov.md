@@ -121,10 +121,12 @@ class PostController extends BaseController
             $post->setUserId($this->user->getId());   // autor je prihlásený používateľ, nikdy hodnota z formulára
         }
 
-        $validator = new Validator($request->post(), ['title' => 'Nadpis', 'text' => 'Text']);
+        $validator = new Validator($request->post(),
+            ['title' => 'Nadpis', 'text' => 'Text', 'published' => 'Zverejnený']);
         $validator->required('title')->maxLength('title', 100)
                   ->required('text')->maxLength('text', 5000);
-        $post->fill($request->post(), ['title', 'text', 'published']);
+        // fill() vráti polia, ktorých hodnota sa nezmestí do typu (napr. published=abc): aj to sú chyby formulára
+        $validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
 
         if ($validator->fails()) {
             // formulár znova, s chybami a so zadanými údajmi
@@ -200,9 +202,13 @@ $view->setTitle($post->getId() === null ? 'Nový príspevok' : 'Úprava príspev
     </div>
 
     <div class="form-check mb-3">
-        <input type="checkbox" id="published" name="published" value="1" class="form-check-input"
+        <input type="checkbox" id="published" name="published" value="1"
+               class="form-check-input <?= isset($errors['published']) ? 'is-invalid' : '' ?>"
             <?= $post->isPublished() ? 'checked' : '' ?>>
         <label for="published" class="form-check-label">Zverejnený</label>
+        <?php foreach ($errors['published'] ?? [] as $error) : ?>
+            <div class="invalid-feedback"><?= e($error) ?></div>
+        <?php endforeach ?>
     </div>
 
     <button type="submit" class="btn btn-primary">Uložiť</button>
@@ -217,6 +223,10 @@ $view->setTitle($post->getId() === null ? 'Nový príspevok' : 'Úprava príspev
   čo používateľ zadal. Jeden pohľad tak slúži pre všetky tri situácie.
 * Chyby sa zobrazujú pri jednotlivých poliach (pozri [Zobrazenie chýb pri poliach](#zobrazenie-chýb-pri-poliach)).
 * Titulok stránky nastavuje `$view->setTitle()` (pozri [Rozloženie celej stránky](12-Rozloženie-celej-stránky.md)).
+* Zaškrtávacie pole _Zverejnený_ len uloží príznak `published` do databázy. __Viditeľnosť príspevku samo neobmedzuje__ – akcia `index`
+  v tomto príklade zobrazuje všetky príspevky každému návštevníkovi. Ak majú byť nezverejnené príspevky skryté, musí ich vynechať dopyt
+  v akcii (napr. `` Post::getAll('`published` = 1') ``), pozri úlohu 1 v kapitole
+  [Prvá aplikácia krok za krokom](31-Prvá-aplikácia-krok-za-krokom.md#úlohy-na-precvičenie).
 
 ## Post/Redirect/Get a flash správy
 
@@ -411,6 +421,7 @@ if ($validator->fails()) {
 | `same('password2', 'password')` | hodnota sa zhoduje s iným poľom (potvrdenie hesla) | Pole „Heslo znova“ sa musí zhodovať s poľom „Heslo“. |
 | `check('login', $podmienka, 'hlásenie')` | vlastné pravidlo: chyba, ak podmienka neplatí | vaše hlásenie |
 | `addError('title', 'hlásenie')` | pridá chybu bez podmienky (napr. chyba zistená pri ukladaní) | vaše hlásenie |
+| `addInvalid($post->fill(...))` | pridá chybu poliam, ktorých hodnotu `fill()` nenastavila (nezmestila sa do typu) | Pole „Zverejnený“ má neplatnú hodnotu. |
 
 Každé pravidlo má ako posledný parameter nepovinné vlastné hlásenie. Znak `%s` v ňom sa nahradí popisom poľa:
 
@@ -444,7 +455,7 @@ pohľad nemusel zisťovať, či premenná existuje.
 Ak validácia zlyhá, akcia __nepresmerúva__, ale vráti ten istý pohľad s modelom, do ktorého už metóda `fill()` vložila zadané hodnoty:
 
 ```php
-$post->fill($request->post(), ['title', 'text', 'published']);
+$validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
 
 if ($validator->fails()) {
     return $this->html(['post' => $post, 'errors' => $validator->errors()], 'form');
@@ -494,17 +505,21 @@ $invalid = $post->fill($request->post(), ['title', 'text', 'published']);
   jeden, metóda vyhodí výnimku „Model App\Models\Post has no list of allowed properties for fill(). ...“.
 * __Primárny kľúč sa nikdy nenastaví__, ani keď je v zozname. Záznam, ktorý sa upravuje, určuje akcia (`getOneOrFail()`), nie formulár.
 * __Hodnoty sa prevedú podľa typu vlastnosti.__ Do `?int` sa prázdne pole uloží ako `null` a číslo len ak je celé a platné (`"5"`, nie
-  `"5abc"`), podobne `?float` a `?bool`. Hodnota typu `string` sa uloží tak, ako prišla.
+  `"5abc"`), podobne `?float` a `?bool`. Hodnota typu `string` sa uloží tak, ako prišla. Zjednotený typ (napr. `int|float`) funguje
+  tiež: ak obsahuje `string`, text sa uloží bez zmeny, inak sa skúsia typy v poradí `int`, `float`, `bool`. Vlastnosť s typom triedy
+  (napr. `?DateTimeImmutable`) `fill()` nenastaví nikdy – vráti ju medzi neplatnými a hodnotu jej nastavte sami.
 * __Nezaškrtnuté zaškrtávacie pole__ prehliadač vôbec neodošle. Povolená vlastnosť typu `bool`, ktorá v údajoch chýba, sa preto nastaví na
   `false`. Bez toho by sa zaškrtnutie nedalo nikdy zrušiť.
-* __Návratová hodnota__ je zoznam vlastností, ktorých hodnota sa do typu nezmestila (napr. `abc` do `?int`) a ktoré sa preto nenastavili.
-  Ak všetky polia kontroluje validátor, bude prázdny. Inak ho môžete zobraziť ako chyby formulára:
+* __Návratová hodnota__ je zoznam vlastností, ktorých hodnota sa do typu nezmestila (napr. `abc` do `?int` alebo `published=abc` do `bool`)
+  a ktoré sa preto nenastavili. __Nikdy ju neignorujte:__ model by si v takom poli ponechal pôvodnú hodnotu, uložil by sa a používateľ by
+  videl hlásenie o úspechu, hoci jeho údaj sa neuložil. Metóda validátora `addInvalid()` pridá každému takému poľu chybu
+  „Pole „…“ má neplatnú hodnotu.“ (ak už pole inú chybu nemá):
 
 ```php
-foreach ($post->fill($request->post(), ['title', 'price']) as $field) {
-    $validator->addError($field, 'Pole „%s“ má neplatnú hodnotu.');
-}
+$validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
 ```
+
+Zaškrtávacie pole `published` validátor inak nekontroluje, takže jeho neplatnú hodnotu odhalí práve `fill()`.
 
 Metóda `fill()` hodnoty nekontroluje (dĺžku, rozsah, povolené hodnoty) – na to je `Validator`. Model nevie nič o HTTP, preto ho môžete
 nastaviť aj z iného poľa než z formulára. Volajte ju však len v akciách s `#[AllowedMethods('POST')]`, nikdy s údajmi z URL adresy

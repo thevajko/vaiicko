@@ -92,7 +92,8 @@ Metóda `fill()` dodržiava tieto pravidlá:
 * __Zaškrtávacie pole:__ prehliadač nezaškrtnuté pole vôbec neodošle. Povolenú vlastnosť typu `bool`, ktorá v dátach chýba, preto `fill()`
   nastaví na `false` – inak by sa zaškrtnuté pole nedalo nikdy odškrtnúť.
 * Hodnotu, ktorá k typu nesedí (aj pole hodnôt, napr. `title[]=...`), __nenastaví__ a názov vlastnosti vráti v poli:
-  `$invalid = $post->fill(...)`. Formulár potom môže pri danom poli zobraziť chybu.
+  `$invalid = $post->fill(...)`. Tento zoznam neignorujte, inak sa záznam uloží s pôvodnou hodnotou a používateľ uvidí hlásenie o úspechu.
+  Metódou validátora `$validator->addInvalid($post->fill(...))` sa z neho stanú chyby formulára (príklad nižšie).
 * Obsah hodnôt (dĺžku textu, rozsah čísla, povinnosť) nekontroluje. Na to slúži trieda `Validator`
   (pozri [Spracovanie formulárov](20-Spracovanie-formulárov.md)).
 
@@ -184,10 +185,12 @@ use Framework\Support\Validator;
             $post->setUserId($this->user->getId());   // autor je prihlásený používateľ, nikdy hodnota z formulára
         }
 
-        $validator = new Validator($request->post(), ['title' => 'Nadpis', 'text' => 'Text']);
+        $validator = new Validator($request->post(),
+            ['title' => 'Nadpis', 'text' => 'Text', 'published' => 'Zverejnený']);
         $validator->required('title')->maxLength('title', 100)
                   ->required('text')->maxLength('text', 5000);
-        $post->fill($request->post(), ['title', 'text', 'published']);
+        // fill() vráti polia, ktorých hodnota sa nezmestí do typu (napr. published=abc): aj to sú chyby formulára
+        $validator->addInvalid($post->fill($request->post(), ['title', 'text', 'published']));
 
         if ($validator->fails()) {
             // formulár znova, s chybami a so zadanými údajmi

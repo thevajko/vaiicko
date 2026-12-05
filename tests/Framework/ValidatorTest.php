@@ -51,6 +51,19 @@ class ValidatorTest extends TestCase
         $this->assertSame(['date'], array_keys($validator->errors()));
     }
 
+    public function testAddInvalidFromFill(): void
+    {
+        // the fields returned by Model::fill() (value does not fit the type) are errors, one per field
+        $labels = ['title' => 'Nadpis', 'published' => 'Zverejnený'];
+        $validator = (new Validator(['title' => '', 'published' => 'abc'], $labels))
+            ->required('title')
+            ->addInvalid(['title', 'published']);
+        $this->assertSame([
+            'title' => ['Pole „Nadpis“ je povinné.'],
+            'published' => ['Pole „Zverejnený“ má neplatnú hodnotu.'],
+        ], $validator->errors());
+    }
+
     public function testCheckAndCustomMessage(): void
     {
         $validator = (new Validator([]))->check('login', false, 'Meno už existuje (100 %).')
