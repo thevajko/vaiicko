@@ -337,7 +337,7 @@ Postup nasadenia opisuje kapitola [Nasadenie na server](33-Nasadenie-na-server.m
 | Open redirect | `redirectLocal()`, `redirectBack()`, `redirectToIntended()` presmerujú len v rámci aplikácie. | Nepresmerovať na adresu od používateľa cez `redirect()`. |
 | Nahrávanie súborov | `storeSafely()` overí typ a zvolí náhodný názov, `.htaccess` v `public/uploads` vypína PHP. | Ukladať súbory cez `storeSafely()`. |
 | Heslá a session | Overenie hesla, obmedzenie pokusov, nový identifikátor session a CSRF token po prihlásení, odhlásenie po nečinnosti. | Ukladať len `password_hash()`, odstrániť _admin_/_admin_. |
-| Únik údajov cez API | Do JSON nezaradí vlastnosti s citlivým názvom (`password`, `token`, `hash`...). | Posielať klientovi len vybrané údaje. |
+| Únik údajov cez API | Model prevedie do JSON len so zoznamom povolených vlastností `$visible` (`modelRequireVisible`). | Posielať klientovi len vybrané údaje. |
 | Chybové hlásenia | Detaily zobrazí len pri `APP_DEBUG=true`. | Na serveri nastaviť `APP_DEBUG=false`. |
 
 ## Časté chyby

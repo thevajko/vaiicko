@@ -100,7 +100,7 @@ class App
     public function __construct(Config $config)
     {
         $this->config = $config;
-        Model::configure(new ($config->dbConventionsClass)(), $config->modelRequireFillable);
+        Model::configure(new ($config->dbConventionsClass)(), $config->modelRequireFillable, $config->modelRequireVisible);
         // SQL queries are recorded only if they are displayed, they may contain data of the users
         Connection::enableQueryLog($config->showSqlQuery);
 

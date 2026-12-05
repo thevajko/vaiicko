@@ -48,7 +48,7 @@ V tomto návode nájdete:
 | `Model::save()` pri vkladaní | vkladal aj stĺpce s hodnotou `null` | stĺpce s `null` vynechá, použijú sa `DEFAULT` hodnoty z DB | [Ukladanie dát modelu do DB](docs/16-Ukladanie-modelu-do-DB.md) |
 | Detaily chýb | konštanta `SHOW_EXCEPTION_DETAILS` | premenná `APP_DEBUG` v `.env` (bez nej sa detaily nezobrazujú) | [Ošetrovanie chýb](docs/23-Ošetrovanie-chýb.md) |
 | `orderBy` v `getAll()` | ľubovoľný SQL | len stĺpce tabuľky s `ASC`/`DESC` a `RAND()`, inak výnimka | [Načítanie dát do modelu](docs/15-Načítanie-dát-do-modelu.md) |
-| Model v JSON | všetky atribúty | bez atribútov s citlivým názvom (`password`, `heslo`, `token`, `secret`, `hash`...), ďalšie skryje `$hidden`, zoznam povolených `$visible` | [Tvorba Web API](docs/28-Tvorba-Web-API.md) |
+| Model v JSON | všetky atribúty | len atribúty zo zoznamu povolených `$visible` v modeli, bez neho chyba (`modelRequireVisible`) | [Tvorba Web API](docs/28-Tvorba-Web-API.md) |
 | Content Security Policy | vypnutá | zapnutá a vynucovaná (inline skripty a `onclick` prehliadač zablokuje, porušenia sú v konzole) | [Bezpečnosť](docs/27-Bezpečnosť.md) |
 | Veľkosť písmen kontroléra v URL | na Windows nezáležalo | musí presne zodpovedať názvu triedy na každom systéme | [Vytvorenie vlastnej stránky](docs/06-Vytvorenie-vlastnej-stránky.md) |
 | Texty vzorovej aplikácie | anglicky | slovensky (`<html lang="sk">`) | – |
@@ -145,7 +145,7 @@ Konštanty frameworku nahraďte metódou `framework()`. Najjednoduchšie je prev
 | `SHOW_EXCEPTION_DETAILS` | `showExceptionDetails: $debug` (podľa `APP_DEBUG` v `.env`) |
 | `DB_CONVENTIONS_CLASS` | `dbConventionsClass:` |
 | `ERROR_HANDLER_CLASS` | `errorHandlerClass:` |
-| `MODEL_REQUIRE_FILLABLE` | `modelRequireFillable:` |
+| `MODEL_REQUIRE_FILLABLE` | `modelRequireFillable:` (nový je aj `modelRequireVisible:` pre JSON) |
 | `CONTENT_SECURITY_POLICY`, `..._REPORT_ONLY` | `contentSecurityPolicy:`, `contentSecurityPolicyReportOnly:` (šablóna ich má zapnuté) |
 | `IDENTITY_SESSION_KEY` | odstrániť (je súčasťou frameworku) |
 | `FW_VERSION` | odstrániť, v pohľadoch použiť `Framework\Core\App::VERSION` |
@@ -221,9 +221,11 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6). Akcia `logout` po 
   `blog_posts` namiesto `blogposts`. Premenujte tabuľku, alebo v modeli nastavte `protected static ?string $tableName = 'blogposts';`.
 - __Zoradenie (`orderBy`):__ ak `getAll()` dostáva v `orderBy` niečo iné ako stĺpce tabuľky s `ASC`/`DESC` (napr. `LENGTH(title)`),
   skončí výnimkou _Invalid orderBy_. Zložitejšie zoradenie napíšte ako vlastný dopyt cez `executeRawSQL()`.
-- __JSON z modelov:__ atribúty, ktorých názov obsahuje `password`, `heslo`, `pwd`, `token`, `secret`, `hash` alebo `apiKey`, sa do JSON nedostanú. Ak niektorý z nich klient
-  naozaj potrebuje (napr. verejný `token` na zdieľanie), vymenujte atribúty pre JSON v modeli v zozname `$visible`, alebo pole
-  pre klienta zostavte v kontroléri.
+- __JSON z modelov:__ ak posielate model klientovi priamo (`$this->json($post)`, `json_encode($post)`), doplňte do modelu zoznam
+  vlastností, ktoré sa do JSON dostať smú: `protected static ?array $visible = ['id', 'title', ...];`. Bez neho framework ohlási chybu
+  _Model ... has no list of properties for JSON_. Lepšie je zostaviť pole pre klienta priamo v kontroléri (pozri
+  [Tvorba Web API](docs/28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)). Pôvodné správanie (všetko okrem atribútov s citlivým
+  názvom a `$hidden`) zapnete parametrom `modelRequireVisible: false`, neodporúčame to.
 - __Content Security Policy:__ šablóna `App/Configuration.php` ju zapína a vynucuje. Inline skripty (`<script>...</script>`),
   atribúty `onclick` a súbory z iných CDN prehliadač zablokuje a v konzole (F12) vypíše, čo zablokoval. Skripty presuňte do súborov
   v `public/js`, servery doplňte do pravidiel (pozri [Bezpečnosť](docs/27-Bezpečnosť.md)). Počas prechodu môžete dočasne nastaviť
@@ -251,6 +253,7 @@ Prihlasovací formulár musí obsahovať CSRF token (krok 6). Akcia `logout` po 
 | _The attribute #[AllowedMethods] ... means the class App\Controllers\AllowedMethods_ | chýba `use` | doplňte `use Framework\Http\AllowedMethods;` |
 | _The data for the view ... use the reserved name(s)_ | dáta pohľadu s názvom `user` a pod. | premenujte ich |
 | _The property $... of the model ... is private_ | súkromná vlastnosť modelu | zmeňte ju na `protected` |
+| _Model ... has no list of properties for JSON_ | model poslaný do JSON nemá `$visible` | doplňte `$visible` do modelu, alebo zostavte pole v kontroléri |
 | `docker compose up` hlási, že `../.env` neexistuje | chýba súbor `.env` | `cp .env.example .env` v koreni projektu |
 | _Access denied for user_ | iné heslo v `.env`, ako s akým sa vytvorila databáza | opravte heslo v `.env` (alebo `docker compose down -v`, čo zmaže dáta) |
 | `docker compose up` hlási _port is already allocated_ | bežia kontajnery verzie 3 | `docker compose -p vaiicko_fw_v3 down` (krok 2) |

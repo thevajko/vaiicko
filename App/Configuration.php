@@ -78,6 +78,9 @@ class Configuration
             // Require a whitelist for Model::fill(): static::$fillable in the model, or the $fields argument
             // (protection against mass assignment)
             modelRequireFillable: true,
+            // Require the list of properties for JSON: $this->json($model) needs static::$visible in the model
+            // (a property added later, e.g. an e-mail, does not get into an API response by mistake)
+            modelRequireVisible: true,
             // Protection against the CSRF attack: every request that can change data (POST, PUT, PATCH, DELETE) must
             // contain a valid token. Insert $csrf->field() into every form; fetch() requests send the token in the
             // X-CSRF-Token header (see csrfToken() in public/js/script.js).

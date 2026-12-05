@@ -419,10 +419,9 @@ class User extends Model implements IIdentity
 }
 ```
 
-> __Pozor!__ Model `User` obsahuje aj hash hesla. Ak ho posielate klientovi vo formáte JSON (napr. `$this->json($user)`), framework vlastnosť
-> `password` do odpovede nezaradí, lebo vlastnosti s citlivým názvom (`password`, `heslo`, `token`, `secret`, `hash` a pod.) vynecháva vždy.
-> Iné osobné údaje (napr. e-mail) však takto chránené nie sú. Klientovi preto posielajte pole s vybranými údajmi (pozri
-> [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)).
+> __Pozor!__ Model `User` obsahuje aj hash hesla. Klientovi vo formáte JSON preto posielajte pole s vybranými údajmi, napr.
+> `$this->json(['id' => $user->getId(), 'login' => $user->getLogin()])`. Model priamo (`$this->json($user)`) framework do JSON neprevedie,
+> kým v ňom nevymenujete povolené vlastnosti v zozname `$visible` (pozri [Tvorba Web API](28-Tvorba-Web-API.md#ktoré-údaje-poslať-klientovi)).
 
 ### Prečo je v session len identifikátor
 

@@ -25,7 +25,7 @@ use PDOException;
  * - To map DB columns to properties: define `protected static array $columnsMap = ['db_column' => 'propertyName'];`
  * - To allow only some properties to be set by fill() (from a form): define `protected static ?array $fillable = ['title'];`
  * - To choose the properties in JSON (json_encode, $this->json()): define `protected static ?array $visible = ['id', 'title'];`
- * - To leave more properties out of JSON: define `protected static ?array $hidden = ['email'];`
+ *   (required unless Config::$modelRequireVisible is false; often it is better to build the array in the controller)
  *
  * @package App\Core\Storage
  */
@@ -33,8 +33,9 @@ abstract class Model implements \JsonSerializable
 {
     /**
      * Names of properties (and SQL parameters) with sensitive values, matched anywhere in the name and in any letter
-     * case: they are never put into JSON (unless listed in $visible) and are masked in the SQL debug output. It is only
-     * a safety net, the list cannot recognise every name (e.g. "email"), choose the data for a client yourself.
+     * case: they are masked in the SQL debug output and left out of JSON if the list $visible is not required (unless
+     * listed in $visible). It is only a safety net, the list cannot recognise every name (e.g. "email"), choose the data
+     * for a client yourself.
      */
     public const SENSITIVE_NAME_PATTERN = '/password|passwd|pwd|heslo|token|secret|hash|api_?key|private_?key/i';
 
@@ -44,8 +45,10 @@ abstract class Model implements \JsonSerializable
      * - $primaryKey: custom primary key column
      * - $columnsMap: map of DB column => property name
      * - $fillable: names of properties that can be set by fill() (null = all properties)
-     * - $visible: names of the only properties put into JSON (null = all except the hidden ones)
-     * - $hidden: names of properties left out of JSON, in addition to the sensitive ones (SENSITIVE_NAME_PATTERN)
+     * - $visible: names of the only properties put into JSON (null = an error, or all except the hidden ones if
+     *   Config::$modelRequireVisible is false)
+     * - $hidden: names of properties left out of JSON, in addition to the sensitive ones (SENSITIVE_NAME_PATTERN); used
+     *   only if Config::$modelRequireVisible is false
      */
     protected static ?string $tableName = null;
     protected static ?string $primaryKey = null;
@@ -61,6 +64,7 @@ abstract class Model implements \JsonSerializable
     private static array $modelProperties = []; // Cache for model property names
     private static ?IDbConvention $dbConventions = null; // Instance for database naming conventions
     private static bool $requireFillable = true; // Whitelist required in fill(), see configure()
+    private static bool $requireVisible = true; // Whitelist $visible required in jsonSerialize(), see configure()
     private mixed $_dbId = null; // Store the primary key value for the model
     private ?ResultSet $_resultSet = null; // ResultSet for related entity loading
 
@@ -561,16 +565,16 @@ abstract class Model implements \JsonSerializable
      * Default implementation of the JSON serialize method. Converts the model's properties to an array for JSON
      * serialization (e.g. `$this->json($post)` in a controller).
      *
-     * - If the model defines `static::$visible`, only these properties are put into JSON (an allowlist, the safest
-     *   choice: a new property, e.g. an e-mail, does not get into the API by mistake).
-     * - Otherwise all properties are put into JSON except the hidden ones: properties whose name contains "password",
-     *   "token", "secret", "heslo", "hash"... (always, see SENSITIVE_NAME_PATTERN, so e.g. a password hash never leaks
-     *   to an API response by mistake) and the
-     *   properties listed in `static::$hidden`.
+     * Only the properties listed in `static::$visible` are put into JSON (an allowlist: a property added later, e.g.
+     * an e-mail, does not get into the API by mistake). A model without the list cannot be converted to JSON, unless
+     * Config::$modelRequireVisible is false: then all properties are put into JSON except the hidden ones, i.e.
+     * the properties with a sensitive name (SENSITIVE_NAME_PATTERN: "password", "token", "secret", "heslo", "hash"...)
+     * and the properties listed in `static::$hidden`. Such a denylist cannot recognise e.g. an e-mail.
      *
      * In an API it is usually better to build the array for the client explicitly (see the documentation).
      *
      * @return array An associative array of the model's properties for JSON output.
+     * @throws \LogicException If the list $visible is required but the model does not define it.
      */
     public function jsonSerialize(): array
     {
@@ -579,6 +583,14 @@ abstract class Model implements \JsonSerializable
         unset($properties["_resultSet"]); //Remove resultset
         if (static::$visible !== null) {
             return array_intersect_key($properties, array_flip(static::$visible));
+        }
+        if (self::$requireVisible) {
+            throw new \LogicException(sprintf(
+                'Model %s has no list of properties for JSON. Build the array for the client in the controller, e.g. '
+                . '$this->json([\'id\' => $post->getId(), ...]), or define protected static ?array $visible = '
+                . '[\'id\', ...] in the model.',
+                static::class
+            ));
         }
         foreach (array_keys($properties) as $name) {
             if (preg_match(self::SENSITIVE_NAME_PATTERN, $name) === 1 || in_array($name, static::$hidden ?? [], true)) {
@@ -780,12 +792,14 @@ abstract class Model implements \JsonSerializable
      *
      * @param IDbConvention $conventions The naming conventions used in the database (Config::$dbConventionsClass).
      * @param bool $requireFillable Require a whitelist in fill() (Config::$modelRequireFillable).
+     * @param bool $requireVisible Require the whitelist $visible for JSON (Config::$modelRequireVisible).
      * @return void
      */
-    public static function configure(IDbConvention $conventions, bool $requireFillable): void
+    public static function configure(IDbConvention $conventions, bool $requireFillable, bool $requireVisible = true): void
     {
         self::$dbConventions = $conventions;
         self::$requireFillable = $requireFillable;
+        self::$requireVisible = $requireVisible;
     }
 
     /**

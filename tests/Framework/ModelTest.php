@@ -3,6 +3,7 @@
 namespace Tests\Framework;
 
 use Framework\Core\Model;
+use Framework\DB\DefaultConventions;
 use Framework\Http\Request;
 use PHPUnit\Framework\TestCase;
 
@@ -51,9 +52,32 @@ class ModelUnion extends Model
  */
 class ModelTest extends TestCase
 {
-    public function testSensitivePropertiesAreHiddenByDefault(): void
+    /**
+     * Runs the test with Config::$modelRequireVisible = false (all properties except the hidden ones go into JSON).
+     */
+    private function withoutRequiredVisible(callable $test): void
     {
-        $this->assertSame(['id' => 1, 'login' => 'admin'], (new ModelUser())->jsonSerialize());
+        Model::configure(new DefaultConventions(), true, false);
+        try {
+            $test();
+        } finally {
+            Model::configure(new DefaultConventions(), true, true);
+        }
+    }
+
+    public function testJsonWithoutVisibleIsAnError(): void
+    {
+        // the default: a model without the list $visible cannot be put into JSON (a new property would leak)
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('has no list of properties for JSON');
+        json_encode(new ModelUser(), JSON_THROW_ON_ERROR);
+    }
+
+    public function testSensitivePropertiesAreHiddenIfVisibleIsNotRequired(): void
+    {
+        $this->withoutRequiredVisible(function () {
+            $this->assertSame(['id' => 1, 'login' => 'admin'], (new ModelUser())->jsonSerialize());
+        });
     }
 
     public function testVisibleIsAnAllowlist(): void
@@ -64,7 +88,9 @@ class ModelTest extends TestCase
 
     public function testCustomHiddenIsAddedToDefault(): void
     {
-        $this->assertSame(['id' => 1], (new ModelUserHideLogin())->jsonSerialize());
+        $this->withoutRequiredVisible(function () {
+            $this->assertSame(['id' => 1], (new ModelUserHideLogin())->jsonSerialize());
+        });
     }
 
     public function testSetFromRequestConvertsByType(): void
@@ -118,7 +144,9 @@ class ModelTest extends TestCase
             public ?string $private_key = 'k';
             public ?string $title = 't';
         };
-        $this->assertSame(['id' => 1, 'title' => 't'], $model->jsonSerialize());
+        $this->withoutRequiredVisible(function () use ($model) {
+            $this->assertSame(['id' => 1, 'title' => 't'], $model->jsonSerialize());
+        });
     }
 
     public function testFillDoesNotNeedRequest(): void
